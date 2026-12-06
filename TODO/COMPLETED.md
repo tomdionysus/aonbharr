@@ -2,6 +2,36 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-06: first commit, Tom's answers, Step 0 through its gate
+
+Handoff. Tom answered by interactive questions (2026-12-06): commit now;
+start Step 0; he tells Dannan himself about nghttp2 (D8); set up the
+git.tomcully.com mirror, the token through Ilmarinen.
+
+- First commit 0e5de04 on `develop`, "Set up the repository, specification
+  and plan". Nothing pushed.
+- Every sibling's answer recorded in `ACTIVE.md`, "Waiting on other
+  sessions".
+- Ilmarinen asked for the mirror token: it mints only on Tom's word in its
+  own session; the request is queued there.
+- Step 0 written, through its gate and committed on Tom's word (two
+  commits: the skeleton 522a96d, then CI and documents): the CMake files
+  (Dannan 0.14.1 and Dagda 0.7.1 fetched at their tags or found installed),
+  the version header, `aonbharr/node/settings` and `versions` (a node
+  refuses to start on a linked library that is not its headers' version),
+  the composition root `tools/aonbharrd.cpp` (a Dagda store opened under
+  the node's state, readiness "aonbharr.serve" not ready), the tests
+  (version 2, versions 3, settings 6, the IoC check 4, the daemon as a
+  process 5), `tools/ci.sh` (its `boost` step runs Dannan's own at the
+  pinned tag), the hosted CI set, `codecov.yml`, `README.md`,
+  `CONTRIBUTING.md`, and `build/remote.sh` (gitignored; syncs the tree and
+  the siblings' `.git` to a node).
+- Gate on corvus-venus, 4 cores claimed and released: `tools/ci.sh
+  release` 20 of 20 tests in 5 suites, no warnings, 0 paths under
+  `/usr/include/boost` in `aonbharrd`, `libdannan` and `libdagda`;
+  `tools/ci.sh check` clean over 12 sources (run with the new files marked
+  intent-to-add in the node's copy, since `check` reads `git ls-files`).
+
 ## 2026-12-06: repository set up, specification and plan drafted
 
 Handoff. The coordinator (Lir Development Cluster session) relayed Tom's
