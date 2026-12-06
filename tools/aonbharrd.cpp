@@ -1,0 +1,79 @@
+//
+// Aonbharr - The File Server and Edge
+//
+// Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+// Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+//
+
+// aonbharrd: one member of Aonbharr, a Dannan node with its Dagda store. Every member is the same;
+// no member is special. Its main is Dannan's node-program helper: the settings (cluster.*, log.*,
+// node.* and Aonbharr's own, aonbharr/node/settings.h; `aonbharrd --help` lists them), the node,
+// signals and the drain. This is the composition root: every component is made here and given its
+// collaborators, and each is stopped here, in reverse order of its making.
+//
+// The skeleton serves nothing yet: its readiness check `aonbharr.serve` says so, and the node joins
+// its cluster and opens its store. It refuses to start when a linked library is not the version
+// its headers say (aonbharr/node/versions.h).
+
+#include <cstdio>
+#include <exception>
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "aonbharr/node/settings.h"
+#include "aonbharr/node/versions.h"
+#include "aonbharr/version.h"
+#include "dagda/context.h"
+#include "dagda/node.h"
+#include "dannan/supervise/node_program.h"
+
+namespace {
+
+constexpr const char* readiness_check = "aonbharr.serve";
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  using namespace aonbharr;
+
+  try {
+    node::require_linked(node::linked_libraries());
+  } catch (const std::exception& error) {
+    std::fprintf(stderr, "aonbharrd: %s\n", error.what());
+    return 1;
+  }
+
+  dannan::supervise::ProgramSpec spec;
+  spec.name = "aonbharrd";
+  spec.prefix = std::string(node::settings_prefix);
+  spec.version = aonbharr::version;
+  spec.default_config = node::default_config;
+  spec.settings = [](dannan::config::Reader& reader) { node::add_settings(reader); };
+
+  // Read and checked before any node is built, so a setting that cannot be used stops the start
+  // (exit 2), naming it.
+  node::NodeSettings settings;
+  dagda::NodeOptions store_options;
+  spec.configure = [&](const dannan::config::Settings& read, dannan::NodeConfig& config) {
+    node::require_node(read, config);
+    settings = node::node_settings(read);
+    store_options = node::store_options(read, config);
+  };
+  // The store is made on the Dannan node before it starts, registering Dagda's message types before
+  // the routes freeze.
+  std::unique_ptr<dagda::Node> store;
+  spec.prepare = [&](dannan::Node& built) { store = std::make_unique<dagda::Node>(built.context(), std::move(store_options)); };
+
+  return dannan::supervise::run_node_program(argc, argv, spec, [&](dannan::supervise::Program& program) {
+    auto& context = program.context();
+    auto log = program.logger("aonbharr.node");
+    program.on_stop([&] {
+      if (store) store->stop();
+      store.reset();
+    });
+    store->context().require_version(dagda::context_version);
+    context.readiness().set(readiness_check, dannan::status::Health::not_ready, "nothing is served yet");
+    log.info(std::string("aonbharrd ") + aonbharr::version + " is up; nothing is served yet");
+  });
+}

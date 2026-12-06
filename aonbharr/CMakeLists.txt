@@ -1,0 +1,26 @@
+#
+# Aonbharr - The File Server and Edge
+#
+# Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+# Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+#
+
+# Public headers are aonbharr/include/aonbharr/*.h, included as "aonbharr/x.h"; everything else is
+# included from the repository root as "aonbharr/<subsystem>/x.h".
+
+# The server, linked into aonbharrd and the tests; static, as no other program links it.
+add_library(aonbharr STATIC
+  node/settings.cpp
+  node/versions.cpp
+  version.cpp
+)
+target_include_directories(aonbharr
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/generated>
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
+)
+target_link_libraries(aonbharr
+  PUBLIC dannan::dannan dagda::dagda OpenSSL::SSL OpenSSL::Crypto Threads::Threads
+  PRIVATE aonbharr_warnings
+)
