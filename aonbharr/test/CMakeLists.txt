@@ -1,0 +1,22 @@
+#
+# Aonbharr - The File Server and Edge
+#
+# Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+# Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+#
+
+# One binary, run directly: ./build/aonbharr_tests.
+add_executable(aonbharr_tests
+  node_ioc_check_test.cpp
+  node_settings_test.cpp
+  node_versions_test.cpp
+  tools_aonbharrd_test.cpp
+  version_test.cpp
+)
+target_link_libraries(aonbharr_tests PRIVATE aonbharr dannan::testing dagda::test_fixtures GTest::gtest_main aonbharr_warnings)
+# The process tests run the real daemon.
+add_dependencies(aonbharr_tests aonbharrd)
+target_compile_definitions(aonbharr_tests PRIVATE AONBHARRD_BINARY="$<TARGET_FILE:aonbharrd>"
+  AONBHARR_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+  # Dannan's and Dagda's fixtures make their directories here, inside the build tree.
+  DANNAN_TEST_TEMP_ROOT="${CMAKE_CURRENT_BINARY_DIR}/tmp")

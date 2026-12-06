@@ -1,0 +1,136 @@
+//
+// Aonbharr - The File Server and Edge
+//
+// Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+// Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+//
+
+// aonbharrd's own settings (node/settings.h), read as the node-program helper reads them, in the
+// stack's pattern (Dannan's docs/config.md): each setting's flag and AONBHARR_ variable are made
+// from its key; variables come from the Environment port, never the test process's; the store's
+// DATA directory is required, since files' bytes live there; a node needs its state and the
+// cluster key, from which the store's key is derived; the HTTPS listener is Dannan's, port 443
+// unless given.
+
+#include <gtest/gtest.h>
+
+#include <filesystem>
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "aonbharr/node/settings.h"
+
+namespace aonbharr::node {
+namespace {
+
+namespace config = dannan::config;
+
+// The environment as a test gives it: only these variables.
+class FakeEnvironment : public config::Environment {
+ public:
+  explicit FakeEnvironment(std::map<std::string, std::string> variables) : _variables(std::move(variables)) {}
+  std::optional<std::string> get(const std::string& name) const override {
+    const auto found = _variables.find(name);
+    if (found == _variables.end()) return std::nullopt;
+    return found->second;
+  }
+
+ private:
+  std::map<std::string, std::string> _variables;
+};
+
+config::Settings read(const std::vector<std::string>& arguments, const config::Environment& environment) {
+  auto reader = program_reader(environment);
+  reader.default_path.clear();
+  return reader.read(arguments);
+}
+
+config::Settings read(const std::vector<std::string>& arguments) { return read(arguments, FakeEnvironment({})); }
+
+dannan::NodeConfig a_node() {
+  dannan::NodeConfig node;
+  node.state_path = "/var/lib/aonbharr";
+  return node;
+}
+
+const std::vector<std::string> keyed{"--cluster-key", std::string(64, 'a')};
+
+std::vector<std::string> with(std::vector<std::string> more) {
+  auto out = keyed;
+  out.insert(out.end(), more.begin(), more.end());
+  return out;
+}
+
+const config::Setting* declared(const config::Reader& reader, const std::string& key) {
+  for (const auto& setting : reader.settings)
+    if (setting.key == key) return &setting;
+  return nullptr;
+}
+
+TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
+  const FakeEnvironment none({});
+  const auto reader = program_reader(none);
+  const std::vector<std::pair<std::string, std::pair<std::string, std::string>>> expected{
+      {"storage.data.path", {"--storage-data-path", "AONBHARR_STORAGE_DATA_PATH"}},
+      {"storage.data.limit", {"--storage-data-limit", "AONBHARR_STORAGE_DATA_LIMIT"}},
+      {"storage.data.reserve_free", {"--storage-data-reserve-free", "AONBHARR_STORAGE_DATA_RESERVE_FREE"}},
+      {"https.listen.port", {"--https-listen-port", "AONBHARR_HTTPS_LISTEN_PORT"}},
+      {"cluster.state", {"--cluster-state", "AONBHARR_CLUSTER_STATE"}},
+  };
+  for (const auto& [key, names] : expected) {
+    const auto* setting = declared(reader, key);
+    ASSERT_NE(setting, nullptr) << key;
+    EXPECT_EQ(setting->flag, names.first) << key;
+    EXPECT_EQ(setting->variable, names.second) << key;
+  }
+  EXPECT_EQ(reader.config_variable, "AONBHARR_CONFIG");
+  EXPECT_EQ(reader.default_path, "/etc/aonbharr/config.yaml");
+}
+
+TEST(NodeSettings, VariablesComeFromTheEnvironmentGiven) {
+  const FakeEnvironment environment({{"AONBHARR_HTTPS_LISTEN_PORT", "8443"}});
+  EXPECT_EQ(node_settings(read({}, environment)).https.port, 8443);
+  // A flag wins over a variable.
+  EXPECT_EQ(node_settings(read({"--https-listen-port", "9443"}, environment)).https.port, 9443);
+}
+
+TEST(NodeSettings, TheHttpsListenerIsPort443UnlessGiven) {
+  const auto settings = node_settings(read({}));
+  EXPECT_EQ(settings.https.port, https_default_port);
+  EXPECT_EQ(https_default_port, 443);
+  EXPECT_FALSE(settings.https.tls);
+  EXPECT_THROW((void)node_settings(read({"--https-listen-port", "65536"})), config::ConfigError);
+  // A certificate without its key is refused.
+  EXPECT_THROW((void)node_settings(read({"--https-tls-certificate", "/etc/aonbharr/cert.pem"})), config::ConfigError);
+}
+
+TEST(NodeSettings, TheStoresDataDirectoryIsRequired) {
+  EXPECT_THROW((void)store_options(read(with({})), a_node()), config::ConfigError);
+  EXPECT_THROW((void)store_options(read(with({"--storage-data-path", "/srv/data"})), a_node()), config::ConfigError);
+  EXPECT_THROW((void)store_options(read(with({"--storage-data-path", "/srv/data", "--storage-data-limit", "0"})), a_node()), config::ConfigError);
+  const auto options =
+      store_options(read(with({"--storage-data-path", "/srv/data", "--storage-data-limit", "1000000", "--storage-data-reserve-free", "4096"})), a_node());
+  ASSERT_EQ(options.pool.backends.size(), 1u);
+  EXPECT_EQ(options.pool.backends[0].path, std::filesystem::path("/srv/data"));
+  EXPECT_EQ(options.pool.backends[0].limit, 1000000u);
+  EXPECT_EQ(options.pool.backends[0].reserve_free, 4096u);
+}
+
+TEST(NodeSettings, TheStoreIsTheStacksUnderTheNodesState) {
+  const auto options = store_options(read(with({"--storage-data-path", "/srv/data", "--storage-data-limit", "1000000"})), a_node());
+  EXPECT_EQ(options.state, std::filesystem::path("/var/lib/aonbharr/dagda"));
+  EXPECT_TRUE(options.heads);
+  EXPECT_TRUE(options.key);
+}
+
+TEST(NodeSettings, ANodeNeedsItsStateAndTheClusterKey) {
+  EXPECT_THROW(require_node(read({}), a_node()), config::ConfigError);
+  EXPECT_THROW(require_node(read(keyed), dannan::NodeConfig{}), config::ConfigError);
+  EXPECT_NO_THROW(require_node(read(keyed), a_node()));
+}
+
+}  // namespace
+}  // namespace aonbharr::node
