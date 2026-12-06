@@ -8,30 +8,25 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 Updated 2026-12-06.
 
-**State.** Repository set up (no commits: Tom's word needed). The
-specification and this plan are drafted from the coordinator's draft, with
-every claim checked against the sibling trees. Tom answered the four open
-decisions on 2026-12-06, each as recommended (under "Decisions"). No code
-yet.
+**State.** First commit 0e5de04 on `develop` (repository, specification,
+plan); nothing pushed. Every sibling has answered (below). Step 0 is
+written and through its gate (2026-12-06, corvus-venus): `tools/ci.sh
+release` 20 of 20 tests in 5 suites, no warnings, the stack's Boost only in
+`aonbharrd`, `libdannan` and `libdagda`; `tools/ci.sh check` clean over 12
+sources. Committed on Tom's word as 522a96d (skeleton) and the CI and
+documents commit after it; nothing pushed.
 
 **Next, in order.**
 
-1. Record each sibling's answer under "Waiting on other sessions" and fold
-   any reshaped signature into `2026-12-06-requests.md`.
-2. Step 0 (the skeleton), which needs nothing from anyone, once Tom says
-   to start building.
+1. When Tom gives Ilmarinen's session the token word: create
+   `tomdionysus/aonbharr` on git.tomcully.com, add remote `forge`, push
+   `develop` (Tom approved the mirror 2026-12-06).
+2. Step 1: the RFC 9110 range and conditional table tests against Dannan's
+   D1-D3 as specified.
 
-**After the restart.** This session had no basemind server (it started
-before `git init`). Call basemind admin mode status and confirm the index;
-if there is none, run the basemind scan skill. The maintainer's order
-(2026-12-06, via the coordinator): outline before reading code, symbols,
-references, callers and implementations instead of grep, basemind git for
-history and other branches (no `git show <rev>:<code>`, blame or log -p
-over code), admin rescan after edits.
-
-**Open with Tom.** The first commit; the git.tomcully.com mirror; telling
-Dannan's session himself that nghttp2 is approved (D8); Lugh's L1 and L2,
-with him until a Lugh session runs.
+**Open with Tom.** The mirror token (his word in Ilmarinen's session);
+telling Dannan's session himself that nghttp2 is approved (D8); Lugh's L1
+and L2, with him until a Lugh session runs.
 
 ## Principles
 
@@ -74,18 +69,25 @@ with him until a Lugh session runs.
 - **Purge is a generation in a Dannan agreement register plus a purge
   bound**: a node serves cached state only while it has confirmed the
   current generation within the bound (spec 5.6).
+- **The build fetches Dannan 0.14.1 and Dagda 0.7.1 at their tags** from
+  the sibling checkouts (a URL by `-D`), or finds the installed packages
+  with `AONBHARR_SYSTEM_DEPENDENCIES`, as Ilmarinen builds. Reason: the
+  pins are exact and building never touches `../dannan` or `../dagda`.
+- **aonbharrd refuses to start when a linked library's version differs
+  from its headers'** (Aonbharr, Dannan, Dagda). Reason: contracts are
+  versioned and a mismatch is refused.
 - **Phase 3 uploads are capped at one extent** until Dagda's large objects
   (G1) land, rather than cutting content here.
 
 ## Waiting on Tom
 
-- The first commit (nothing is committed until he says so).
-- HTTP/2 through nghttp2: Tom decided it here, but Dannan takes a new
-  dependency only on his word in Dannan's own session. Until he tells
-  Dannan, D8 is unplanned.
-- The copy of this repository on git.tomcully.com: Ilmarinen's decision
-  records Tom's order that every session mirrors there, but making the
-  token and pushing wait on his word in this session.
+- HTTP/2 through nghttp2: Tom decided it here and chose (2026-12-06) to tell
+  Dannan's session himself; Dannan takes a new dependency only on his word
+  there. Until then D8 is unplanned.
+- The git.tomcully.com mirror: approved here 2026-12-06. Ilmarinen mints
+  the token (`aonbharr-f6`, repo:write, to
+  `~/.claude/git.tomcully.com/aonbharr`, mode 0600) only on Tom's word in
+  its own session, e.g. "make the session tokens, Aonbharr's included".
 
 ## Waiting on other sessions
 
@@ -110,14 +112,16 @@ section 7. Builds and tests on the cluster under the claim board.
 
 - `CMakeLists.txt` from the stack skeleton, `project(aonbharr VERSION
   0.1.0)`, the version header, `aonbharr_tests` wired from the first commit,
-  `find_package(dannan 0.14 CONFIG)` and `find_package(dagda 0.7 CONFIG)`.
-- `aonbharr/node/` the composition root and `tools/aonbharrd.cpp`
-  (`--version`, `--config`); the IoC check test, Lugh's
-  `node_ioc_check_test.cpp` the model.
-- The hosted CI set copied from Dannan and renamed (`tools/ci.sh`,
-  `.github/`, `codecov.yml`), `CONTRIBUTING.md`, `README.md` with badges.
+  Dannan 0.14.1 and Dagda 0.7.1 fetched at their tags or found installed.
+- `aonbharr/node/` (settings, linked-library versions) and the composition
+  root `tools/aonbharrd.cpp` (`--version`, `--config`); the IoC check test,
+  Lugh's `node_ioc_check_test.cpp` the model.
+- The hosted CI set after Ilmarinen's, with Dannan's `boost` step run from
+  the pinned tag (`tools/ci.sh`, `.github/`, `codecov.yml`),
+  `CONTRIBUTING.md`, `README.md` with badges.
 - Gate: release build and the suite on the cluster; `tools/ci.sh check`
-  clean.
+  clean. **Passed 2026-12-06**: 20 of 20 tests, check clean over 12
+  sources.
 
 ### Step 1: tests first against Dannan's HTTP interface
 
