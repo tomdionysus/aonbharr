@@ -20,6 +20,10 @@ every node; everyone else sizes `-j` to 2 or waits in the queue, with
 Dannan, Ilmarinen, Dagda and Manannan first. The pinned headers read for
 the loader are extracted under `build/ref/`.
 
+**On hold** (Tom, 2026-12-07): no new work until Dagda 0.8.1's packages
+are on apt. Then move the Dagda pin to 0.8.1 and gate it, and go on
+with Step 2.
+
 **Next, in order.**
 
 1. Step 2's next piece, the namespace per tenant: entries read and
@@ -44,7 +48,10 @@ to commit, released on commit or drop) is Dagda's next shape after it,
 sent to Aonbharr before the maintainer. The upload holds its object by
 whichever of the two Dagda settles; the namespace note's "Upload"
 follows it. L1 reaches Aonbharr only in `lugh-dev`, which comes with
-Lugh's next release, after Lugh's P0.
+Lugh's next release, after Lugh's P0. The coordinator is asking Lugh whether
+`client/scopes.h` ships in 0.8.0's `lugh-dev`. D1's default bound is
+64 where 16 was asked: Aonbharr passes 16 itself and raises it at
+D1's design note.
 
 **Open with Tom.** Nothing.
 
