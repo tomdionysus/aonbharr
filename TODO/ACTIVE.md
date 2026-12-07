@@ -7,23 +7,20 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 ## Resume here
 
 **State.** Steps 0 and 1 are done. Step 2 has the path normaliser, the
-fuzz harness, the entry codec and the tenant record codec
-(`aonbharr/names/path.*`, `entry.*`, `tenant.*`, `aonbharr/fuzz/`), 48
-of 48 tests; all on `develop`, pushed to `forge` and `origin`. Tom (2026-12-07): carry on autonomously, commit and push as
-necessary; the pause of 2026-12-07 is lifted ("Everyone can resume").
-Dagda, Ilmarinen and Manannan have priority on the build cluster.
+fuzz harness, the entry and tenant record codecs, and the host table,
+read plan and scope rule (`aonbharr/names/`, `aonbharr/fuzz/`), 53 of 53
+tests; all on `develop`, pushed to `forge` and `origin`. Step 2's pure
+pieces are done. Tom (2026-12-07): carry on autonomously, commit and
+push as necessary. Dagda, Ilmarinen and Manannan have priority on the
+build cluster. `build/remote.sh` exits 0 on a failed build: read the
+log's `PASSED` line.
 
 **Next, in order.**
 
-1. Step 2's pieces that need nothing below, from the design note
-   [`2026-12-07-namespace-and-entries.md`](2026-12-07-namespace-and-entries.md)
-   (decided by Tom), tests first, in `aonbharr/names/`, pure logic with
-   no port: choosing the tenant for a request's Host (exact name before
-   the wildcard, RFC 9110 7.2's host without its port, compared without
-   case); the index rule (Tom's decision 1: a path ending `/` serves the
-   index name, a path naming a directory gets the 301 adding the slash,
-   no listings); an upload key's scope matched at segment boundaries, the
-   rule agreed with Lugh for L1.
+1. Find whether the pinned Dagda (0.7.1) already offers the register
+   spaces the note uses (`aonbharr.tenants`, `aonbharr.paths.<id>`). If
+   so, the tenant loader (records to `HostTable`, conflicts to Status) is
+   the next piece; if not, ask Dagda which release carries them.
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 
