@@ -30,21 +30,25 @@ the specification is [`TODO/2026-12-06-spec.md`](TODO/2026-12-06-spec.md).
 ## Building from source
 
 On Linux (Debian trixie), with g++ or clang++, CMake, Ninja, OpenSSL, yaml-cpp,
-GoogleTest and the stack's Boost, `dannan-boost1.92-dev` (Boost 1.92.0 exactly,
-which Dannan finds; Aonbharr takes Boost only through Dannan):
+GoogleTest, and Dannan and Dagda as installed packages at the versions
+`CMakeLists.txt` pins (`AONBHARR_DANNAN_VERSION`, `AONBHARR_DAGDA_VERSION`),
+from the stack's apt repository. `libdannan-dev` brings the stack's Boost,
+`dannan-boost1.92-dev`; Aonbharr takes Boost only through Dannan.
 
 ```sh
-sudo apt install g++ cmake ninja-build git dannan-boost1.92-dev libssl-dev zlib1g-dev libyaml-cpp-dev libgtest-dev
+sudo curl -fsSLo /etc/apt/sources.list.d/tomcully.sources https://tomcully.com/apt/tomcully.sources
+sudo apt update
+sudo apt install g++ cmake ninja-build git libssl-dev zlib1g-dev libyaml-cpp-dev libgtest-dev \
+  libdannan-dev=0.14.1 libdagda-dev=0.7.1
 cmake -S . -B build -G Ninja -DAONBHARR_BUILD_TESTING=ON
 cmake --build build
 ./build/aonbharr_tests
 ./build/aonbharrd --version
 ```
 
-Dannan and Dagda are fetched at their pinned tags
-(`-DAONBHARR_DANNAN_REPOSITORY` and `-DAONBHARR_DAGDA_REPOSITORY` name where
-from); `-DAONBHARR_SYSTEM_DEPENDENCIES=ON` uses the installed packages
-instead. `tools/ci.sh <step>` runs each CI step, sanitizers included.
+Dannan and Dagda are linked as installed, never built into Aonbharr;
+`-DCMAKE_PREFIX_PATH` names another install, such as a sanitized one.
+`tools/ci.sh <step>` runs each CI step, sanitizers included.
 
 ## Build options
 
@@ -53,8 +57,7 @@ instead. `tools/ci.sh <step>` runs each CI step, sanitizers included.
 | `AONBHARR_BUILD_TESTING` | `OFF` | Build `aonbharr_tests` (GoogleTest) |
 | `AONBHARR_WARNINGS_AS_ERRORS` | `OFF` | Treat compiler warnings as errors |
 | `AONBHARR_BUILD_FUZZING` | `OFF` | Build each fuzz target as a libFuzzer binary, with clang |
-| `AONBHARR_SYSTEM_DEPENDENCIES` | `OFF` | Build against the installed Dannan and Dagda |
-| `DANNAN_SANITIZE` | empty | `address` (ASan with UBSan) or `thread` (TSan), for every target, Dannan and Dagda included |
+| `DANNAN_SANITIZE` | empty | `address` (ASan with UBSan) or `thread` (TSan), for Aonbharr's targets; link Dannan and Dagda installed with the same sanitizer |
 
 ## Contributing
 
