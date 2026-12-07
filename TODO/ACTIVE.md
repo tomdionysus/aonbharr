@@ -7,9 +7,9 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 ## Resume here
 
 **State.** Steps 0 and 1 are done. Step 2 has the path normaliser, the
-fuzz harness and the entry codec (`aonbharr/names/path.*`, `entry.*`,
-`aonbharr/fuzz/`), 41 of 41 tests; all on `develop`, pushed to `forge`
-and `origin`. Tom (2026-12-07): carry on autonomously, commit and push as
+fuzz harness, the entry codec and the tenant record codec
+(`aonbharr/names/path.*`, `entry.*`, `tenant.*`, `aonbharr/fuzz/`), 48
+of 48 tests; all on `develop`, pushed to `forge` and `origin`. Tom (2026-12-07): carry on autonomously, commit and push as
 necessary; the pause of 2026-12-07 is lifted ("Everyone can resume").
 Dagda, Ilmarinen and Manannan have priority on the build cluster.
 
@@ -17,12 +17,13 @@ Dagda, Ilmarinen and Manannan have priority on the build cluster.
 
 1. Step 2's pieces that need nothing below, from the design note
    [`2026-12-07-namespace-and-entries.md`](2026-12-07-namespace-and-entries.md)
-   (decided by Tom), tests first, in `aonbharr/names/`: the tenant record
-   codec on Dannan's `net::Writer`/`Reader`, as the entry codec is (a
-   byte-layout table, every refusal, one encoding, a fuzz target added to
-   `AONBHARR_FUZZ_TARGETS` and `FuzzSmoke.EveryTargetIsRegistered`). It
-   reuses `write_cache`/`read_cache`, refusing inherit; the host grammar
-   and the upload-key verifier width are to be fixed in the note first.
+   (decided by Tom), tests first, in `aonbharr/names/`, pure logic with
+   no port: choosing the tenant for a request's Host (exact name before
+   the wildcard, RFC 9110 7.2's host without its port, compared without
+   case); the index rule (Tom's decision 1: a path ending `/` serves the
+   index name, a path naming a directory gets the 301 adding the slash,
+   no listings); an upload key's scope matched at segment boundaries, the
+   rule agreed with Lugh for L1.
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 

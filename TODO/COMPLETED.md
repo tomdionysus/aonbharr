@@ -2,6 +2,25 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-07: Step 2, the tenant record codec
+
+Handoff.
+
+- `aonbharr/names/tenant.{h,cpp}`: `encode`/`decode_tenant` of the
+  tenant record, format 1, laid out in the note's table, and the
+  grammars `is_tenant_id` and `is_host`. Bounded at 16 KiB, hosts and
+  upload keys ascending without repeats, the cache default refusing
+  inherit (through the entry's `write_cache`/`read_cache`), the index and
+  key scopes checked against `normalise_path`. The entry decoder is now
+  `decode_entry`, as `decode` cannot be overloaded on its return type.
+- `test/names_tenant_test.cpp` (7 tests: the id and host grammars, the
+  byte layout field by field, round trips, 29 refusals, every truncation,
+  encode's refusals); the `tenant` fuzz target.
+- Gate on corvus-venus, 2 cores, Release, `-Werror`: 48 of 48 tests, no
+  warnings; `check` clean. As with the entry codec, the stub run was
+  skipped while the cluster was full; the tests were written from the
+  note before the code.
+
 ## 2026-12-07: Step 2, the entry codec
 
 Handoff.

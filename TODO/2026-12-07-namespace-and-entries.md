@@ -104,13 +104,17 @@ Same codec, at most 16 KiB.
 | Field | Encoding | Meaning |
 |---|---|---|
 | format | u8 = 1 | |
-| hosts | u16 count, strings at most 253 | Host names served, lower-case, IDNA A-labels; a wildcard only as a whole left label (`*.example.org`). |
-| durability | u8 | The upload default: `durable` or `replicated` (spec 5.2); never lower. |
+| hosts | u16 count, strings at most 253 | Host names served, in ascending byte order without repeats: lower-case labels of 1 to 63 `[a-z0-9-]` with no leading or trailing `-` (IDNA A-labels are such labels); a wildcard only as a whole left label (`*.example.org`), never alone. |
+| durability | u8 | The upload default (spec 5.2), never lower: 1 `replicated`, 2 `durable`; Aonbharr's own values, not Dagda's. |
 | entries max | u64 | The bound on paths (spec 5.1, G5). |
 | upload max | u64 | The largest upload, at most one extent until G1. |
-| cache | u8 flags, u32 | The default for entries that inherit. |
-| index | string, at most 255 | The index name, one segment, default `index.html`; empty turns the index rule off. |
-| upload keys | u16 count; each: id string at most 63, verifier raw 32, scope string at most 1024 | Aonbharr's own keys until L1. The verifier is a keyed hash of the key through Dannan's Mac port, never the key; a key is a `Secret` from the moment it is read. |
+| cache | u8 flags, u32 | The entry's cache layout; the default for entries that inherit, so it never inherits itself. |
+| index | string, at most 255 | The index name, one path segment in normal form (not `.` or `..`), default `index.html`; empty turns the index rule off. |
+| upload keys | u16 count; each: id string, verifier raw 32, scope string at most 1024 | Aonbharr's own keys until L1, in ascending id order without repeats. The id has the tenant id's grammar. The verifier is a keyed hash of the key through Dannan's Mac port, never the key; a key is a `Secret` from the moment it is read. The scope is one path prefix in normal form, matched at segment boundaries as Lugh's `may()` will match L1's. |
+
+As with the entry, each record has exactly one encoding (hence the
+orders), `encode()` refuses what `decode()` would, and a fuzz target
+checks it.
 
 - A host claimed by two tenants is served by neither: the load names
   both tenants and the host in Status and logs, and readiness stays down
