@@ -2,6 +2,17 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-07: paused mid Step 2 (the path normaliser)
+
+Handoff. Tom decided the namespace and entry questions (design note
+`2026-12-07-namespace-and-entries.md`, "Decided"); Lugh scheduled L1 and
+agreed the matching rule. The path normal form was refined to decode every
+escape of a character that may stand raw (ACTIVE.md, Decisions). The
+normaliser, its table tests and the fuzz infrastructure (`aonbharr/fuzz/`,
+the `path` target, `FuzzSmoke`) are written but neither built nor
+committed. Paused at Tom's word through the coordinator; no claims held.
+No gate counts: nothing was built.
+
 ## 2026-12-07: Step 1, the RFC 9110 cases as tables
 
 Handoff. Tom chose tables now, bound later (Dannan has no D1-D3
