@@ -14,19 +14,17 @@ written and through its gate (2026-12-06, corvus-venus): `tools/ci.sh
 release` 20 of 20 tests in 5 suites, no warnings, the stack's Boost only in
 `aonbharrd`, `libdannan` and `libdagda`; `tools/ci.sh check` clean over 12
 sources. Committed on Tom's word as 522a96d (skeleton) and the CI and
-documents commit after it; nothing pushed.
+documents commit after it. Pushed on Tom's word (2026-12-06), both
+public, default branch `develop`: `forge`
+(git.tomcully.com/tomdionysus/aonbharr) and `origin`
+(github.com/tomdionysus/aonbharr).
 
 **Next, in order.**
 
-1. When Tom gives Ilmarinen's session the token word: create
-   `tomdionysus/aonbharr` on git.tomcully.com, add remote `forge`, push
-   `develop` (Tom approved the mirror 2026-12-06).
-2. Step 1: the RFC 9110 range and conditional table tests against Dannan's
+1. Step 1: the RFC 9110 range and conditional table tests against Dannan's
    D1-D3 as specified.
 
-**Open with Tom.** The mirror token (his word in Ilmarinen's session);
-telling Dannan's session himself that nghttp2 is approved (D8); Lugh's L1
-and L2, with him until a Lugh session runs.
+**Open with Tom.** Lugh's L1 and L2, with him until a Lugh session runs.
 
 ## Principles
 
@@ -81,13 +79,7 @@ and L2, with him until a Lugh session runs.
 
 ## Waiting on Tom
 
-- HTTP/2 through nghttp2: Tom decided it here and chose (2026-12-06) to tell
-  Dannan's session himself; Dannan takes a new dependency only on his word
-  there. Until then D8 is unplanned.
-- The git.tomcully.com mirror: approved here 2026-12-06. Ilmarinen mints
-  the token (`aonbharr-f6`, repo:write, to
-  `~/.claude/git.tomcully.com/aonbharr`, mode 0600) only on Tom's word in
-  its own session, e.g. "make the session tokens, Aonbharr's included".
+- Lugh's L1 and L2, until a Lugh session runs.
 
 ## Waiting on other sessions
 
@@ -96,7 +88,7 @@ and the Ilmarinen mission:
 
 | Project | Asks | Sent | Answer |
 |---|---|---|---|
-| Dannan | D1-D11 | 2026-12-06 | Planned after 0.15.0 (crypto ports, IoC, atomic commit), in Dannan's ACTIVE.md "Requested by Aonbharr" (feature/crypto-ports). Order from 0.16.0: D11 (may ride in 0.15.0), D3, D2, D1, D5, D7, D4 (after the Suite feeds listeners), D6, D10, D9 (proof first). D3 reshaped: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D1 is Dannan's own parser; Macha fixes its multi-range 416 itself. **D8 not accepted**: nghttp2 is a dependency, and Dannan takes that ruling from Tom directly in its own session. |
+| Dannan | D1-D11 | 2026-12-06 | Planned after 0.15.0 (crypto ports, IoC, atomic commit), in Dannan's ACTIVE.md "Requested by Aonbharr" (feature/crypto-ports). Order from 0.16.0: D11 (may ride in 0.15.0), D3, D2, D1, D5, D7, D4 (after the Suite feeds listeners), D6, D10, D9 (proof first). D3 reshaped: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D1 is Dannan's own parser; Macha fixes its multi-range 416 itself. **D8 accepted** (2026-12-06): Tom approved nghttp2 in Dannan's session (Dannan's Decisions, bd237b8); last in the order, after 0.15.0, with its own design note first. |
 | Dagda | G1, G2, G3, G5, G6 | 2026-12-06 | All planned after P0 and the mission, none declined. G6 first: concurrent misses do not merge today (`hydrate` fetches per caller). G1+G2 go to Tom as a design before building. G5 measured alongside. G3 goes to Tom as a contract change with options (lease-fenced commit, or a round through Dannan's agree); 501 stands meanwhile. |
 | Lugh | L1; L2 as a plan item | not delivered: no Lugh session runs; the coordinator passed them to Tom | - (send when a Lugh session runs) |
 | Manannan | M1, M3; M2 as a plan item | 2026-12-06 | All planned after 0.6.0 (P0), in Manannan's ACTIVE.md "Aonbharr's requests" (301bd3a, feature/pq-crypto). M3 first: subtree-limited update keys (`POST /api/v1/zones/<zone>/keys`) and TTL 0 challenges already work with certbot dns-rfc2136; still to come are TXT-at-exactly-the-name keys, per-node sealing for many keys, and a version-checked RRset write. M1 next: a design document first (policy field, health checks probed by a quorum, results in Dagda); Aonbharr's readiness becomes one check. M2 after M1. Proving M3 by a real certificate needs a publicly delegated test zone and Tom's go. |
