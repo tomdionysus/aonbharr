@@ -23,7 +23,7 @@ using namespace aonbharr::names;
 void check(std::span<const uint8_t> data) {
   Entry entry;
   try {
-    entry = decode(data);
+    entry = decode_entry(data);
   } catch (const BadEntry&) {
     return;
   }

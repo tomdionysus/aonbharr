@@ -106,7 +106,7 @@ dannan::net::Bytes encode(const Entry& entry) {
   return out.take();
 }
 
-Entry decode(std::span<const uint8_t> bytes) {
+Entry decode_entry(std::span<const uint8_t> bytes) {
   if (bytes.size() > entry_max_bytes) throw BadEntry("entry: past the bound");
   Entry entry;
   try {
