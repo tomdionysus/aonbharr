@@ -48,8 +48,8 @@ to commit, released on commit or drop) is Dagda's next shape after it,
 sent to Aonbharr before the maintainer. The upload holds its object by
 whichever of the two Dagda settles; the namespace note's "Upload"
 follows it. L1 reaches Aonbharr only in `lugh-dev`, which comes with
-Lugh's next release, after Lugh's P0. The coordinator is asking Lugh whether
-`client/scopes.h` ships in 0.8.0's `lugh-dev`. D1's default bound is
+Lugh's next release, after Lugh's P0. Lugh confirmed (through the coordinator)
+that `client/scopes.h` ships in 0.8.0's `lugh-dev`. D1's default bound is
 64 where 16 was asked: Aonbharr passes 16 itself and raises it at
 D1's design note.
 
@@ -62,7 +62,7 @@ D1's design note.
 | Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order | 0.15.0 (crypto ports), first in the cluster queue. D3, D2, D1, D5, D7 are in its first minor after 0.15.0 (coordinator, 2026-12-07); D11's constants may ride in it. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
 | Dagda | 0.8.1's register-space collector and claim-before-commit (Aonbharr's pin moves then); the staged hold's shape; G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); sanitized `libdagda-asan-dev` and `libdagda-tsan-dev` (`/opt/dagda/{asan,tsan}`, arm64) in 0.9.0, confirmed; they wait on Dannan's sanitized debs | The G items come after 0.9.0, the v20 cut, retirement and the lease secret. |
 | Manannan | M1 (design first), then M3, then M2 (Tom's order, relayed 2026-12-07) | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
-| Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 landed on Lugh's develop (e6e22d0); it ships in `lugh-dev` with Lugh's next release, after its P0; `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
+| Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 landed on Lugh's develop (e6e22d0); it ships in Lugh 0.8.0's `lugh-dev` (Lugh, through the coordinator); `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
 | Macha | Range parser and extent cutting move down | Its first minor after D1, D7 or G1 is tagged. |
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
