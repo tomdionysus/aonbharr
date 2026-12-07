@@ -1,0 +1,149 @@
+# The namespace and the entry format (Step 2)
+
+Design note, 2026-12-07, before any of Step 2 is written. It fixes how
+Aonbharr keeps tenants and paths in Dagda's register spaces (spec 5.1, 5.2,
+5.9) against Dagda 0.7.1 as pinned, and the two stored formats, versioned
+from 1. Decisions for Tom are at the end, each with a recommendation.
+
+## What Dagda gives (0.7.1, `docs/guide/registers.md`)
+
+- A register space: string keys (at most 8192 bytes, the tree's
+  `key_max_bytes`) to a value of at most 64 KiB and at most 4096 refs
+  (object ids the register claims; the collector keeps them while named).
+- Last writer wins by `(HLC stamp, node id)`; a remove is a tombstone,
+  kept for a 30-day window by default. A conditional op is checked against
+  this node's view only (hence 501 for conditional uploads, Decisions).
+- Reads at the current view or at a named head; `list` by prefix in key
+  order, paged and bounded by operations and deadline; `heads().watch`
+  plus `changed()` to follow a space from a loaded head at the cost of the
+  change.
+- `ObjectId` is SHA-256 of the plaintext at 0.7.1; Dagda's layout v20
+  (in progress) moves to SHA-384. Aonbharr stores the id with its length
+  and never assumes it is a content digest it can show a client.
+
+## Spaces
+
+- `aonbharr.tenants`: one register per tenant, key the tenant id, value
+  the tenant record. Every node holds it; it is loaded at one head at
+  start and followed by watch and `changed()`.
+- `aonbharr.paths.<tenant id>`: one per tenant, key the path, value the
+  entry. Opened at start for every tenant in the record set, and when a
+  tenant appears; closed when one is removed. All spaces use Dagda's
+  `defaults()` (HLC, 30-day tombstone window, every node): an upload to a
+  path removed within 30 days is an ordinary newer write.
+- A tenant id is `[a-z0-9-]{1,63}`, not starting or ending with `-`:
+  it appears in a space name and in logs, so it is never free text.
+
+## The key: a path
+
+The key is the request target's path in one normal form, so that one
+resource is one key and two keys are never one resource (RFC 3986 6.2.2,
+RFC 9110 4.2.3):
+
+- It starts with `/`. Dot-segments are removed (RFC 3986 5.2.4).
+- Percent-encoding is normalised: an encoded unreserved character is
+  decoded, every other escape is kept with upper-case hex. `%2F` stays
+  encoded, so it never splits a segment.
+- Refused (400): a NUL or control byte, decoded or not; an escape that is
+  not two hex digits; an empty segment (`//`); a path over 4096 bytes in normal form (well under Dagda's 8192). The
+  query is not part of the key.
+- Case is kept: `/A` and `/a` are two paths, as on any HTTP server.
+- `/docs/` and `/docs` are two keys. How a path ending in `/` is served is
+  the index rule under "Reads, writes and bounds".
+
+The normaliser is a parser of untrusted input: bounded, a table test
+from RFC 3986's examples, and a fuzz target.
+
+## The entry, format 1
+
+Encoded with Dannan's `net::Writer` and read with `net::Reader` (bounded
+strings, `finish()` refusing trailing bytes), as Dagda's own registers
+are. The value is at most about 1 KiB; the decoder refuses anything over
+4 KiB before reading it.
+
+| Field | Encoding | Meaning |
+|---|---|---|
+| format | u8 = 1 | Any other value is refused. |
+| kind | u8 | 1: one object. 2: a large object (G1), refused until G1 lands. |
+| content | bytes, 32 or 48 | The Dagda object id (or G1's root); also the register's only ref, or first of two. |
+| length | u64 | The representation's length in bytes. |
+| sha256 | raw 32 | SHA-256 of the content, checked at upload; `Content-Digest` and LFS use it. |
+| media type | string, at most 255 | RFC 9110 8.3.1 `type/subtype` with parameters, checked at upload. |
+| modified | i64 | Last-Modified, whole seconds since the epoch (HTTP-date resolution). |
+| access | u8 | 0: public. 1: private (a token, or a signed URL once D7 lands). |
+| cache | u8 flags, u32 | Flags: inherit the tenant's, `no-store`, `no-cache`, `immutable`; then `max-age` seconds. |
+| gzip | u8 present; then bytes, u64, raw 32 | A stored gzip representation (spec 5.2, 5.3): object id, length, SHA-256; its id the second ref. Absent in Step 2. |
+| principal | string, at most 255 | Who uploaded it, for the access log and Status. |
+
+- The entry's **version** is the register's `(stamp, node)` as Dagda
+  answers it; it is not repeated in the value. Upload evidence carries it.
+- The **ETag** is derived, never stored: `"<content id hex>"`, and
+  `"<gzip id hex>.gz"` for the gzip representation (spec 5.2). Two paths
+  with one content share a tag, which RFC 9110 8.8.3 allows.
+- The refs are exactly the content id and, when present, the gzip id; the
+  decoder checks that the register's refs match the fields, and refuses
+  the entry otherwise.
+- The codec is plain code in `aonbharr/names/` (one namespace per
+  directory): `encode(const Entry&)` and `decode(span)` with a table test
+  of the byte layout, round trips, every refusal, and a fuzz target.
+
+## The tenant record, format 1
+
+Same codec, at most 16 KiB.
+
+| Field | Encoding | Meaning |
+|---|---|---|
+| format | u8 = 1 | |
+| hosts | u16 count, strings at most 253 | Host names served, lower-case, IDNA A-labels; a wildcard only as a whole left label (`*.example.org`). |
+| durability | u8 | The upload default: `durable` or `replicated` (spec 5.2); never lower. |
+| entries max | u64 | The bound on paths (spec 5.1, G5). |
+| upload max | u64 | The largest upload, at most one extent until G1. |
+| cache | u8 flags, u32 | The default for entries that inherit. |
+| index | string, at most 255 | The index name, one segment, default `index.html`; empty turns the index rule off. |
+| upload keys | u16 count; each: id string at most 63, verifier raw 32, scope string at most 1024 | Aonbharr's own keys until L1. The verifier is a keyed hash of the key through Dannan's Mac port, never the key; a key is a `Secret` from the moment it is read. |
+
+- A host claimed by two tenants is served by neither: the load names
+  both tenants and the host in Status and logs, and readiness stays down
+  for that host until one record changes. That is deterministic on every
+  node, which a last-writer rule over two different keys would not be.
+- Certificates are not in the record: Step 3 keeps them, per spec 5.8.
+
+## Reads, writes and bounds
+
+- **Lookup** (GET, HEAD): Host to tenant from the loaded records, then
+  `get(paths space, key)` at the current view, on the control class with a
+  deadline (law and discipline cited when written). Nothing found is 404;
+  a tombstone is 404 too (410 would need a guarantee the window cannot
+  give).
+- **The index rule** (as Apache's `mod_dir`, nginx, Caddy and S3 website
+  hosting do): a path ending in `/` that holds no entry is served from
+  `<path><index>`. A path not ending in `/` that holds no entry, where
+  `<path>/<index>` holds one, answers 301 to `<path>/` with the query kept.
+  Only a miss costs the second lookup. No directory is ever listed.
+- **Upload**: spool and SHA-256 the body (Digest checked), write the
+  object at the asked durability, then commit one put with the entry and
+  its refs. Answer only after both, with both evidences and the entry's
+  version. A failure after the object write leaves an object no register
+  names, which Dagda's collector frees: nothing is cleaned up here.
+- **Delete**: a remove of the key; its evidence is the answer.
+- **Listing** (the API): `list` by prefix, paged, the operation bound and
+  deadline from configuration; the cursor is Dagda's `page.next`, opaque.
+- **The entry bound** is checked against this node's count of live keys,
+  kept from the loaded head plus `changed()`. Two nodes can each admit the
+  last path at once, so the bound can be passed by the writes in flight
+  between convergences: it is a guard on G5's figure, not a quota.
+
+## Decided by Tom (2026-12-07)
+
+1. **Index documents as the common servers do**: the per-tenant index
+   name, default `index.html`, the 301 to add the slash, no listings.
+   Built in Step 2.
+2. **Last-Modified is the time the upload is accepted**, from the wall
+   clock port, as S3 does; a client cannot set a validator.
+3. **The entry bound is a per-node guard**, passable by the writes of one
+   convergence interval; a cluster-wide count would cost every upload an
+   agreement round.
+4. **A tenant id is Aonbharr's own** (`[a-z0-9-]{1,63}`), not a Lugh group
+   or app id; Lugh's path scopes `aonbharr:<action>:<tenant>/<prefix>`
+   carry it as text Aonbharr checks (Lugh's recommendation, 2026-12-07,
+   matching this note).

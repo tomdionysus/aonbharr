@@ -13,9 +13,12 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 **Next, in order.**
 
-1. Step 2's pieces that need nothing below: a design note for the entry
-   format (versioned from 1, with a fuzz target) and the tenant namespace
-   layout in Dagda register spaces.
+1. Step 2's pieces that need nothing below, from the design note
+   [`2026-12-07-namespace-and-entries.md`](2026-12-07-namespace-and-entries.md)
+   (decided by Tom): tests first, then `aonbharr/names/`: the path
+   normaliser (RFC 3986 table, fuzz target), the entry and tenant record
+   codecs on Dannan's `net::Writer`/`Reader` (byte-layout tables, every
+   refusal, fuzz targets).
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 
@@ -30,7 +33,7 @@ about Aonbharr.
 | Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order | 0.15.0 (crypto ports); D11's constants may ride in it. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
 | Dagda | G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom) | P0 and the Ilmarinen mission. |
 | Manannan | M3, then M1 (design first), then M2 | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
-| Lugh | L1, L2 | The coordinator delivers them to the Lugh session Tom is starting (2026-12-07). |
+| Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | Accepted 2026-12-07 as Lugh open items, after its P0 crypto and P8; Lugh says when each is scheduled and lands. |
 | Macha | Range parser and extent cutting move down | Its first minor after D1, D7 or G1 is tagged. |
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
@@ -62,6 +65,11 @@ about Aonbharr.
   headers: contracts are versioned and a mismatch is refused.
 - **Phase 3 uploads are capped at one extent** until G1, rather than
   cutting content here.
+- **Namespace and entries** (Tom, 2026-12-07, the design note's
+  "Decided"): index documents as Apache, nginx and Caddy do (per-tenant
+  name, default `index.html`, 301 to add the slash, no listings);
+  Last-Modified is the upload's acceptance time; the entry bound is a
+  per-node guard; tenant ids are Aonbharr's own text in Lugh's path scopes.
 - **RFC 9110 cases are tables now, bound later** (Tom, 2026-12-07): D1-D3
   have no signatures before Dannan's 0.16.0 design notes.
 
