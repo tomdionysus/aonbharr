@@ -44,6 +44,9 @@ and which discipline it follows.
   `main`.
 - The tag, the CMake `project(... VERSION ...)` and `aonbharrd --version` are
   the same number.
+- A minor or patch release is tagged as soon as its full gate passes; a major
+  release waits for the maintainer.
+- Releases are built for arm64 only.
 
 ## Commits
 
@@ -78,7 +81,7 @@ their pinned tags under the same `DANNAN_SANITIZE` and installed into
 `build-ci/<step>-stack`, until sanitized packages exist) and `coverage`. Aonbharr exports no library, so
 there is no `package` step. Hosted CI (`.github/workflows/ci.yml`) runs each
 on a push to `main` or `develop` and on a pull request, never for a change to
-markdown alone, with release and ASan on x86-64 and on arm64; a newer push
+markdown alone, every step on arm64 (releases are arm64 only); a newer push
 cancels the run it supersedes. CodeQL analyses each push to `main` and once a
 week.
 
