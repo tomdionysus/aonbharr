@@ -31,16 +31,32 @@ the loader are extracted under `build/ref/`.
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 
-**Open with Tom.** Nothing. Tom (2026-12-07): Aonbharr carries on as
-planned; the coordinator's "step 0 waits until after the mission" is not
-about Aonbharr.
+**Dependencies linked, not copied** (Tom's order, 2026-12-07; his
+answers below, under Decisions). In order:
+
+1. Asked of Dannan and Dagda: `-dev` debs at the pins (Dannan 0.14.1
+   exporting `dannan::testing`; Dagda 0.7.1 with `dagda::test_fixtures`).
+   The apt repository's newest are `libdannan-dev` 0.12.1 and
+   `libdagda-dev` 0.4.0.
+2. Meanwhile each pinned tag installed into a prefix on the build nodes
+   (release, and asan and tsan prefixes for the sanitizer builds), and
+   Aonbharr built by `find_package` against it.
+3. Then `FetchContent` and `AONBHARR_SYSTEM_DEPENDENCIES` go from
+   `CMakeLists.txt`, the siblings' `.git` from `build/remote.sh`'s sync,
+   and `tools/ci.sh` and the hosted CI find installed packages. Gate: the
+   suite on the cluster, unchanged count.
+
+The audit found nothing else: OpenSSL, Threads and GoogleTest by
+`find_package`, Boost only through Dannan; no vendored or lifted files.
+
+**Open with Tom.** Nothing.
 
 ## Open items
 
 | Owner | Items | Waits on |
 |---|---|---|
-| Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order | 0.15.0 (crypto ports); D11's constants may ride in it. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
-| Dagda | G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom) | P0 and the Ilmarinen mission. |
+| Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order; `libdannan-dev` at 0.14.1 exporting `dannan::testing` (asked 2026-12-07) | 0.15.0 (crypto ports); D11's constants may ride in it. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
+| Dagda | G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); `libdagda-dev` at 0.7.1 with `dagda::test_fixtures` (asked 2026-12-07) | P0 and the Ilmarinen mission. |
 | Manannan | M3, then M1 (design first), then M2 | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
 | Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 landed on Lugh's develop (e6e22d0), in its next release; `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
 | Macha | Range parser and extent cutting move down | Its first minor after D1, D7 or G1 is tagged. |
@@ -67,9 +83,19 @@ about Aonbharr.
 - **Purge is a generation in a Dannan agreement register plus a bound**:
   a node serves cached state only while it has confirmed the current
   generation within the bound (spec 5.6).
-- **The build fetches Dannan 0.14.1 and Dagda 0.7.1 at their tags**, or
-  finds installed packages with `AONBHARR_SYSTEM_DEPENDENCIES`: pins are
-  exact and building never touches the sibling trees.
+- **Dependencies are linked, never copied** (Tom, 2026-12-07, to all
+  projects): found by `find_package` and pinned by version; no fetched
+  or vendored sources. Supersedes fetching Dannan and Dagda at their
+  tags. Tom's answers: ask Dannan and Dagda for `-dev` packages at the
+  pins, building meanwhile against installed prefixes of the pinned tags
+  on the nodes; sanitizer builds link sanitized prefixes (asan, tsan) of
+  each pin, as an installed release package carries no instrumentation.
+  Pins stay exact and building never touches the sibling trees.
+- **Dagda runs the collector, always** (Tom, 2026-12-07, relayed by
+  Dagda): Aonbharr runs no collector, sweep or deletion pass of its own;
+  what it keeps is named in a register's refs or held by a claim, and an
+  upload holds a claim on its object until the entry's put commits (the
+  namespace note's "Upload").
 - **aonbharrd refuses to start on a library version mismatch** with its
   headers: contracts are versioned and a mismatch is refused.
 - **Phase 3 uploads are capped at one extent** until G1, rather than
