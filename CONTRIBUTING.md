@@ -62,20 +62,20 @@ cmake --build build -j8
 ./build/aonbharr_tests
 ```
 
-Dannan and Dagda are fetched into the build tree at the tags pinned in
-`CMakeLists.txt` (`AONBHARR_DANNAN_TAG`, `AONBHARR_DAGDA_TAG`), from the
-checkouts at `../dannan` and `../dagda` or from the repositories
-`-DAONBHARR_DANNAN_REPOSITORY` and `-DAONBHARR_DAGDA_REPOSITORY` name, each a
-path or a URL. Building Aonbharr never touches the sibling checkouts.
-`-DAONBHARR_SYSTEM_DEPENDENCIES=ON` builds against the installed packages
-instead. `aonbharrd` refuses to start if a linked library is not the version
+Dependencies are linked, never copied: Dannan and Dagda are the installed
+packages at the versions pinned in `CMakeLists.txt` (`AONBHARR_DANNAN_VERSION`,
+`AONBHARR_DAGDA_VERSION`), `libdannan-dev` and `libdagda-dev` from the stack's
+apt repository, found by `find_package`; `-DCMAKE_PREFIX_PATH` names another
+install. Nothing is fetched, vendored or built from a sibling's sources into
+Aonbharr, and building never touches the sibling checkouts. `aonbharrd` refuses to start if a linked library is not the version
 its headers were.
 
 Run the test binary rather than `ctest`. `tools/ci.sh <step>` is one CI step
-on Debian 13, as the nodes have it: `boost` (the stack's Boost, by Dannan's
-own step at the pinned tag), `check` (the header block and the format),
-`release`, `clang`, `asan`, `tsan` (both with Dannan and Dagda instrumented
-through `DANNAN_SANITIZE`) and `coverage`. Aonbharr exports no library, so
+on Debian 13, as the nodes have it: `stack` (the pinned
+`libdannan-dev` and `libdagda-dev`, with the stack's Boost), `check` (the header block and the format),
+`release`, `clang`, `asan`, `tsan` (both linking Dannan and Dagda built at
+their pinned tags under the same `DANNAN_SANITIZE` and installed into
+`build-ci/<step>-stack`, until sanitized packages exist) and `coverage`. Aonbharr exports no library, so
 there is no `package` step. Hosted CI (`.github/workflows/ci.yml`) runs each
 on a push to `main` or `develop` and on a pull request, never for a change to
 markdown alone, with release and ASan on x86-64 and on arm64; a newer push

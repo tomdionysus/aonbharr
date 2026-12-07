@@ -7,9 +7,10 @@
 # tools/ci.sh's steps on Debian 13, as the nodes have it: the header and format
 # check; release builds on x86-64 and on arm64, as a build node builds them;
 # clang with its thread-safety analysis; ASan and UBSan on both, TSan; and
-# coverage to Codecov. Every build is against the stack's Boost, installed by
-# Dannan's own step at the tag Aonbharr pins. Runs on the build nodes stay by
-# hand.
+# coverage to Codecov. Every build links Dannan and Dagda as installed from the
+# stack's apt repository at the pins, with the stack's Boost; the sanitizer
+# steps build sanitized installs of the pinned tags (tools/ci.sh). Runs on the
+# build nodes stay by hand.
 name: CI
 
 on:
@@ -47,9 +48,6 @@ jobs:
       image: debian:trixie
       # LeakSanitizer needs ptrace to stop the process's threads.
       options: --cap-add SYS_PTRACE --security-opt seccomp=unconfined
-    env:
-      AONBHARR_DANNAN_REPOSITORY: https://github.com/tomdionysus/dannan.git
-      AONBHARR_DAGDA_REPOSITORY: https://github.com/tomdionysus/dagda.git
     steps:
       - name: Install packages
         run: |
@@ -64,10 +62,10 @@ jobs:
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      # The stack's Boost (dannan-boost), which every step but the check builds against.
-      - name: Boost
+      # Dannan and Dagda at their pins, with the stack's Boost, from the stack's apt repository.
+      - name: Stack packages
         if: matrix.step != 'check'
-        run: tools/ci.sh boost
+        run: tools/ci.sh stack
 
       - name: ${{ matrix.step }}
         run: tools/ci.sh ${{ matrix.step }}
@@ -77,9 +75,6 @@ jobs:
     timeout-minutes: 60
     container:
       image: debian:trixie
-    env:
-      AONBHARR_DANNAN_REPOSITORY: https://github.com/tomdionysus/dannan.git
-      AONBHARR_DAGDA_REPOSITORY: https://github.com/tomdionysus/dagda.git
     steps:
       - name: Install packages
         run: |
@@ -94,8 +89,8 @@ jobs:
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Boost
-        run: tools/ci.sh boost
+      - name: Stack packages
+        run: tools/ci.sh stack
 
       - name: Build and test
         run: tools/ci.sh coverage

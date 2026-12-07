@@ -32,9 +32,6 @@ jobs:
       security-events: write
     container:
       image: debian:trixie
-    env:
-      AONBHARR_DANNAN_REPOSITORY: https://github.com/tomdionysus/dannan.git
-      AONBHARR_DAGDA_REPOSITORY: https://github.com/tomdionysus/dagda.git
     steps:
       - name: Install packages
         run: |
@@ -47,8 +44,8 @@ jobs:
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Boost
-        run: tools/ci.sh boost
+      - name: Stack packages
+        run: tools/ci.sh stack
 
       - uses: github/codeql-action/init@v4
         with:
@@ -58,9 +55,7 @@ jobs:
 
       - name: Build
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DAONBHARR_DANNAN_REPOSITORY="$AONBHARR_DANNAN_REPOSITORY" \
-            -DAONBHARR_DAGDA_REPOSITORY="$AONBHARR_DAGDA_REPOSITORY"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build -j "$(nproc)"
 
       - uses: github/codeql-action/analyze@v4
