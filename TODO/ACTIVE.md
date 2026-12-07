@@ -9,15 +9,15 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 **State.** Steps 0 and 1 are done. Step 2 has the path normaliser, the
 fuzz harness, the entry and tenant record codecs, the host table, read
 plan and scope rule, and the tenant loader wired into the root
-(`aonbharr/names/`, `aonbharr/fuzz/`), 62 of 62 tests; all on
-`develop`, pushed to `forge` and `origin`. Tom (2026-12-07): carry on autonomously, commit and
-push as necessary. Dagda, Ilmarinen and Manannan have priority on the
-build cluster. `build/remote.sh` exits 0 on a failed build: read the
-log's `PASSED` line.
+(`aonbharr/names/`, `aonbharr/fuzz/`). Dannan 0.14.1 and Dagda 0.7.1 are
+linked as installed packages, with no fetch, 63 of 63 tests; all on
+`develop`, pushed to `forge` and `origin`. Tom (2026-12-07): carry on
+autonomously, commit and push as necessary. `build/remote.sh` exits 0
+on a failed build: read the log's `PASSED` line.
 
-Resumed (Tom, through the coordinator, 2026-12-07): Tir ML keeps 2
-cores on every node; everyone else sizes `-j` to 2 or waits in the
-queue, Dagda, Ilmarinen and Manannan first. The pinned headers read for
+Tom, through the coordinator (2026-12-07): Tir ML keeps 1 core on
+every node; everyone else sizes `-j` to 2 or waits in the queue, with
+Dannan, Ilmarinen, Dagda and Manannan first. The pinned headers read for
 the loader are extracted under `build/ref/`.
 
 **Next, in order.**
@@ -31,23 +31,20 @@ the loader are extracted under `build/ref/`.
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 
-**Dependencies linked, not copied** (Tom's order, 2026-12-07; his
-answers below, under Decisions). In order:
+**Dependencies linked, not copied** (Tom's order, 2026-12-07): the build
+links `libdannan-dev` and `libdagda-dev` at the pins by `find_package`;
+`tools/ci.sh stack` installs them, and the asan and tsan steps build
+sanitized installs of the pinned tags into `build-ci/<step>-stack` until
+Dannan's and Dagda's sanitized packages reach apt.
 
-1. Asked of Dannan and Dagda: `-dev` debs at the pins (Dannan 0.14.1
-   exporting `dannan::testing`; Dagda 0.7.1 with `dagda::test_fixtures`).
-   The apt repository's newest are `libdannan-dev` 0.12.1 and
-   `libdagda-dev` 0.4.0.
-2. Meanwhile each pinned tag installed into a prefix on the build nodes
-   (release, and asan and tsan prefixes for the sanitizer builds), and
-   Aonbharr built by `find_package` against it.
-3. Then `FetchContent` and `AONBHARR_SYSTEM_DEPENDENCIES` go from
-   `CMakeLists.txt`, the siblings' `.git` from `build/remote.sh`'s sync,
-   and `tools/ci.sh` and the hosted CI find installed packages. Gate: the
-   suite on the cluster, unchanged count.
-
-The audit found nothing else: OpenSSL, Threads and GoogleTest by
-`find_package`, Boost only through Dannan; no vendored or lifted files.
+**From the dependency audit (2026-12-07).** Dagda 0.8.0 is on apt. The
+pin moves at 0.8.1, which carries the register-space collector, a claim
+taken before its commit surviving a pass included. A staged hold (write
+to commit, released on commit or drop) is Dagda's next shape after it,
+sent to Aonbharr before the maintainer. The upload holds its object by
+whichever of the two Dagda settles; the namespace note's "Upload"
+follows it. L1 reaches Aonbharr only in `lugh-dev`, which comes with
+Lugh's next release, after Lugh's P0.
 
 **Open with Tom.** Nothing.
 
@@ -55,10 +52,10 @@ The audit found nothing else: OpenSSL, Threads and GoogleTest by
 
 | Owner | Items | Waits on |
 |---|---|---|
-| Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order; `libdannan-dev` at 0.14.1 exporting `dannan::testing` (asked 2026-12-07) | 0.15.0 (crypto ports); D11's constants may ride in it. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
-| Dagda | G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); `libdagda-dev` at 0.7.1 with `dagda::test_fixtures` (asked 2026-12-07) | P0 and the Ilmarinen mission. |
-| Manannan | M3, then M1 (design first), then M2 | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
-| Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 landed on Lugh's develop (e6e22d0), in its next release; `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
+| Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order | 0.15.0 (crypto ports), first in the cluster queue. D3, D2, D1, D5, D7 are in its first minor after 0.15.0 (coordinator, 2026-12-07); D11's constants may ride in it. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
+| Dagda | 0.8.1's register-space collector and claim-before-commit (Aonbharr's pin moves then); the staged hold's shape; G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); sanitized `libdagda-asan-dev` and `libdagda-tsan-dev` (`/opt/dagda/{asan,tsan}`, arm64) in 0.9.0, confirmed; they wait on Dannan's sanitized debs | The G items come after 0.9.0, the v20 cut, retirement and the lease secret. |
+| Manannan | M1 (design first), then M3, then M2 (Tom's order, relayed 2026-12-07) | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
+| Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 landed on Lugh's develop (e6e22d0); it ships in `lugh-dev` with Lugh's next release, after its P0; `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
 | Macha | Range parser and extent cutting move down | Its first minor after D1, D7 or G1 is tagged. |
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
@@ -86,10 +83,10 @@ The audit found nothing else: OpenSSL, Threads and GoogleTest by
 - **Dependencies are linked, never copied** (Tom, 2026-12-07, to all
   projects): found by `find_package` and pinned by version; no fetched
   or vendored sources. Supersedes fetching Dannan and Dagda at their
-  tags. Tom's answers: ask Dannan and Dagda for `-dev` packages at the
-  pins, building meanwhile against installed prefixes of the pinned tags
-  on the nodes; sanitizer builds link sanitized prefixes (asan, tsan) of
-  each pin, as an installed release package carries no instrumentation.
+  tags. Tom's answers: `-dev` packages at the pins (they exist and are
+  linked); sanitizer builds link sanitized packages, and until those
+  reach apt, sanitized installs of each pinned tag built by
+  `tools/ci.sh`, as a release package carries no instrumentation.
   Pins stay exact and building never touches the sibling trees.
 - **Dagda runs the collector, always** (Tom, 2026-12-07, relayed by
   Dagda): Aonbharr runs no collector, sweep or deletion pass of its own;
@@ -97,7 +94,19 @@ The audit found nothing else: OpenSSL, Threads and GoogleTest by
   upload holds a claim on its object until the entry's put commits (the
   namespace note's "Upload").
 - **aonbharrd refuses to start on a library version mismatch** with its
-  headers: contracts are versioned and a mismatch is refused.
+  headers: contracts are versioned and a mismatch is refused. The one
+  row that is not exact (Tom, 2026-12-07) is the Dannan Dagda was built
+  against, which need only share the running Dannan's major and minor:
+  Dagda's package takes any patch of one Dannan minor, and Dannan keeps
+  its ABI within a minor (packaged Dagda 0.7.1 was built on Dannan
+  0.14.0; the nodes run 0.14.1).
+- **Releases tag on their gate** (Tom, 2026-12-07, relayed by the
+  coordinator and confirmed by him): a minor or patch release is merged to
+  `main`, tagged and pushed as soon as its full gate passes; a major bump
+  waits for his word. 0.2.0 tags when Step 4's gate passes.
+- **arm64 only** (Tom, 2026-12-07): releases and hosted CI build for arm64
+  alone; hosted CI stays (his answer: drop amd64, keep hosted CI), and
+  the 0.2.0 package is `aonbharr` and its dbgsym for arm64.
 - **Phase 3 uploads are capped at one extent** until G1, rather than
   cutting content here.
 - **Namespace and entries** (Tom, 2026-12-07, the design note's

@@ -2,6 +2,24 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+
+## 2026-12-07: Dannan and Dagda linked as packages; arm64; the dependency audit
+
+- 8e25bf8: the Dannan under Dagda need only share the running Dannan's
+  minor (Tom's answer). Packaged Dagda 0.7.1 was built on Dannan 0.14.0;
+  the exact check failed 6 tests against the nodes' 0.14.1. The new case
+  was watched failing on its stub (7 failed), then passing.
+- f8bca5e: FetchContent removed; `find_package` of the installed
+  `libdannan-dev` 0.14.1 and `libdagda-dev` 0.7.1. Gate: cold release build
+  and suite on venus, 63 of 63, no Boost paths under `/usr/include`.
+- 805193c: hosted CI on arm64 only (Tom: drop amd64, keep hosted CI);
+  minor and patch releases tag on their gate (Tom confirmed the relayed
+  ruling; `CLAUDE.md` updated locally, it is not tracked).
+- Answered the coordinator: the packages to sign (none staged; 0.2.0's
+  `aonbharr` and its dbgsym for arm64 later), the NEED and OWE map, and the
+  dependency audit against the siblings' current plans (ACTIVE.md, "From
+  the dependency audit"). Dagda confirmed its sanitized packages in 0.9.0.
+
 ## 2026-12-07: the dependency audit (link, never copy)
 
 Handoff. Tom's order to all projects, through the coordinator: link
