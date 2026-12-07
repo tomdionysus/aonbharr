@@ -82,6 +82,9 @@ std::vector<Pattern> patterns() {
        {"SteadyTimeSource", "SystemWallClock", "steady_time_source", "system_wall_clock", "process_environment"},
        std::regex(R"(\b(?:SteadyTimeSource|SystemWallClock|steady_time_source|system_wall_clock|process_environment)\b)"),
        "const auto& wall = dannan::contract::system_wall_clock();"},
+      // The store is reached through the dagda::Context the root injects; only the root makes the
+      // node behind it. Its options (dagda::NodeOptions) are a value, read from the settings.
+      {"concrete store", {"dagda::Node"}, std::regex(R"(\bdagda::Node\b)"), "auto store = std::make_unique<dagda::Node>(node, options);"},
       // Every lock is one of Dannan's (dannan/contract/thread_safety.h), so the thread-safety
       // analysis sees every one.
       {"unchecked lock",
@@ -166,6 +169,7 @@ TEST(IocCheck, OursAreNotTheirs) {
   EXPECT_FALSE(named(all, "POSIX file call").matches("boost::asio::write(stream, buffer);"));
   EXPECT_FALSE(named(all, "unchecked lock").matches("dannan::contract::Lock lock(_mutex);"));
   EXPECT_FALSE(named(all, "fork/exec/popen").matches("const auto ecosystem = 1;"));
+  EXPECT_FALSE(named(all, "concrete store").matches("dagda::NodeOptions store_options(const Settings& read);"));
   EXPECT_FALSE(named(all, "static mutable state").matches("static constexpr int most = 4;"));
   EXPECT_FALSE(named(all, "static mutable state").matches("static const std::string name = \"x\";"));
   EXPECT_FALSE(named(all, "static mutable state").matches("static_assert(sizeof(int) == 4);"));
