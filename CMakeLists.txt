@@ -25,7 +25,7 @@ option(AONBHARR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(AONBHARR_BUILD_FUZZING "Build each fuzz target as its own binary (libFuzzer, with clang)" OFF)
 # Every parser of untrusted bytes, aonbharr/fuzz/<format>_fuzz.cpp: smoked by aonbharr_tests, and
 # a libFuzzer binary each with AONBHARR_BUILD_FUZZING.
-set(AONBHARR_FUZZ_TARGETS path)
+set(AONBHARR_FUZZ_TARGETS entry path)
 # On: Dannan and Dagda are the installed packages (find_package), never copies, as a Debian build
 # has it. Off: each is fetched at its pin.
 option(AONBHARR_SYSTEM_DEPENDENCIES "Build against the installed Dannan and Dagda" OFF)
