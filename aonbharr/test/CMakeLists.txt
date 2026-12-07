@@ -8,6 +8,7 @@
 # One binary, run directly: ./build/aonbharr_tests.
 add_executable(aonbharr_tests
   fuzz_smoke_test.cpp
+  names_entry_test.cpp
   names_path_test.cpp
   node_ioc_check_test.cpp
   node_settings_test.cpp
