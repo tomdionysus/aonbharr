@@ -20,17 +20,20 @@ every node; everyone else sizes `-j` to 2 or waits in the queue, with
 Dannan, Ilmarinen, Dagda and Manannan first. The pinned headers read for
 the loader are extracted under `build/ref/`.
 
-**On hold** (Tom, 2026-12-07): no new work until Dagda 0.8.1's packages
-are on apt. Then move the Dagda pin to 0.8.1 and gate it, and go on
-with Step 2.
+**Single focus: the crypto update** (Tom, relayed by the coordinator,
+2026-12-07, superseding Aonbharr's exception). Aonbharr does only the
+repins: Dagda 0.8.1 when its packages are on apt, then Dannan 0.15.0,
+then each following Dagda release as it lands. It fixes only what each
+repin breaks, by its cause, and gates each. Step 2 and all other work
+are paused; the hold until 0.8.1 is on apt stands.
 
 **Found, for after the hold.** Aonbharr finds and links OpenSSL itself
 (`find_package(OpenSSL 3)`, `OpenSSL::SSL` and `OpenSSL::Crypto` in
 `aonbharr/CMakeLists.txt`), though no Aonbharr source includes OpenSSL:
 all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5
 (crypto-ports 5f3ee35, breaking), and it carries OpenSSL through
-`find_dependency`. Drop Aonbharr's own lookup and link when the pin
-moves to that Dannan.
+`find_dependency`. Drop Aonbharr's own lookup and link in the Dannan
+0.15.0 repin, as part of what that repin needs.
 
 **Next, in order.**
 
