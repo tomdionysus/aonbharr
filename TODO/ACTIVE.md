@@ -7,28 +7,27 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 ## Resume here
 
 **State.** Steps 0 and 1 are done. Step 2 has the path normaliser, the
-fuzz harness, the entry and tenant record codecs, and the host table,
-read plan and scope rule (`aonbharr/names/`, `aonbharr/fuzz/`), 53 of 53
-tests; all on `develop`, pushed to `forge` and `origin`. Step 2's pure
-pieces are done. Tom (2026-12-07): carry on autonomously, commit and
+fuzz harness, the entry and tenant record codecs, the host table, read
+plan and scope rule, and the tenant loader wired into the root
+(`aonbharr/names/`, `aonbharr/fuzz/`), 62 of 62 tests; all on
+`develop`, pushed to `forge` and `origin`. Tom (2026-12-07): carry on autonomously, commit and
 push as necessary. Dagda, Ilmarinen and Manannan have priority on the
 build cluster. `build/remote.sh` exits 0 on a failed build: read the
 log's `PASSED` line.
 
-**Paused** (Tom, through the coordinator, 2026-12-07: "Pause everything
-except tir ml"). Start nothing until Tom says resume. No claims held.
-The loader's header and tests are uncommitted in the working tree, not
-built; the pinned headers read for them are extracted under `build/ref/`.
+Resumed (Tom, through the coordinator, 2026-12-07): Tir ML keeps 2
+cores on every node; everyone else sizes `-j` to 2 or waits in the
+queue, Dagda, Ilmarinen and Manannan first. The pinned headers read for
+the loader are extracted under `build/ref/`.
 
 **Next, in order.**
 
-1. The tenant loader, in progress. Its design is the namespace note's
-   "The tenant loader" (committed). Written, not built or committed:
-   `aonbharr/names/tenant_loader.h` and
-   `test/names_tenant_loader_test.cpp` (9 tests on `SimStore`). Next:
-   register the test, watch it fail, write `tenant_loader.cpp`, wire it
-   in the root with the readiness check `aonbharr.tenants`, add
-   `dagda::Node` to the IoC check's forbidden names, gate on the cluster.
+1. Step 2's next piece, the namespace per tenant: entries read and
+   written in each tenant's space (the namespace note's "Reads, writes
+   and bounds"), then GET and HEAD, the upload API, and the rest of
+   Step 2's list below. A writer of the tenants' records
+   reaches a space the loader has opened by id, never a second open (the
+   note's "One open per node").
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 
