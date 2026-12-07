@@ -11,6 +11,15 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 (`aonbharr/test/fixtures/rfc9110_cases.h`), 28 of 28 tests. Tom
 (2026-12-07): carry on autonomously, commit and push as necessary.
 
+**Paused** (2026-12-07, Tom's word through the coordinator: every session
+but Tir ML pauses). Stopped before the first build of the path
+normaliser: the stub run on corvus-neptune was stopped and its remote
+build killed, and no claims or waits are held. The normaliser, its tests,
+the fuzz infrastructure and the CMake wiring are written but **uncommitted
+and unbuilt** in the working tree. On resuming, skip the stub run: build
+and run the suite with the real normaliser, fix what fails, then commit.
+Start nothing until Tom says to resume.
+
 **Next, in order.**
 
 1. Step 2's pieces that need nothing below, from the design note
@@ -20,8 +29,7 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
      (`names/path.{h,cpp}`, `test/names_path_test.cpp`) and the fuzz
      infrastructure (`aonbharr/fuzz/`: driver, CMake, `path` target;
      `test/fuzz_smoke_test.cpp`; `AONBHARR_FUZZ_TARGETS` in the root
-     CMake). The stub run (tests expected to fail) is on corvus-neptune,
-     log `build/names-stub.log`; the real normaliser is written. Next:
+     CMake). The real normaliser is written. Next:
      gate it on the cluster, update the design note's key rules (decode
      every escape of a character that may stand raw; keep `/`, `%` and
      the rest escaped, upper-case hex), commit and push.
