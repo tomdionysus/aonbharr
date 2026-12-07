@@ -12,6 +12,7 @@
 add_library(aonbharr STATIC
   names/entry.cpp
   names/path.cpp
+  names/tenant.cpp
   node/settings.cpp
   node/versions.cpp
   version.cpp

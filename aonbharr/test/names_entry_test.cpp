@@ -72,7 +72,7 @@ TEST(NamesEntry, LaysOutFormatOneAsTheDesignNoteSays) {
   Bytes expected;
   for (const auto& [name, bytes] : fields) expected.insert(expected.end(), bytes.begin(), bytes.end());
   EXPECT_EQ(encode(sample()), expected);
-  EXPECT_EQ(decode(expected), sample());
+  EXPECT_EQ(decode_entry(expected), sample());
 }
 
 TEST(NamesEntry, LaysOutTheGzipRepresentation) {
@@ -89,7 +89,7 @@ TEST(NamesEntry, LaysOutTheGzipRepresentation) {
   const Bytes encoded = encode(entry);
   ASSERT_GT(encoded.size(), cache_offset + 5);
   EXPECT_EQ(Bytes(encoded.begin() + cache_offset + 5, encoded.end()), tail);
-  EXPECT_EQ(decode(encoded), entry);
+  EXPECT_EQ(decode_entry(encoded), entry);
 }
 
 TEST(NamesEntry, GivesEachCacheDirectiveItsBit) {
@@ -116,7 +116,7 @@ TEST(NamesEntry, GivesEachCacheDirectiveItsBit) {
     EXPECT_EQ(Bytes(encoded.begin() + cache_offset + 1, encoded.begin() + cache_offset + 5),
               (Bytes{static_cast<uint8_t>(c.max_age >> 24), static_cast<uint8_t>(c.max_age >> 16), static_cast<uint8_t>(c.max_age >> 8),
                      static_cast<uint8_t>(c.max_age)}));
-    EXPECT_EQ(decode(encoded), entry);
+    EXPECT_EQ(decode_entry(encoded), entry);
   }
 }
 
@@ -129,14 +129,14 @@ TEST(NamesEntry, RoundTripsEverythingItCarries) {
   wide.media_type = "text/plain; charset=utf-8";
   wide.principal = std::string(entry_text_max_bytes, 'p');
   wide.modified = entry_modified_max;
-  EXPECT_EQ(decode(encode(wide)), wide);
+  EXPECT_EQ(decode_entry(encode(wide)), wide);
 
   Entry least = sample();
   least.media_type = std::string(entry_text_max_bytes, 'm');
   least.modified = 0;
   least.content.length = 0;
   least.cache = {};
-  EXPECT_EQ(decode(encode(least)), least);
+  EXPECT_EQ(decode_entry(encode(least)), least);
 }
 
 // Every field written as raw values, so each can be set to what format 1 does not define.
@@ -181,7 +181,7 @@ Bytes write(const Raw& raw) {
 }
 
 TEST(NamesEntry, RefusesWhatFormatOneDoesNotDefine) {
-  ASSERT_EQ(decode(write(Raw{})), sample());
+  ASSERT_EQ(decode_entry(write(Raw{})), sample());
   const std::vector<std::pair<std::string, std::function<void(Raw&)>>> refused = {
       {"format 0", [](Raw& r) { r.format = 0; }},
       {"format 2", [](Raw& r) { r.format = 2; }},
@@ -219,7 +219,7 @@ TEST(NamesEntry, RefusesWhatFormatOneDoesNotDefine) {
   for (const auto& [name, mutate] : refused) {
     Raw raw;
     mutate(raw);
-    EXPECT_THROW(decode(write(raw)), BadEntry) << name;
+    EXPECT_THROW(decode_entry(write(raw)), BadEntry) << name;
   }
 }
 
@@ -227,8 +227,8 @@ TEST(NamesEntry, RefusesEveryTruncation) {
   Raw raw;
   raw.gzip = 1;
   const Bytes whole = write(raw);
-  ASSERT_NO_THROW(decode(whole));
-  for (std::size_t size = 0; size < whole.size(); ++size) EXPECT_THROW(decode(std::span(whole.data(), size)), BadEntry) << size;
+  ASSERT_NO_THROW(decode_entry(whole));
+  for (std::size_t size = 0; size < whole.size(); ++size) EXPECT_THROW(decode_entry(std::span(whole.data(), size)), BadEntry) << size;
 }
 
 TEST(NamesEntry, WritesNothingItCouldNotRead) {
