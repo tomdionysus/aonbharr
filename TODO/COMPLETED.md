@@ -2,6 +2,28 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-07: Step 2, the tenant loader
+
+Handoff. 62c7fe0, 62 of 62 tests (release, the build cluster, `-j2`);
+the 9 loader tests watched failing first against a stub.
+
+- `aonbharr/names/tenant_loader.{h,cpp}`: `TenantLoader` as the
+  namespace note's "The tenant loader" designs it: open, watch, a
+  converged read, a whole load at one head, the catch-up by `changed()`
+  published whole, `tenants_max` (law 4), the retry by
+  `RetryPolicy::unbounded` on the injected time (discipline 2), a failed
+  catch-up loaded again whole (discipline 1).
+- `tools/aonbharrd.cpp`: the loader made after the store opens and
+  stopped before it; readiness check `aonbharr.tenants`.
+- The IoC check forbids `dagda::Node` outside the root (its options,
+  `dagda::NodeOptions`, are a value and allowed).
+- Found on the way: Dagda opens a register space once on a node. The
+  fixture's own open had made the loader's refused, and the refused-open
+  test had passed for that reason; the records are now written on a
+  peer. Recorded in the note as "One open per node", for the writer.
+- `-Wshadow` is fatal on the cluster's GCC and not caught by the Mac's
+  check: constructor parameters do not share their members' names.
+
 ## 2026-12-07: paused mid Step 2 (the tenant loader)
 
 Handoff. Paused at Tom's word through the coordinator. The loader's

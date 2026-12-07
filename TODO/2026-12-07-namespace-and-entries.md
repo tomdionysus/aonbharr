@@ -212,6 +212,13 @@ each new set of tenants.
 - **Readiness.** The root holds the check `aonbharr.tenants` not ready
   until the first publish, and not ready again while the loader is over
   its bound. Retrying with an earlier snapshot in force stays ready.
+- **One open per node.** Dagda opens a register space once on a node and
+  refuses a second open ("open already"); on a member the loader's open
+  is that one. A later writer of the records on the same node (the
+  admin API) does not open the space again: it reaches it by
+  `heads().id_of(tenants_space)` once the loader has opened it, or the
+  root opens the space and hands the id to both. Which, is settled with
+  that writer's design.
 
 ## Decided by Tom (2026-12-07)
 
