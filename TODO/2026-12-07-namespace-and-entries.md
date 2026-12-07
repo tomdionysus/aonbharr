@@ -154,6 +154,64 @@ checks it.
   last path at once, so the bound can be passed by the writes in flight
   between convergences: it is a guard on G5's figure, not a quota.
 
+## The tenant loader
+
+The first component that talks to Dagda. It reaches the store through
+`dagda::Context`, injected from the composition root (Tom, 2026-12-07),
+and uses only the asynchronous forms. It is `names::TenantLoader`,
+constructed with the context, the executor it runs on, a `TimeSource`, its
+scoped logger (`aonbharr.tenants`), its options and a function told of
+each new set of tenants.
+
+- **Class of work: control** (law 1). The records are what admits every
+  request, so the loader runs on the control executor the root passes,
+  and every call it makes has the deadline from its options.
+- **One strand.** Its state is touched only on a strand over that
+  executor; Dagda's completions and watch notices are posted there. The
+  published snapshot, `Tenants` (the head it was read at, the records by
+  id, the `HostTable`, and the records refused with why), is immutable
+  and read by request threads through `current()` under one lock.
+- **Start.** Open `aonbharr.tenants` with `defaults()`, place the watch
+  (before any read, so no move is missed), make a converged head read
+  (a node that has just opened a space holds no head until a read stands
+  on one), then list from the start at the current view, paging on with
+  `list_at` at the head the first page named. Only a whole load is
+  published: never a mix of two heads.
+- **Following.** Each notice moves a target to its `after`; a notice
+  whose generation is not past the loaded head's is already in the load.
+  When nothing is in flight and the target is past the loaded head,
+  `changed(loaded, target)` is paged and applied to a copy, which is
+  published whole. Notices arriving meanwhile only move the target, so a
+  burst of moves costs one catch-up, not one each.
+- **A record that will not decode, or a key that is not a tenant id,** is
+  refused, not fatal (discipline 3): the tenant is not served, its hosts
+  claim nothing, and the record is listed in `refused` and logged WARN
+  when it first appears. Conflicting hosts are logged WARN when the set of
+  conflicts changes, and are in the snapshot's `HostTable`.
+- **Failures** (a call unfinished or past its deadline) are retried after
+  a wait that doubles from `retry_first` (1 s) to `retry_most` (300 s),
+  through Dannan's `TimeWait` on the injected time, never a sleep
+  (discipline 2). A `changed()` that cannot be answered (the loaded head
+  no longer held here) is not retried: the loader loads again from the
+  start (discipline 1, re-derive). The loader's state (opening, loading,
+  loaded, retrying, over its bound), the failures in a row and the last
+  reason are readable for Status; the previous snapshot stays in force
+  while it retries, and a WARN is logged on the first failure of a run
+  and INFO on recovery.
+- **Bounds** (law 4, discipline 5). Pages of `page_operations` (256)
+  keys. At most `tenants_max` (1000) records: a load or catch-up that
+  would pass it is abandoned, the earlier snapshot kept, the state "over
+  its bound" logged ERROR, and the next notice tries again; no timer,
+  since only a change to the records can cure it. A record is at most
+  16 KiB, so the bound holds the set to 16 MiB at worst.
+- **Lifecycle.** The root starts it once the store is open and stops it
+  before the store stops: `stop()` withdraws the watch, cancels a pending
+  retry, and drops any completion still to come. It never stops the
+  context it was handed.
+- **Readiness.** The root holds the check `aonbharr.tenants` not ready
+  until the first publish, and not ready again while the loader is over
+  its bound. Retrying with an earlier snapshot in force stays ready.
+
 ## Decided by Tom (2026-12-07)
 
 1. **Index documents as the common servers do**: the per-tenant index
