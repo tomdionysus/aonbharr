@@ -7,6 +7,8 @@
 
 # One binary, run directly: ./build/aonbharr_tests.
 add_executable(aonbharr_tests
+  fuzz_smoke_test.cpp
+  names_path_test.cpp
   node_ioc_check_test.cpp
   node_settings_test.cpp
   node_versions_test.cpp
@@ -14,6 +16,10 @@ add_executable(aonbharr_tests
   tools_aonbharrd_test.cpp
   version_test.cpp
 )
+# The fuzz targets, smoked by fuzz_smoke_test.cpp.
+foreach(format ${AONBHARR_FUZZ_TARGETS})
+  target_sources(aonbharr_tests PRIVATE ../fuzz/${format}_fuzz.cpp)
+endforeach()
 target_link_libraries(aonbharr_tests PRIVATE aonbharr dannan::testing dagda::test_fixtures GTest::gtest_main aonbharr_warnings)
 # The process tests run the real daemon.
 add_dependencies(aonbharr_tests aonbharrd)
