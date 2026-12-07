@@ -2,6 +2,27 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-07: Step 2, the host table, the read plan and the scope rule
+
+Handoff.
+
+- `aonbharr/names/route.{h,cpp}`: `HostTable` (Host to tenant: case
+  folded, the port and one trailing dot dropped, exact before a wildcard
+  of one label; IP literals, escapes, bad ports and fields past 260
+  bytes select nothing; a host two tenants claim is served by neither and
+  listed in `conflicts()`); `plan_read` (the index rule's lookups in
+  order, the second only on a miss, a 301 for a path not ending in `/`);
+  `scope_covers` (segment boundaries). The `host` fuzz target.
+- `test/names_route_test.cpp`, 5 tests.
+- Lugh's L1 landed on its develop (e6e22d0); its `may()` is the same rule
+  as `scope_covers`. Told Lugh a prefix not in Aonbharr's normal form
+  matches nothing; Lugh's tools will write normal-form prefixes.
+- Gate on corvus-venus, 1 core, Release, `-Werror`: 53 of 53, no
+  warnings; `check` clean. The first run failed to compile (the test
+  lacked `path.h`). Finding: `build/remote.sh` exits 0 when the build
+  fails, so a gate is read from the log's `PASSED` line, never the exit
+  code. The stub run was again skipped for a full cluster.
+
 ## 2026-12-07: Step 2, the tenant record codec
 
 Handoff.
