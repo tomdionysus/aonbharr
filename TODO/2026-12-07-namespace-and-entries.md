@@ -134,6 +134,13 @@ checks it.
   `<path><index>`. A path not ending in `/` that holds no entry, where
   `<path>/<index>` holds one, answers 301 to `<path>/` with the query kept.
   Only a miss costs the second lookup. No directory is ever listed.
+- **Scopes** (Aonbharr's keys now, Lugh's L1 path scopes later): a scope
+  covers a path equal to it, or one beneath it at a segment boundary
+  (`/a/b` covers `/a/b`, `/a/b/`, `/a/b/c`, never `/a/bc`; `/docs/`
+  never covers `/docs`), compared byte for byte in normal form. L1's
+  `may()` is the same rule (Lugh, 2026-12-07). A granted L1 prefix not in
+  normal form can match nothing: Aonbharr logs it WARN when it reads the
+  grant, and Lugh's tools write normal-form prefixes.
 - **Upload**: spool and SHA-256 the body (Digest checked), write the
   object at the asked durability, then commit one put with the entry and
   its refs. Answer only after both, with both evidences and the entry's
