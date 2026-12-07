@@ -10,6 +10,7 @@
 
 # The server, linked into aonbharrd and the tests; static, as no other program links it.
 add_library(aonbharr STATIC
+  names/path.cpp
   node/settings.cpp
   node/versions.cpp
   version.cpp
