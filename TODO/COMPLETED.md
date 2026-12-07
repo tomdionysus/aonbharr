@@ -2,6 +2,28 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-07: the dependency audit (link, never copy)
+
+Handoff. Tom's order to all projects, through the coordinator: link
+dependencies, never copy in their sources.
+
+- Audit: one finding. The default build fetches Dannan 0.14.1 and Dagda
+  0.7.1 by `FetchContent` from the sibling checkouts; sanitizer builds
+  compile them with the same flags. OpenSSL, Threads and GoogleTest
+  (`libgtest-dev` 1.16 on the nodes) are found; Boost comes only through
+  Dannan (`dannan-boost1.92-dev`); no vendored, submodule or lifted
+  files. Reported to the coordinator.
+- No mechanical swap: the apt repository's newest are `libdannan-dev`
+  0.12.1 (no `dannan::testing` exported in the installed 0.9.2) and
+  `libdagda-dev` 0.4.0.
+- Tom chose: ask Dannan and Dagda for `-dev` debs at the pins, build
+  meanwhile against installed prefixes on the nodes, and sanitized
+  prefixes for ASan and TSan. In ACTIVE.md; asks sent.
+- Dagda relayed Tom's rule that Dagda alone runs the collector. Aonbharr
+  already ran none; the upload design now holds a claim on the object
+  until the entry's put commits.
+- No code changed; no gate run.
+
 ## 2026-12-07: Step 2, the tenant loader
 
 Handoff. 62c7fe0, 62 of 62 tests (release, the build cluster, `-j2`);

@@ -144,8 +144,13 @@ checks it.
 - **Upload**: spool and SHA-256 the body (Digest checked), write the
   object at the asked durability, then commit one put with the entry and
   its refs. Answer only after both, with both evidences and the entry's
-  version. A failure after the object write leaves an object no register
-  names, which Dagda's collector frees: nothing is cleaned up here.
+  version. A claim holds the object from its write until the put commits,
+  so the collector's grace is never the upload's deadline. A failure
+  after the object write leaves an object no register names and no claim
+  holds, which Dagda's collector frees: nothing is cleaned up here.
+  Aonbharr runs no collector, sweep or deletion pass of its own over
+  Dagda's objects (Tom, 2026-12-07, relayed by Dagda): what it keeps is
+  named in a register's refs or held by a claim.
 - **Delete**: a remove of the key; its evidence is the answer.
 - **Listing** (the API): `list` by prefix, paged, the operation bound and
   deadline from configuration; the cursor is Dagda's `page.next`, opaque.
