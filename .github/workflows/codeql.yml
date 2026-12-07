@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   analyze:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     permissions:
       # A private repository's run is read back by the analysis (actions: read).
