@@ -17,10 +17,12 @@ log's `PASSED` line.
 
 **Next, in order.**
 
-1. Find whether the pinned Dagda (0.7.1) already offers the register
-   spaces the note uses (`aonbharr.tenants`, `aonbharr.paths.<id>`). If
-   so, the tenant loader (records to `HostTable`, conflicts to Status) is
-   the next piece; if not, ask Dagda which release carries them.
+1. The tenant loader, on `dagda::Context::registers()` (in the pinned
+   0.7.1, contract 3): open `aonbharr.tenants` with `defaults()`, load it
+   at one head, follow `heads().watch` and `changed()`, decode each
+   record, publish a `HostTable` and its conflicts. Its design (threads,
+   laws, lifecycle) goes in the namespace note first; tests on
+   `SimStore`.
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 
@@ -79,6 +81,11 @@ about Aonbharr.
   raw characters a path may not carry are refused, not repaired.
 - **RFC 9110 cases are tables now, bound later** (Tom, 2026-12-07): D1-D3
   have no signatures before Dannan's 0.16.0 design notes.
+- **Components reach the store through `dagda::Context`** (Tom,
+  2026-12-07): injected from the composition root as the store port, and
+  tested on Dagda's installed `SimStore` fixture, as Dagda's guide and
+  Ilmarinen do. No Aonbharr interface over it: a fake would re-model
+  Dagda's heads and merge, with one real implementation.
 
 ## The work, in order
 
