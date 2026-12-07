@@ -11,6 +11,7 @@ add_executable(aonbharr_tests
   names_entry_test.cpp
   names_path_test.cpp
   names_route_test.cpp
+  names_tenant_loader_test.cpp
   names_tenant_test.cpp
   node_ioc_check_test.cpp
   node_settings_test.cpp
