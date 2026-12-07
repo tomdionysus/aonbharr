@@ -15,10 +15,19 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 1. Step 2's pieces that need nothing below, from the design note
    [`2026-12-07-namespace-and-entries.md`](2026-12-07-namespace-and-entries.md)
-   (decided by Tom): tests first, then `aonbharr/names/`: the path
-   normaliser (RFC 3986 table, fuzz target), the entry and tenant record
-   codecs on Dannan's `net::Writer`/`Reader` (byte-layout tables, every
-   refusal, fuzz targets).
+   (decided by Tom), tests first, in `aonbharr/names/`:
+   - **In progress, uncommitted:** the path normaliser
+     (`names/path.{h,cpp}`, `test/names_path_test.cpp`) and the fuzz
+     infrastructure (`aonbharr/fuzz/`: driver, CMake, `path` target;
+     `test/fuzz_smoke_test.cpp`; `AONBHARR_FUZZ_TARGETS` in the root
+     CMake). The stub run (tests expected to fail) is on corvus-neptune,
+     log `build/names-stub.log`; the real normaliser is written. Next:
+     gate it on the cluster, update the design note's key rules (decode
+     every escape of a character that may stand raw; keep `/`, `%` and
+     the rest escaped, upper-case hex), commit and push.
+   - Then the entry and tenant record codecs on Dannan's
+     `net::Writer`/`Reader` (byte-layout tables, every refusal, fuzz
+     targets).
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 
@@ -33,7 +42,7 @@ about Aonbharr.
 | Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order | 0.15.0 (crypto ports); D11's constants may ride in it. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
 | Dagda | G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom) | P0 and the Ilmarinen mission. |
 | Manannan | M3, then M1 (design first), then M2 | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
-| Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | Accepted 2026-12-07 as Lugh open items, after its P0 crypto and P8; Lugh says when each is scheduled and lands. |
+| Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 scheduled next while Lugh waits for Dannan 0.15.0; L2 after Lugh's P0. Matching rule agreed: `may()` compares the prefix byte for byte with Aonbharr's normal-form path at segment boundaries, never decoding it; Lugh validates the tenant grammar. Lugh reports each landing. |
 | Macha | Range parser and extent cutting move down | Its first minor after D1, D7 or G1 is tagged. |
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
@@ -70,6 +79,11 @@ about Aonbharr.
   name, default `index.html`, 301 to add the slash, no listings);
   Last-Modified is the upload's acceptance time; the entry bound is a
   per-node guard; tenant ids are Aonbharr's own text in Lugh's path scopes.
+- **The path normal form decodes every escape of a character that may
+  stand raw**, not only unreserved ones (2026-12-07, within Tom's design
+  note): `/a%3Ab` and `/a:b` name one resource to any client, so they are
+  one key; `/` and `%` stay escaped, as syntax. A `..` above the root and
+  raw characters a path may not carry are refused, not repaired.
 - **RFC 9110 cases are tables now, bound later** (Tom, 2026-12-07): D1-D3
   have no signatures before Dannan's 0.16.0 design notes.
 
