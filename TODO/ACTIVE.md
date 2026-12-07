@@ -15,14 +15,20 @@ push as necessary. Dagda, Ilmarinen and Manannan have priority on the
 build cluster. `build/remote.sh` exits 0 on a failed build: read the
 log's `PASSED` line.
 
+**Paused** (Tom, through the coordinator, 2026-12-07: "Pause everything
+except tir ml"). Start nothing until Tom says resume. No claims held.
+The loader's header and tests are uncommitted in the working tree, not
+built; the pinned headers read for them are extracted under `build/ref/`.
+
 **Next, in order.**
 
-1. The tenant loader, on `dagda::Context::registers()` (in the pinned
-   0.7.1, contract 3): open `aonbharr.tenants` with `defaults()`, load it
-   at one head, follow `heads().watch` and `changed()`, decode each
-   record, publish a `HostTable` and its conflicts. Its design (threads,
-   laws, lifecycle) goes in the namespace note first; tests on
-   `SimStore`.
+1. The tenant loader, in progress. Its design is the namespace note's
+   "The tenant loader" (committed). Written, not built or committed:
+   `aonbharr/names/tenant_loader.h` and
+   `test/names_tenant_loader_test.cpp` (9 tests on `SimStore`). Next:
+   register the test, watch it fail, write `tenant_loader.cpp`, wire it
+   in the root with the readiness check `aonbharr.tenants`, add
+   `dagda::Node` to the IoC check's forbidden names, gate on the cluster.
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 

@@ -2,6 +2,21 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-07: paused mid Step 2 (the tenant loader)
+
+Handoff. Paused at Tom's word through the coordinator. The loader's
+design is committed in the namespace note; its retry is now named as
+Dannan's `sched::RetryPolicy::unbounded`, the one work-item policy
+(discipline 2), rather than a doubling of its own. Written, neither built
+nor committed: `aonbharr/names/tenant_loader.h` (the snapshot, the state,
+the options; the implementation is to publish through Dannan's
+`contract::Published`) and
+`test/names_tenant_loader_test.cpp` (9 tests on Dagda 0.7.1's SimStore,
+checked against the pinned headers: a space's form is recorded only once
+a head exists, so the refused-open test writes first). Not yet:
+registering the test, the stub run, `tenant_loader.cpp`, the root's
+wiring, the IoC check's `dagda::Node`. No claims held, no gate counts.
+
 ## 2026-12-07: Step 2, the host table, the read plan and the scope rule
 
 Handoff.
