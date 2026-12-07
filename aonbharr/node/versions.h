@@ -10,12 +10,17 @@
 // The libraries a node runs on, checked before it starts. Contracts are versioned and a mismatch is
 // refused: each library says the version it was compiled as, and the headers aonbharrd was built
 // against say theirs; a node whose two differ for any library (a libdannan replaced under it, say)
-// does not start, and says which library and both versions.
+// does not start, and says which library and both versions. The one row that is not exact is the
+// Dannan Dagda was built against: Dagda's package takes any patch of one Dannan minor, as Dannan
+// keeps its ABI within a minor, so that row needs only the running Dannan's major and minor.
 
 #include <string>
 #include <vector>
 
 namespace aonbharr::node {
+
+// How a library's two versions must agree.
+enum class Match { exact, same_minor };
 
 // One library as the node finds it.
 struct LinkedLibrary {
@@ -25,6 +30,7 @@ struct LinkedLibrary {
   std::string built;
   // The version the library linked at run time says it is.
   std::string linked;
+  Match match = Match::exact;
 };
 
 // The libraries aonbharrd runs on, as this build finds them: Aonbharr's own, Dannan's and Dagda's.
