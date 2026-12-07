@@ -17,6 +17,10 @@ check clean (`COMPLETED.md`).
 
 1. Bind the tables to `Exchange::serve()` and `evaluate()` when Dannan's
    D3 design note fixes their signatures (waits on Dannan, 0.16.0).
+   Dannan (2026-12-07) takes the tables as its D1-D3 acceptance cases,
+   agrees ranges in the order asked with coalescing allowed and another
+   unit or bad syntax answered 200 whole, and will say when D3's note
+   lands.
 2. Step 2's pieces that need nothing below: the entry format (versioned
    from 1, with a fuzz target) and the tenant namespace layout, written
    as a design note first.
