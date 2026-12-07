@@ -188,9 +188,10 @@ each new set of tenants.
   claim nothing, and the record is listed in `refused` and logged WARN
   when it first appears. Conflicting hosts are logged WARN when the set of
   conflicts changes, and are in the snapshot's `HostTable`.
-- **Failures** (a call unfinished or past its deadline) are retried after
-  a wait that doubles from `retry_first` (1 s) to `retry_most` (300 s),
-  through Dannan's `TimeWait` on the injected time, never a sleep
+- **Failures** (a call unfinished or past its deadline) are retried by
+  Dannan's one work-item policy, `sched::RetryPolicy::unbounded` (1 s
+  doubling to 300 s, never parked: nothing else would load the tenants),
+  waited through Dannan's `TimeWait` on the injected time, never a sleep
   (discipline 2). A `changed()` that cannot be answered (the loaded head
   no longer held here) is not retried: the loader loads again from the
   start (discipline 1, re-derive). The loader's state (opening, loading,
