@@ -12,10 +12,10 @@
 // put it there. Format 1, in Dannan's wire encoding, laid out in the design note
 // TODO/2026-12-07-namespace-and-entries.md. The entry's version is the register's, never stored here.
 //
-// The bytes come back from the store, outside the process, so decode() is a parser of untrusted
+// The bytes come back from the store, outside the process, so decode_entry() is a parser of untrusted
 // input: bounded before it reads, refusing every value it does not define, and with exactly one
-// encoding for each entry, so encode(decode(bytes)) == bytes for whatever it accepts. encode()
-// refuses what decode() would, so nothing writes an entry that could not be read back.
+// encoding for each entry, so encode(decode_entry(bytes)) == bytes for whatever it accepts. encode()
+// refuses what decode_entry() would, so nothing writes an entry that could not be read back.
 
 #include <array>
 #include <cstddef>
@@ -82,7 +82,7 @@ struct Entry {
 // Throws BadEntry for an entry format 1 cannot carry.
 dannan::net::Bytes encode(const Entry& entry);
 // Throws BadEntry for anything but exactly one format 1 entry of at most entry_max_bytes.
-Entry decode(std::span<const uint8_t> bytes);
+Entry decode_entry(std::span<const uint8_t> bytes);
 
 // The cache policy's wire form, shared with the tenant record: flags, then max-age.
 void write_cache(dannan::net::Writer& out, const CachePolicy& cache);
