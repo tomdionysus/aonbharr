@@ -19,7 +19,9 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 
-**Open with Tom.** Lugh's L1 and L2, until a Lugh session runs.
+**Open with Tom.** Nothing. Tom (2026-12-07): Aonbharr carries on as
+planned; the coordinator's "step 0 waits until after the mission" is not
+about Aonbharr.
 
 ## Open items
 
@@ -28,7 +30,7 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 | Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order | 0.15.0 (crypto ports); D11's constants may ride in it. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
 | Dagda | G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom) | P0 and the Ilmarinen mission. |
 | Manannan | M3, then M1 (design first), then M2 | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
-| Lugh | L1, L2 | A Lugh session; with Tom. |
+| Lugh | L1, L2 | The coordinator delivers them to the Lugh session Tom is starting (2026-12-07). |
 | Macha | Range parser and extent cutting move down | Its first minor after D1, D7 or G1 is tagged. |
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
