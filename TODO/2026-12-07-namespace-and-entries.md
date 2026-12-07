@@ -40,13 +40,19 @@ The key is the request target's path in one normal form, so that one
 resource is one key and two keys are never one resource (RFC 3986 6.2.2,
 RFC 9110 4.2.3):
 
-- It starts with `/`. Dot-segments are removed (RFC 3986 5.2.4).
-- Percent-encoding is normalised: an encoded unreserved character is
-  decoded, every other escape is kept with upper-case hex. `%2F` stays
-  encoded, so it never splits a segment.
+- It starts with `/`. Dot-segments are removed (RFC 3986 5.2.4), an
+  escaped dot counting as a dot; a final dot-segment leaves the slash.
+- Percent-encoding is normalised: the escape of any character that may
+  stand in a segment as itself (unreserved, sub-delims, `:`, `@`) is
+  decoded, so `/a%3Ab` and `/a:b` are one key; every other escape (`/`,
+  `%`, space, other characters a path may not carry, non-ASCII bytes) is
+  kept with upper-case hex. `%2F` stays encoded, so it never splits a
+  segment.
 - Refused (400): a NUL or control byte, decoded or not; an escape that is
-  not two hex digits; an empty segment (`//`); a path over 4096 bytes in normal form (well under Dagda's 8192). The
-  query is not part of the key.
+  not two hex digits; a raw character a path may not carry, or a raw
+  non-ASCII byte; an empty segment (`//`); a `..` above the root; an input
+  over three times the bound, or a path over 4096 bytes in normal form
+  (well under Dagda's 8192). The query is not part of the key.
 - Case is kept: `/A` and `/a` are two paths, as on any HTTP server.
 - `/docs/` and `/docs` are two keys. How a path ending in `/` is served is
   the index rule under "Reads, writes and bounds".
