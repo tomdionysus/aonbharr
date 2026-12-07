@@ -1,28 +1,25 @@
 # Aonbharr - Active Work
 
-Last updated: 2026-12-06. `COMPLETED.md` is the record. The specification
+Last updated: 2026-12-07. `COMPLETED.md` is the record. The specification
 is [`2026-12-06-spec.md`](2026-12-06-spec.md); the asks of the other
 projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
-Updated 2026-12-06.
+Updated 2026-12-07.
 
-**State.** First commit 0e5de04 on `develop` (repository, specification,
-plan); nothing pushed. Every sibling has answered (below). Step 0 is
-written and through its gate (2026-12-06, corvus-venus): `tools/ci.sh
-release` 20 of 20 tests in 5 suites, no warnings, the stack's Boost only in
-`aonbharrd`, `libdannan` and `libdagda`; `tools/ci.sh check` clean over 12
-sources. Committed on Tom's word as 522a96d (skeleton) and the CI and
-documents commit after it. Pushed on Tom's word (2026-12-06), both
-public, default branch `develop`: `forge`
-(git.tomcully.com/tomdionysus/aonbharr) and `origin`
-(github.com/tomdionysus/aonbharr).
+**State.** Step 0 is done and pushed (`develop`, both remotes public).
+Tom (2026-12-07): carry on autonomously, commit and push as necessary.
+Step 1's tables are through their gate (2026-12-07): 28 of 28 tests,
+check clean (`COMPLETED.md`).
 
 **Next, in order.**
 
-1. Step 1: the RFC 9110 range and conditional table tests against Dannan's
-   D1-D3 as specified.
+1. Bind the tables to `Exchange::serve()` and `evaluate()` when Dannan's
+   D3 design note fixes their signatures (waits on Dannan, 0.16.0).
+2. Step 2's pieces that need nothing below: the entry format (versioned
+   from 1, with a fuzz target) and the tenant namespace layout, written
+   as a design note first.
 
 **Open with Tom.** Lugh's L1 and L2, with him until a Lugh session runs.
 
@@ -76,6 +73,11 @@ public, default branch `develop`: `forge`
   versioned and a mismatch is refused.
 - **Phase 3 uploads are capped at one extent** until Dagda's large objects
   (G1) land, rather than cutting content here.
+- **Step 1 writes the RFC 9110 cases as tables now and binds them later**
+  (Tom, 2026-12-07). Reason: Dannan places D3, D2 and D1 at 0.16.0 and
+  after, each with a design note first, so no signature exists to compile
+  against. The tables cite their clauses, a test checks them against the
+  RFC's own rules, and they are offered to Dannan as acceptance cases.
 
 ## Waiting on Tom
 
@@ -117,10 +119,14 @@ section 7. Builds and tests on the cluster under the claim board.
 
 ### Step 1: tests first against Dannan's HTTP interface
 
-- Write Aonbharr's RFC 9110 range and conditional table tests against D1-D3
-  as Dannan specifies them, before Dannan builds them; they fail until it
-  does. They are handed to Dannan as its acceptance cases if it wants them.
-- Gate: the tests compile against Dannan's agreed signatures.
+- Write Aonbharr's RFC 9110 range and conditional cases as tables
+  (`test/fixtures/rfc9110_cases.h`), each citing its clause, with a test
+  that checks them against the RFC's own rules. They are handed to Dannan
+  as its acceptance cases if it wants them, and bound to `serve()` and
+  `evaluate()` once D3's design note fixes the signatures.
+- Gate: the tables build and their check passes in the suite on the
+  cluster. **Passed 2026-12-07**: 28 of 28 tests, check clean. The
+  binding's gate is the tables passing through Dannan's D1-D3.
 
 ### Step 2: origin, within one extent (needs D11; D3 to serve ranges)
 

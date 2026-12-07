@@ -2,6 +2,25 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-07: Step 1, the RFC 9110 cases as tables
+
+Handoff. Tom chose tables now, bound later (Dannan has no D1-D3
+signatures before 0.16.0's design notes).
+
+- `aonbharr/test/fixtures/rfc9110_cases.h`: the representation (10000
+  bytes, `"v1"`, dated), section 13.2.2 transcribed as the oracle, the
+  243-case matrix (four precondition fields absent, true or false, on GET,
+  HEAD and PUT), 12 field cases (13.1.1-13.1.4: `*`, strong and weak
+  comparison, invalid dates, order), 27 range cases (14.1-14.6, 13.1.5
+  If-Range, D1's bound of 16, preconditions before Range), each citing its
+  clause and listing every answer the RFC allows.
+- `rfc9110_tables_test.cpp`: 8 tests checking the tables, the oracle
+  against rows read from the RFC, the dates and Content-Range format.
+- Gate (corvus-venus, 2 cores): `tools/ci.sh release` 28 of 28 tests, no
+  warnings; `tools/ci.sh check` clean.
+- Next: offered to Dannan as acceptance cases; bound to `serve()` and
+  `evaluate()` when D3's design note lands.
+
 ## 2026-12-06: published to the forge and GitHub
 
 Handoff. Ilmarinen's session minted the forge token on Tom's word
