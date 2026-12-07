@@ -2,6 +2,20 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-06: published to the forge and GitHub
+
+Handoff. Ilmarinen's session minted the forge token on Tom's word
+(`~/.claude/git.tomcully.com/aonbharr`, aonbharr-f6, repo:write). Tom then
+asked for both repositories public.
+
+- git.tomcully.com/tomdionysus/aonbharr created public, default branch
+  `develop`; remote `forge`, credentials from the token file by a
+  repository-local helper (never in a URL or the config).
+- github.com/tomdionysus/aonbharr created public, default branch
+  `develop`; remote `origin`.
+- `develop` pushed to both at aadfccc. No tags. Hosted CI starts on the
+  push; no session watches it.
+
 ## 2026-12-06: first commit, Tom's answers, Step 0 through its gate
 
 Handoff. Tom answered by interactive questions (2026-12-06): commit now;
