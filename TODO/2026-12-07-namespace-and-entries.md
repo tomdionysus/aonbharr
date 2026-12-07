@@ -74,12 +74,16 @@ are. The value is at most about 1 KiB; the decoder refuses anything over
 | content | bytes, 32 or 48 | The Dagda object id (or G1's root); also the register's only ref, or first of two. |
 | length | u64 | The representation's length in bytes. |
 | sha256 | raw 32 | SHA-256 of the content, checked at upload; `Content-Digest` and LFS use it. |
-| media type | string, at most 255 | RFC 9110 8.3.1 `type/subtype` with parameters, checked at upload. |
-| modified | i64 | Last-Modified, whole seconds since the epoch (HTTP-date resolution). |
+| media type | string, 1 to 255 | RFC 9110 8.3.1 `type/subtype` with parameters, its grammar checked at upload; the codec allows only visible ASCII, space and tab, so a stored value can never end a header. |
+| modified | i64 | Last-Modified, whole seconds since the epoch (HTTP-date resolution), 0 to 253402300799 (9999-12-31T23:59:59Z, the last an HTTP-date carries). |
 | access | u8 | 0: public. 1: private (a token, or a signed URL once D7 lands). |
-| cache | u8 flags, u32 | Flags: inherit the tenant's, `no-store`, `no-cache`, `immutable`; then `max-age` seconds. |
-| gzip | u8 present; then bytes, u64, raw 32 | A stored gzip representation (spec 5.2, 5.3): object id, length, SHA-256; its id the second ref. Absent in Step 2. |
-| principal | string, at most 255 | Who uploaded it, for the access log and Status. |
+| cache | u8 flags, u32 | Flags: 0x01 inherit the tenant's (alone, nothing else set), 0x02 `no-store`, 0x04 `no-cache`, 0x08 `immutable`, 0x10 `max-age` given; any other bit refused. Then `max-age` seconds, 0 when not given. |
+| gzip | u8 0 or 1; then bytes, u64, raw 32 | A stored gzip representation (spec 5.2, 5.3): object id (the content id's width), length, SHA-256; its id the second ref. Absent in Step 2. |
+| principal | string, 1 to 255 | Who uploaded it, for the access log and Status; visible ASCII only. |
+
+Each entry has exactly one encoding: `encode()` refuses what `decode()`
+would, and the fuzz target checks that whatever decodes re-encodes to the
+same bytes.
 
 - The entry's **version** is the register's `(stamp, node)` as Dagda
   answers it; it is not repeated in the value. Upload evidence carries it.

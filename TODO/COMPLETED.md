@@ -2,6 +2,27 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-07: Step 2, the entry codec
+
+Handoff.
+
+- `aonbharr/names/entry.{h,cpp}`: `encode`/`decode` of the namespace
+  entry, format 1, on Dannan's `net::Writer`/`Reader`. Bounded at 4 KiB
+  before reading, every undefined value refused, one encoding for each
+  entry, and `encode` refuses what `decode` would. The choices the note
+  left open (cache flag bits, the max-age marker, text rules, the
+  modified range, the gzip id width) are now in the note's table.
+- `test/names_entry_test.cpp` (7 tests: the byte layout field by field,
+  the gzip tail, each cache bit, round trips, 32 refusals, every
+  truncation, encode's refusals); the `entry` fuzz target, which checks
+  re-encoding gives the same bytes.
+- Gate on corvus-neptune, 2 cores, Release, `-Werror`: 41 of 41 tests, no
+  warnings; `check` clean. The first run failed to compile on GCC's
+  `-Wmissing-field-initializers` (designated initializers leaving out
+  `max_age`); fixed with a default member initializer. The stub run (tests
+  watched failing) was skipped while the cluster was full and priority
+  sessions waited; the tests were written from the note before the code.
+
 ## 2026-12-07: Step 2, the path normaliser and the fuzz harness
 
 Handoff, after the pause was lifted.
