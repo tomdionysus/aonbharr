@@ -6,36 +6,21 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
-**State.** Steps 0 and 1 are done and pushed on `develop` (`forge` and
-`origin`, both public). Step 1 is the RFC 9110 cases as tables
-(`aonbharr/test/fixtures/rfc9110_cases.h`), 28 of 28 tests. Tom
-(2026-12-07): carry on autonomously, commit and push as necessary.
-
-**Paused** (2026-12-07, Tom's word through the coordinator: every session
-but Tir ML pauses). Stopped before the first build of the path
-normaliser: the stub run on corvus-neptune was stopped and its remote
-build killed, and no claims or waits are held. The normaliser, its tests,
-the fuzz infrastructure and the CMake wiring are written but **uncommitted
-and unbuilt** in the working tree. On resuming, skip the stub run: build
-and run the suite with the real normaliser, fix what fails, then commit.
-Start nothing until Tom says to resume.
+**State.** Steps 0 and 1 are done, and Step 2 has its first piece, the
+path normaliser and the fuzz harness (`aonbharr/names/path.*`,
+`aonbharr/fuzz/`), 34 of 34 tests; all on `develop`, pushed to `forge`
+and `origin`. Tom (2026-12-07): carry on autonomously, commit and push as
+necessary; the pause of 2026-12-07 is lifted ("Everyone can resume").
+Dagda, Ilmarinen and Manannan have priority on the build cluster.
 
 **Next, in order.**
 
 1. Step 2's pieces that need nothing below, from the design note
    [`2026-12-07-namespace-and-entries.md`](2026-12-07-namespace-and-entries.md)
-   (decided by Tom), tests first, in `aonbharr/names/`:
-   - **In progress, uncommitted:** the path normaliser
-     (`names/path.{h,cpp}`, `test/names_path_test.cpp`) and the fuzz
-     infrastructure (`aonbharr/fuzz/`: driver, CMake, `path` target;
-     `test/fuzz_smoke_test.cpp`; `AONBHARR_FUZZ_TARGETS` in the root
-     CMake). The real normaliser is written. Next:
-     gate it on the cluster, update the design note's key rules (decode
-     every escape of a character that may stand raw; keep `/`, `%` and
-     the rest escaped, upper-case hex), commit and push.
-   - Then the entry and tenant record codecs on Dannan's
-     `net::Writer`/`Reader` (byte-layout tables, every refusal, fuzz
-     targets).
+   (decided by Tom), tests first, in `aonbharr/names/`: the entry and
+   tenant record codecs on Dannan's `net::Writer`/`Reader` (byte-layout
+   tables, every refusal, a fuzz target each, added to
+   `AONBHARR_FUZZ_TARGETS` and `FuzzSmoke.EveryTargetIsRegistered`).
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 

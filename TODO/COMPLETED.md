@@ -2,6 +2,24 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-07: Step 2, the path normaliser and the fuzz harness
+
+Handoff, after the pause was lifted.
+
+- `aonbharr/names/path.{h,cpp}`: `normalise_path` gives the namespace key
+  (the design note's key rules): percent-normalised, dot-segments
+  removed, refusals as `BadPath`; bound 4096 bytes in normal form.
+- `aonbharr/fuzz/`: one `<format>_fuzz.cpp` per parser, registered with
+  Dannan's harness; `driver.cpp` and a libFuzzer check make each a binary
+  with `AONBHARR_BUILD_FUZZING`. The first target is `path`; it checks
+  that only `BadPath` escapes and that accepted output is in normal form
+  and idempotent.
+- `test/names_path_test.cpp` (4 tests, from RFC 3986 6.2.2 and 5.2.4) and
+  `test/fuzz_smoke_test.cpp` (2).
+- Gate on corvus-neptune, 2 cores, Release, `-Werror`: 34 of 34 tests, no
+  warnings; `check` clean. The libFuzzer binaries wait for the minor
+  release's local matrix.
+
 ## 2026-12-07: paused mid Step 2 (the path normaliser)
 
 Handoff. Tom decided the namespace and entry questions (design note
