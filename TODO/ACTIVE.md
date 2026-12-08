@@ -9,7 +9,7 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 **State.** Steps 0 and 1 are done. Step 2 has the path normaliser, the
 fuzz harness, the entry and tenant record codecs, the host table, read
 plan and scope rule, and the tenant loader wired into the root
-(`aonbharr/names/`, `aonbharr/fuzz/`). Dannan 0.14.1 and Dagda 0.7.1 are
+(`aonbharr/names/`, `aonbharr/fuzz/`). Dannan 0.14.1 and Dagda 0.8.2 are
 linked as installed packages, with no fetch, 63 of 63 tests; all on
 `develop`, pushed to `forge` and `origin`. Tom (2026-12-07): carry on
 autonomously, commit and push as necessary. `build/remote.sh` exits 0
@@ -20,14 +20,14 @@ every node; everyone else sizes `-j` to 2 or waits in the queue, with
 Dannan, Ilmarinen, Dagda and Manannan first. The pinned headers read for
 the loader are extracted under `build/ref/`.
 
-**Single focus: the crypto update** (Tom, relayed by the coordinator,
-2026-12-07, superseding Aonbharr's exception). Aonbharr does only the
-repins: Dagda 0.8.2 when its packages are on apt (0.8.1's tag does not compile its own suite and was never packaged; 0.8.2 is the same code and a one-line test fix), then Dannan 0.15.0,
-then each following Dagda release as it lands. It fixes only what each
-repin breaks, by its cause, and gates each. Step 2 and all other work
-are paused; the hold until 0.8.2 is on apt stands.
+**The crypto update, and Step 2 between repins** (Tom, 2026-12-08).
+Dagda 0.8.2 is pinned exactly and gated: 63 of 63 on saturn, linking
+`libdagda.so.0.8.2`. Step 2 resumes on Dannan 0.14.1 and Dagda 0.8.2
+until Dannan 0.15.0 lands; then that repin comes first, fixing only what
+it breaks, then each following Dagda release as it lands. Don't build on
+neptune while it keeps Dagda 0.7.1 (the coordinator).
 
-**Found, for after the hold.** Aonbharr finds and links OpenSSL itself
+**Found, for the Dannan 0.15.0 repin.** Aonbharr finds and links OpenSSL itself
 (`find_package(OpenSSL 3)`, `OpenSSL::SSL` and `OpenSSL::Crypto` in
 `aonbharr/CMakeLists.txt`), though no Aonbharr source includes OpenSSL:
 all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5

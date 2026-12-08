@@ -3,6 +3,16 @@
 The record, newest first. `ACTIVE.md` is the plan.
 
 
+
+## 2026-12-08: Dagda 0.8.2 pinned
+
+- Dagda's pin moves from 0.7.1 to 0.8.2, exactly (0.8.1 was never
+  packaged): the register-space collector, which never sweeps a claimed
+  object. Nothing broke. Gate: cold release build and suite on saturn,
+  63 of 63, `libdagda.so.0.8.2`, no Boost paths under `/usr/include`.
+- Tom (2026-12-08): Step 2 resumes until Dannan 0.15.0 lands; then its
+  repin comes first.
+
 ## 2026-12-07: Dannan and Dagda linked as packages; arm64; the dependency audit
 
 - 8e25bf8: the Dannan under Dagda need only share the running Dannan's
