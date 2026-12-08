@@ -145,7 +145,14 @@ checks it.
   object at the asked durability, then commit one put with the entry and
   its refs. Answer only after both, with both evidences and the entry's
   version. A claim holds the object from its write until the put commits,
-  so the collector's grace is never the upload's deadline. A failure
+  so the collector's grace is never the upload's deadline. On Dagda
+  0.8.2 (Dagda, 2026-12-08) that is safe only if the claim is held with
+  no gap from the object write, and released only after the put is
+  durable: a claimed object is never swept; an unclaimed one between
+  write and commit can be. Whether a claim released before the commit
+  still protects the object is open until Dagda's staged hold, which
+  may replace the claim here; until then, never release early. How the
+  write takes its claim is checked on 0.8.2's headers at the repin. A failure
   after the object write leaves an object no register names and no claim
   holds, which Dagda's collector frees: nothing is cleaned up here.
   Aonbharr runs no collector, sweep or deletion pass of its own over
