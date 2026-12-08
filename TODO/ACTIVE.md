@@ -1,6 +1,6 @@
 # Aonbharr - Active Work
 
-Last updated: 2026-12-07. `COMPLETED.md` is the record. The specification
+Last updated: 2026-12-08. `COMPLETED.md` is the record. The specification
 is [`2026-12-06-spec.md`](2026-12-06-spec.md); the asks of the other
 projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
@@ -60,8 +60,8 @@ links `libdannan-dev` and `libdagda-dev` at the pins by `find_package`;
 sanitized installs of the pinned tags into `build-ci/<step>-stack` until
 Dannan's and Dagda's sanitized packages reach apt.
 
-**From the dependency audit (2026-12-07).** Dagda 0.8.0 is on apt. The
-pin moves at 0.8.2 (0.8.1 was never packaged), which carries the register-space collector, a claim
+**From the dependency audit (2026-12-07).** The pin is Dagda 0.8.2
+(0.8.1 was never packaged), which carries the register-space collector, a claim
 taken before its commit surviving a pass included. A staged hold (write
 to commit, released on commit or drop) is Dagda's next shape after it,
 sent to Aonbharr before the maintainer. The upload holds its object by
