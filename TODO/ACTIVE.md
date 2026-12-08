@@ -20,6 +20,14 @@ every node; everyone else sizes `-j` to 2 or waits in the queue, with
 Dannan, Ilmarinen, Dagda and Manannan first. The pinned headers read for
 the loader are extracted under `build/ref/`.
 
+**Paused** (Tom, relayed by the coordinator, 2026-12-08): stopped at a
+clean point, nothing running, no claims or waits held. Resume only when
+the coordinator says so. Stopped after the Dagda 0.8.2 gate, before
+any Step 2 code. Next on resuming: Dannan 0.15.0's repin if it has
+landed (fixing only what it breaks, and dropping Aonbharr's own OpenSSL
+lookup); otherwise Step 2's namespace per tenant, from the namespace
+note's "Reads, writes and bounds".
+
 **The crypto update, and Step 2 between repins** (Tom, 2026-12-08).
 Dagda 0.8.2 is pinned exactly and gated: 63 of 63 on saturn, linking
 `libdagda.so.0.8.2`. Step 2 resumes on Dannan 0.14.1 and Dagda 0.8.2
