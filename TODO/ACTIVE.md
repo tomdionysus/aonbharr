@@ -24,14 +24,26 @@ the loader are extracted under `build/ref/`.
 push as necessary, and ask him interactively. The namespace per tenant
 (`names/namespace.{h,cpp}`, the namespace note's "The namespace
 component") is done and wired into the root; nothing serves it over HTTP
-yet. In hand: GET and HEAD.
+yet.
+
+**In hand: GET and HEAD** (2026-12-10; the namespace note's "Serving an
+entry"). Uncommitted: `aonbharr/serve/files.h`, its 15 tests
+(`aonbharr/test/serve_files_test.cpp`) and `serve/files.cpp`, which is an
+empty stub; the implementation is `build/serve_files_impl.cpp`, not yet
+compiled. Waiting for 2 cores. Then, in order: run the suite against the
+stub and see the serving tests fail; copy the implementation over the
+stub; run it green; commit the code, then the records; push. Whether the
+root serves it on a listener now is decided after that (P0 binds every
+listener; certificates are Step 3). Run remote jobs detached, with a log
+on the node: basemind's update will need this session reopened (the
+coordinator, 2026-12-10).
 
 **The crypto update, and Step 2 between repins** (Tom, 2026-12-08).
 Step 2 builds on Dannan 0.14.1 and Dagda 0.8.2 until Dannan 0.15.0 is
 tagged and on apt; then that repin comes first, fixing only what it
-breaks, then each following Dagda release as it lands. Don't build on
-neptune while it keeps Dagda 0.7.1 (the coordinator). The release gates
-of Ilmarinen, Lugh and Dagda go ahead in the cluster queue.
+breaks, then each following Dagda release as it lands. Any node will do:
+neptune has Dagda 0.8.2 and Dannan 0.14.1 too (2026-12-10). The release
+gates of Ilmarinen, Lugh and Dagda go ahead in the cluster queue.
 
 **Known of the Dannan 0.15.0 repin** (the coordinator, 2026-12-10).
 `steady_time_source()`, `system_wall_clock()` and the defaults that used
@@ -79,7 +91,7 @@ D1's design note.
 
 | Owner | Items | Waits on |
 |---|---|---|
-| Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order | 0.15.0 (crypto ports), first in the cluster queue. 0.16.0 does packaging first, then the D-list in order, each with a design note first (Dannan, 2026-12-07). D11 (a MemoryOwner range beside Dagda's 257-271 and Ilmarinen's from 272, and message types from 512) rides in 0.15.0 if ready, otherwise 0.16.0. D6 covers the pull-through's streamed client. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
+| Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order; D12 beside D1 to D3, subject to Tom's word there | 0.15.0 (crypto ports), first in the cluster queue. 0.16.0 does packaging first, then the D-list in order, each with a design note first (Dannan, 2026-12-07). D11 (a MemoryOwner range beside Dagda's 257-271 and Ilmarinen's from 272, and message types from 512) rides in 0.15.0 if ready, otherwise 0.16.0. D6 covers the pull-through's streamed client. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
 | Dagda | 0.8.2's register-space collector and claim-before-commit (Aonbharr's pin moves then; 0.8.1 was never packaged); the staged hold's shape; G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); sanitized `libdagda-asan-dev` and `libdagda-tsan-dev` (`/opt/dagda/{asan,tsan}`, arm64) with Dagda's first release on Dannan 0.16.0, which carries Dannan's sanitized debs (Dagda, 2026-12-07) | The G items come after 0.9.0, the v20 cut, retirement, the lease secret and 0.11.0 (the durable AcceptorStore); their release number is set when cut, and Dagda says then (Dagda, 2026-12-07). |
 | Manannan | M1 (design first), then M3, then M2 (Tom's order, relayed 2026-12-07) | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
 | Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 landed on Lugh's develop (e6e22d0); it ships in Lugh 0.8.0's `lugh-dev` (Lugh, through the coordinator); `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
