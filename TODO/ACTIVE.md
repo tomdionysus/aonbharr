@@ -32,13 +32,19 @@ until the root is complete"). We hold no cores.
 settled with Dagda 2026-12-10). In order, tests first, red before green:
 
 1. The digest sent with an upload (`serve/digest.{h,cpp}`): done.
-2. The spool (the note's "The spool"): in hand, uncommitted.
-   `serve/spool.h` and `test/serve_spool_test.cpp` (20 tests) are written;
-   `serve/spool.cpp` is a stub for the red run. The real one is
-   `build/spool-real.cpp`, not yet compiled. Next: the red run on a node
-   (a wait for 2 cores is queued), then copy the real one over the stub,
-   the green run, commit, record.
-3. Upload keys, then the upload itself.
+2. The spool (`serve/spool.{h,cpp}`): 20 tests watched failing against a
+   stub on jupiter (2026-12-10), the 111 others passing. The real code is in
+   place, uncommitted, not yet compiled.
+3. Upload keys (`serve/upload_key.{h,cpp}`, the note's "Upload keys"):
+   interface, tests and fuzz target written, `upload_key.cpp` a stub; the real
+   one is `build/upload_key-real.cpp`. A wait for 2 cores is queued for the run
+   that shows the spool green and the keys red. `serve_files_test.cpp` now asks
+   for a realm with a 401, and `serve/files.cpp` still sends none: it goes green
+   with the keys, in a commit of its own.
+4. The PUT and the DELETE (the note's "The PUT"): designed, not written.
+
+ci.yml no longer runs on pull requests (uncommitted, goes with the next code
+push, once the run for `dbb1a1d` has ended: the coordinator wants its result).
 
 `Objects::write` answers with the copies' evidence at `ack_level`
 (persisted, replicated, durable) and throws past one extent.
