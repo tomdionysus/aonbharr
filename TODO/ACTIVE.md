@@ -39,7 +39,9 @@ spool. Only `aonbharr.paths` is wired into the root.
   algorithms come from Dannan 0.15.0's crypto suite, not from strings of
   ours. The access log waits on D13.
 - Then the command that writes a tenant and its first upload key
-  (Decisions), designed in the namespace note first, for the proof on nodes.
+  (Decisions), for the proof on nodes: designed, not written (the namespace
+  note, "The first tenants"). It needs nothing of Dannan 0.15.0, so it goes
+  ahead of the listeners while they wait: tests first.
 
 basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
 is reopened only its command line works. If the session ends, so does any
@@ -209,7 +211,9 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 - **A command of `aonbharrd` writes a tenant** (Tom, 2026-12-10): run as
   root on a node before Lugh's sign-in exists (Step 4), it writes the
   tenant's record and prints a new upload key once. Step 2 is then proved
-  on real nodes, not on the simulated cluster only.
+  on real nodes, not on the simulated cluster only. The command leaves the
+  record in the node's state and the daemon writes it at its start or a
+  reload, as a command word runs before any node and cannot reach the store.
 - **The operations server listens on loopback unless told otherwise** (Tom,
   2026-12-10), so that it is never exposed by accident.
 - **A DELETE of nothing is a 200** (2026-12-10), so that a client repeating

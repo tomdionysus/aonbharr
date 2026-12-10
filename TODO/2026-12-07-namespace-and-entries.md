@@ -393,8 +393,9 @@ and handed each `Tenants` snapshot by the root. Class of work: control
 
 ## Operating: the two servers, readiness, drain, logs
 
-Designed 2026-12-10, being written. It is what the root needs before it may
-have a listener.
+Designed 2026-12-10. It is what the root needs before it may have a
+listener. The checks, the listing and the settings are written; the servers,
+the drain and the log are not.
 
 - **Two servers, two sets of listeners.** The files server carries GET,
   HEAD, PUT and DELETE of a tenant's paths and nothing else. The operations
@@ -452,6 +453,41 @@ have a listener.
   itself (408, 413, 431, 503), so it has to come from there (D13). It goes
   through an `AsyncSink` of its own, bounded, which drops and counts and
   never holds an exchange back (law 4). The journal rotates it.
+
+## The first tenants: `aonbharrd add-tenant`
+
+Designed 2026-12-10, not written. Tom: until Lugh's sign-in exists, a command
+run as root on a node writes a tenant and prints its upload key once.
+
+- **The command cannot reach the store.** Dannan's program helper runs a
+  command word before any node starts, and a second node could not share the
+  daemon's identity, port or state. So the command leaves the record for the
+  daemon, and the daemon writes it: no new listener, and no credential for one.
+- **The command** takes the tenant's id, its hosts and its bounds, makes one
+  upload key of scope `/` from Dannan's random bytes, and writes the record
+  (format 1, `encode()`) to `tenants.d/<id>` under the node's state: a
+  temporary name, synced, then renamed, 0600 in a directory of 0700. Only
+  then does it print the key. The file holds the verifier, never the key. It
+  refuses a name already waiting there.
+- **The daemon** takes the directory up once the store is open, and again on
+  a reload (`systemctl reload aonbharrd`, Dannan's `on_reload`); it does not
+  poll. Each name must be a tenant id and each file at most
+  `tenant_max_bytes` and one format 1 record (`decode_tenant()`, already
+  fuzzed); any other is left where it is and logged WARN, by name only.
+- **It creates and never replaces.** A tenant whose register holds a record
+  is left alone, and the file with it, logged WARN. Two nodes given the same
+  new id at once are not told apart (last writer wins, as for every
+  register), so one id is added on one node. Editing waits for Step 4.
+- **The file goes only once the write has committed**, so a crash or an
+  unfinished write leaves it to be taken up again; writing the same record
+  twice is harmless. A failed write is retried by the one work-item policy,
+  1 s to 60 s apart.
+- The loader then sees the register move, as for any other change: nothing
+  else tells it.
+- To settle while writing: how a taken-up file whose removal failed is told
+  from a second request for the same id (the records are equal, so it is
+  removed), and the settings' names for the command's arguments, since a
+  command word is given settings only.
 
 ## Decided by Tom (2026-12-07)
 
