@@ -401,7 +401,7 @@ have a listener.
   server carries `/health` and `/api/v1/`. On one server either would take
   those paths from every tenant: Dannan's core answers `/health` itself
   when it is given the readiness, so the files server is given none.
-- **Settings**: `operations.listen.*` (port 8443) and `operations.tls.*`
+- **Settings**: `operations.listen.*` (127.0.0.1, port 8443) and `operations.tls.*`
   beside `https.*`; `spool.path` (`spool` under the node's state),
   `spool.limit` (1 GiB) and `spool.principal_limit` (256 MiB), neither under
   one extent, as an upload of one would then never be admitted.
