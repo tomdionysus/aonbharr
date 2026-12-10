@@ -23,10 +23,6 @@ Tom, through the coordinator (2026-12-07): Tir ML keeps 1 core on
 every node; everyone else sizes `-j` to 2 or waits in the queue, with
 Dannan, Ilmarinen, Dagda and Manannan first.
 
-Not covered by a test: an unfinished commit being tried again. Nothing in the
-simulated cluster was found that makes a commit not finish after a write that
-met its copies.
-
 **In hand: the root whole** (the namespace note's "Operating"), tests first,
 red before green. Its parts are in and gated: the check `aonbharr.paths`,
 the listing and the OpenAPI document (`serve/paths_api`), the spool's opener
@@ -49,9 +45,11 @@ spool. Only `aonbharr.paths` is wired into the root.
   has not been run. Next: the whole suite green (2 cores), then the commit
   and the push.
 - Found while doing it: an upload's 201 can rest on an entry that one node
-  alone holds (requests, G9). Asked of Dagda; P3.3 waits on it. A commit the
-  store fails has no test, in the intake as in the namespace: the simulated
-  store has no way to fail one.
+  alone holds (requests, G9). Dagda agrees and takes it to Tom; P3.3 waits
+  on it.
+- After the tenant command: a test of a refused commit, by naming an object
+  no node holds (Dagda, from its code, not run). An unfinished one waits
+  for a fault in `SimStore`, which Dagda has noted with G9.
 
 basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
 is reopened only its command line works. If the session ends, so does any
@@ -143,7 +141,7 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 | Owner | Items | Waits on |
 |---|---|---|
 | Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order; D12 beside D1 to D3, subject to Tom's word there; D13 (a record of each exchange) recorded behind the D-list, subject to Tom's word there | 0.15.0 (crypto ports), first in the cluster queue. 0.16.0 does packaging first, then the D-list in order, each with a design note first (Dannan, 2026-12-07). D11 (a MemoryOwner range beside Dagda's 257-271 and Ilmarinen's from 272, and message types from 512) rides in 0.15.0 if ready, otherwise 0.16.0. D6 covers the pull-through's streamed client. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
-| Dagda | 0.8.2's register-space collector and claim-before-commit (Aonbharr's pin moves then; 0.8.1 was never packaged); the staged hold's shape (G7), a typed reason for an unfinished commit (G8) and a register space whose commits wait for a majority (G9, which P3.3 waits on), none with a release yet; G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); sanitized `libdagda-asan-dev` and `libdagda-tsan-dev` (`/opt/dagda/{asan,tsan}`, arm64) with Dagda's first release on Dannan 0.16.0, which carries Dannan's sanitized debs (Dagda, 2026-12-07) | The G items come after 0.9.0, the v20 cut, retirement, the lease secret and 0.11.0 (the durable AcceptorStore); their release number is set when cut, and Dagda says then (Dagda, 2026-12-07). |
+| Dagda | The staged hold's shape (G7), a typed reason for an unfinished commit (G8) and a commit that waits for a number of holders (G9, which P3.3 waits on; Dagda puts it to Tom with 0.8.4's report), none with a release yet; G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); sanitized `libdagda-asan-dev` and `libdagda-tsan-dev` (`/opt/dagda/{asan,tsan}`, arm64) with Dagda's first release on Dannan 0.16.0, which carries Dannan's sanitized debs (Dagda, 2026-12-07) | The G items come after 0.9.0, the v20 cut, retirement, the lease secret and 0.11.0 (the durable AcceptorStore); their release number is set when cut, and Dagda says then (Dagda, 2026-12-07). |
 | Manannan | M1 (design first), then M3, then M2 (Tom's order, relayed 2026-12-07) | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
 | Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 landed on Lugh's develop (e6e22d0); it ships in Lugh 0.8.0's `lugh-dev` (Lugh, through the coordinator); `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
 | Macha | Range parser and extent cutting move down | Its first minor after D1, D7 or G1 is tagged. |
@@ -242,7 +240,9 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 - **An upload holds no claim** (2026-12-10, supersedes the claim held
   until the put commits): Dagda's claims have no release, and the write
   itself keeps the object from the sweep for longer than any upload takes
-  to commit. An unfinished commit is written and committed again, a
+  to commit. So an entry is committed only just after its object is
+  written, on every try, and `garbage_grace` is never set (the namespace
+  note, "Upload"). An unfinished commit is written and committed again, a
   bounded number of times.
 - **aonbharrd refuses to start on a library version mismatch** with its
   headers: contracts are versioned and a mismatch is refused. The one

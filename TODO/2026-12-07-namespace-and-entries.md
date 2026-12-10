@@ -156,6 +156,14 @@ checks it.
     write well within that: the whole write-and-commit step has one
     deadline, far below 5 minutes, and an upload that passes it starts
     again from the spool or fails.
+  - So no entry is ever committed for an object not written just before,
+    and Aonbharr never sets `garbage_grace`. Dagda's known gap (its
+    reading, not seen; 0.8.4's changelog, to be closed in the release
+    after) is a sweep already running on a peer when the head arrives
+    there, deleting a copy unused for longer than the grace. Every try of
+    an upload writes the bytes again, which makes each copy it reaches
+    young, so it does not meet that. A copy or rename of a path, if one is
+    ever added, would name bytes without writing them, and would.
   - A commit that does not finish, with no conflict, is answered by
     writing the object again and committing again, a bounded number of
     times, whatever its `why`: 0.8.2 has no typed reason (Dagda plans
