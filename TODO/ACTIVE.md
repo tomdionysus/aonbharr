@@ -134,6 +134,9 @@ github.com must be backed up on git.tomcully.com (forge)", and branches
 the steps are `/Users/tom/devroot/lir-develop-cluster/build/branches-order.md`.
 Done 2026-12-10: nothing to delete; `dependabot/github_actions/actions/checkout-7`
 (6a3c3cc, pull request 1, open) copied to the forge and kept.
+Pull request 2's commit (9b75119, closed unmerged) is on the forge only, as
+`github-pull/2`. A squash-merged branch goes once its content is checked to
+be in `develop` (Tom: "Delete after a check"), as the steps say.
 
 ## Open items
 
