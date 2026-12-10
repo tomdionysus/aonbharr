@@ -493,8 +493,11 @@ run as root on a node writes a tenant and prints its upload key once.
 - **A file whose removal failed** is told from a second request for the same
   id by its record: equal to the one the register holds, it is removed;
   different, it is left and logged WARN.
-- To settle while writing: the settings' names for the command's arguments
-  (`tenant.*`), since a command word is given settings only.
+- **The command's arguments are settings**, as a command word is given
+  nothing else: `tenant.id`, `tenant.hosts`, `tenant.entries_max`,
+  `tenant.upload_max`, and `tenant.key`, the key's id, `first` unless given.
+  The two bounds have no default: a bound of nothing refuses every upload,
+  and no record can be edited until Step 4.
 
 ## Decided by Tom (2026-12-07)
 

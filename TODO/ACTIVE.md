@@ -38,15 +38,21 @@ spool. Only `aonbharr.paths` is wired into the root.
   `aonbharr.serve`, and drains in the note's order. Its listeners' TLS
   algorithms come from Dannan 0.15.0's crypto suite, not from strings of
   ours. The access log waits on D13.
-- Then the command that writes a tenant and its first upload key
-  (Decisions), for the proof on nodes: designed, not written (the namespace
-  note, "The first tenants"). It needs nothing of Dannan 0.15.0, so it goes
-  ahead of the listeners while they wait: tests first. Its pieces: the
-  `tenant.*` settings; a part that makes the key and writes
-  `tenants.d/<id>` with Dannan's `durable_create_file`; a part the daemon
-  starts that takes the directory up (the spool opener's and the tenant
-  loader's patterns); the root's command word, ownership check, reload step
-  and stop order.
+- In progress, ahead of the listeners as it needs nothing of Dannan 0.15.0:
+  the command that writes a tenant and its first upload key (Decisions; the
+  namespace note, "The first tenants"). In the tree, not committed and not
+  yet built: its tests (`serve_new_tenant_test`, `names_tenant_intake_test`,
+  and cases in `node_settings_test` and `tools_aonbharrd_test`), the
+  `tenant.*` settings' declaration in `settings.h`, and stubs that do
+  nothing (`serve/new_tenant.cpp`, `names/tenant_intake.cpp`,
+  `new_tenant()` in `node/settings.cpp`). In order:
+  1. build and run the suite on the stubs: the new tests must fail;
+  2. copy `build/green/new_tenant.cpp` and `build/green/tenant_intake.cpp`
+     over the stubs; write `new_tenant()` and declare the five settings;
+     wire the root (`spec.commands["add-tenant"]` with the ownership check,
+     the intake started with the loader, `program.on_reload`, stopped before
+     the loader);
+  3. green, then the documents, the commit and the push.
 
 basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
 is reopened only its command line works. If the session ends, so does any
@@ -222,6 +228,9 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   It runs as the service's user, through `runuser` from root, and refuses
   when it does not own the state directory (2026-12-10): a file of root's
   own would be unreadable to the daemon after its key was printed as good.
+  Its bounds (`tenant.entries_max`, `tenant.upload_max`) are required, with
+  no default: a bound of nothing refuses every upload, and no record can be
+  edited until Step 4.
 - **The operations server listens on loopback unless told otherwise** (Tom,
   2026-12-10), so that it is never exposed by accident.
 - **A DELETE of nothing is a 200** (2026-12-10), so that a client repeating
