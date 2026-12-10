@@ -459,6 +459,12 @@ the drain and the log are not.
 Designed 2026-12-10, not written. Tom: until Lugh's sign-in exists, a command
 run as root on a node writes a tenant and prints its upload key once.
 
+- **It runs as the service's user**, which root becomes for it: `runuser -u
+  aonbharr -- aonbharrd add-tenant ...`. The daemon does not run as root, so
+  a 0600 file root had written would be one it could never read, after the key
+  had been printed as good. The command refuses, before it makes a key, when
+  its effective user does not own the state directory.
+
 - **The command cannot reach the store.** Dannan's program helper runs a
   command word before any node starts, and a second node could not share the
   daemon's identity, port or state. So the command leaves the record for the
@@ -484,10 +490,11 @@ run as root on a node writes a tenant and prints its upload key once.
   1 s to 60 s apart.
 - The loader then sees the register move, as for any other change: nothing
   else tells it.
-- To settle while writing: how a taken-up file whose removal failed is told
-  from a second request for the same id (the records are equal, so it is
-  removed), and the settings' names for the command's arguments, since a
-  command word is given settings only.
+- **A file whose removal failed** is told from a second request for the same
+  id by its record: equal to the one the register holds, it is removed;
+  different, it is left and logged WARN.
+- To settle while writing: the settings' names for the command's arguments
+  (`tenant.*`), since a command word is given settings only.
 
 ## Decided by Tom (2026-12-07)
 
