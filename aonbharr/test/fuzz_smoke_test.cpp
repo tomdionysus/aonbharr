@@ -25,7 +25,7 @@ TEST(FuzzSmoke, EveryTargetIsRegistered) {
   std::vector<std::string> names;
   for (const auto& target : dannan::fuzz::targets()) names.push_back(target.name);
   std::sort(names.begin(), names.end());
-  EXPECT_EQ(names, (std::vector<std::string>{"entry", "host", "path", "tenant"}));
+  EXPECT_EQ(names, (std::vector<std::string>{"digest", "entry", "host", "path", "tenant"}));
 }
 
 TEST(FuzzSmoke, EveryTargetHoldsOverItsSeedsMutationsAndNoise) {
