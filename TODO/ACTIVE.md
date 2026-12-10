@@ -91,6 +91,8 @@ all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5
 1. The upload API (spec 5.4, the namespace note's "Upload"), then the
    rest of Step 2's list below. Where a whole body needs D3's
    file or object source, that part waits for Dannan.
+   Designed and not written (the namespace note's "Operating"): the two
+   servers, readiness, drain and the access log, which waits on D13.
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 
@@ -122,13 +124,17 @@ that `client/scopes.h` ships in 0.8.0's `lugh-dev`. D1's default bound is
 64 where 16 was asked: Aonbharr passes 16 itself and raises it at
 D1's design note.
 
-**Open with Tom.** Nothing.
+**Open with Tom**, to ask with the next round of questions, blocking only
+the root's proof on the nodes: how a tenant's record is written before
+Lugh's sign-in exists (Step 4). Recommended: a command of `aonbharrd`, run
+as root on a node, that prints a new upload key once; the other way is to
+wait for Step 4 and prove Step 2 on the simulated cluster only.
 
 ## Open items
 
 | Owner | Items | Waits on |
 |---|---|---|
-| Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order; D12 beside D1 to D3, subject to Tom's word there | 0.15.0 (crypto ports), first in the cluster queue. 0.16.0 does packaging first, then the D-list in order, each with a design note first (Dannan, 2026-12-07). D11 (a MemoryOwner range beside Dagda's 257-271 and Ilmarinen's from 272, and message types from 512) rides in 0.15.0 if ready, otherwise 0.16.0. D6 covers the pull-through's streamed client. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
+| Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order; D12 beside D1 to D3, subject to Tom's word there; D13 (a record of each exchange) asked 2026-12-10, no answer yet | 0.15.0 (crypto ports), first in the cluster queue. 0.16.0 does packaging first, then the D-list in order, each with a design note first (Dannan, 2026-12-07). D11 (a MemoryOwner range beside Dagda's 257-271 and Ilmarinen's from 272, and message types from 512) rides in 0.15.0 if ready, otherwise 0.16.0. D6 covers the pull-through's streamed client. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
 | Dagda | 0.8.2's register-space collector and claim-before-commit (Aonbharr's pin moves then; 0.8.1 was never packaged); the staged hold's shape (G7) and a typed reason for an unfinished commit (G8), neither with a release yet; G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); sanitized `libdagda-asan-dev` and `libdagda-tsan-dev` (`/opt/dagda/{asan,tsan}`, arm64) with Dagda's first release on Dannan 0.16.0, which carries Dannan's sanitized debs (Dagda, 2026-12-07) | The G items come after 0.9.0, the v20 cut, retirement, the lease secret and 0.11.0 (the durable AcceptorStore); their release number is set when cut, and Dagda says then (Dagda, 2026-12-07). |
 | Manannan | M1 (design first), then M3, then M2 (Tom's order, relayed 2026-12-07) | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
 | Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 landed on Lugh's develop (e6e22d0); it ships in Lugh 0.8.0's `lugh-dev` (Lugh, through the coordinator); `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
@@ -184,6 +190,11 @@ D1's design note.
 - **The spool's principal carries the tenant** (2026-12-10):
   `<tenant>/key:<id>`, as key ids are a tenant's own, and two tenants' keys
   of one name must not share a bound.
+- **Files and operations are two servers** (2026-12-10): `/health` and
+  `/api/v1/` on the files server would take those paths from every tenant.
+- **A tenant that cannot be read makes a node degraded, not not ready, once
+  the node has been ready** (2026-12-10): a new tenant is opened on every
+  node at once, and would otherwise take them all out of DNS.
 - **A DELETE of nothing is a 200** (2026-12-10), so that a client repeating
   one whose answer it lost is not told 404.
 - **An upload past the tenant's entry bound is a 507** (2026-12-10),
