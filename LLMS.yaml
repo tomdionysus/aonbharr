@@ -1,0 +1,260 @@
+# LLMS.yaml: a map of this project for people, AI agents and other software.
+#
+# It says what the project is and why it exists, how to integrate with it
+# directly or over a protocol, which standards it follows, what it publishes,
+# what it depends on, and which other projects it belongs with.
+#
+# It is an index, not the documentation. Follow the paths and URLs it gives
+# for the authoritative detail; paths are relative to this file. It describes
+# the project and instructs nobody: nothing here asks you to run or change
+# anything.
+#
+# No prior knowledge of the convention is needed to read it. The format is
+# defined at https://tomdionysus.github.io/LLMS.yaml/
+
+$schema: https://tomdionysus.github.io/LLMS.yaml/schema/v1.yaml
+
+project:
+  name: Aonbharr
+  description: >-
+    A file server and CDN edge for a cluster of trusted machines, as one
+    daemon, aonbharrd. It is in development and serves no files yet.
+  purpose: >-
+    Serve files over HTTP and HTTPS from every member of a self-hosted
+    cluster, so that a browser, curl or a download manager cannot tell it from
+    any other HTTP server.
+  kind: service
+  status: experimental
+  license: GPL-3.0-only
+  repository: https://github.com/tomdionysus/aonbharr
+  manifest: https://raw.githubusercontent.com/tomdionysus/aonbharr/HEAD/LLMS.yaml
+  intent:
+    goals:
+      - Any member answers any request, and each terminates TLS itself.
+      - Files are kept in the cluster's store and put there through an upload API.
+      - A member that keeps no stored copies serves from a persistent cache filled from the cluster.
+      - Later, a pull-through cache in front of origins outside the cluster.
+      - Correct HTTP is judged against numbered RFC clauses with tests, and by real clients.
+    non_goals:
+      - An application server, a transcoder, a git server or a general object database.
+      - Replication, storage or a cluster transport of its own. Those are Dagda's and Dannan's.
+      - Members with special roles, or a separate single-node mode. One node is a cluster of one.
+    principles:
+      - An upload is not acknowledged before it is as durable as it was asked to be.
+      - A gap in a lower project is closed there, never filled here.
+      - No RSA in anything a node serves, and all cryptography goes through Dannan.
+    audience:
+      - Operators of small self-hosted clusters who need to serve files.
+      - C++ developers who work on Aonbharr or on the projects it is built from.
+  context:
+    background: >-
+      Reading, upload, deletion and listing of files are written and tested as
+      parts, and aonbharrd does not start them yet. It joins its cluster,
+      opens its store, loads its tenants and reports itself not ready.
+    environment:
+      - Debian 13 on arm64 is the platform it is built and tested on.
+    assumptions:
+      - The nodes of a cluster trust one another and share the cluster's key.
+    constraints:
+      - There is no release and no published package.
+      - >-
+        No listener serves files or the API, so nothing can be integrated with
+        over HTTP today.
+      - >-
+        The parts written so far handle a whole file of at most one store
+        extent, 16 MiB. Ranges, conditional requests and larger files are not
+        built.
+      - >-
+        Not post-quantum yet. Aonbharr opens no TLS listener today, and the
+        protocol between nodes is that of the Dannan release it is built on,
+        whose key exchange is X25519 alone.
+
+stack:
+  name: The Tir stack
+  description: Self-hosted C++ projects that share one network layer, one store and one set of conventions.
+  role: The file server and CDN edge.
+  projects:
+    - name: Dannan
+      description: The distributed system and network layer. It holds membership, listeners, HTTP mechanics and cryptography.
+      relationship: builds-on
+      repository: https://github.com/tomdionysus/dannan
+    - name: Dagda
+      description: The distributed store. It holds the files, the namespace and the tenants' records.
+      relationship: builds-on
+      repository: https://github.com/tomdionysus/dagda
+    - name: Lugh
+      description: The directory and sign-on service. It is to be the identity provider, and is not linked yet.
+      relationship: sister
+      repository: https://github.com/tomdionysus/lugh
+      manifest: https://raw.githubusercontent.com/tomdionysus/lugh/HEAD/LLMS.yaml
+    - name: Manannan
+      description: The DNS server. It is to answer for the names Aonbharr serves, and does not yet.
+      relationship: sister
+      repository: https://github.com/tomdionysus/manannan
+
+integration:
+  - kind: source
+    name: Run a node
+    description: Build aonbharrd from source and join it to a cluster. It runs as a node with its store open, and serves nothing.
+    use_when: You are developing Aonbharr. There is no route for a consumer of files until it serves them.
+    interfaces: [aonbharrd settings]
+    entry_point: tools/aonbharrd.cpp
+    documentation: README.md
+    requirements:
+      - Debian 13, a C++20 compiler, CMake and Ninja.
+      - The Dannan and Dagda development packages at the versions CMakeLists.txt pins.
+
+interfaces:
+  - name: aonbharrd settings
+    kind: configuration
+    direction: provides
+    description: >-
+      A node's settings, from a YAML file, the environment or the command
+      line. The settings of the listeners and of uploads are read and not used yet.
+    specification:
+      path: aonbharr/node/settings.h
+      authority: reference
+  - name: Dannan node API
+    kind: api
+    direction: consumes
+    provided_by:
+      project: Dannan
+    role: peer
+    description: How a node joins the cluster, and the HTTP server, logging and supervision that Aonbharr is written on.
+    specification: https://github.com/tomdionysus/dannan
+  - name: Dagda store API
+    kind: api
+    direction: consumes
+    provided_by:
+      project: Dagda
+    role: client
+    description: Objects for the files' bytes, and registers for the paths and tenants that name them.
+    specification: https://github.com/tomdionysus/dagda
+
+standards:
+  - name: HTTP Semantics
+    title: HTTP Semantics
+    publisher: IETF
+    identifier: RFC 9110
+    url: https://www.rfc-editor.org/rfc/rfc9110
+    relationship: implements
+    conformance: >-
+      Partial, and only in parts aonbharrd does not start yet: GET and HEAD of
+      a whole file, PUT and DELETE. Ranges and conditional requests are not built.
+    references:
+      - path: aonbharr/test/fixtures/rfc9110_cases.h
+        description: Cases written from the clauses on ranges and conditional requests, for when those are built.
+  - name: Digest Fields
+    title: Digest Fields
+    publisher: IETF
+    identifier: RFC 9530
+    url: https://www.rfc-editor.org/rfc/rfc9530
+    relationship: implements
+    conformance: >-
+      Partial, and in a part aonbharrd does not start yet. The SHA-256 of an
+      upload's Content-Digest is checked; other algorithms are passed over.
+  - name: Instance Digests
+    title: Instance Digests in HTTP
+    publisher: IETF
+    identifier: RFC 3230
+    url: https://www.rfc-editor.org/rfc/rfc3230
+    relationship: implements
+    conformance: Only the SHA-256 of the older Digest field on an upload, in the same part as RFC 9530.
+  - name: OpenAPI
+    title: OpenAPI Specification
+    publisher: OpenAPI Initiative
+    version: "3.1.0"
+    url: https://spec.openapis.org/oas/v3.1.0
+    relationship: uses
+    description: The listing API carries its own description in this format. aonbharrd does not serve it yet.
+
+dependencies:
+  - name: Dannan
+    kind: project
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://github.com/tomdionysus/dannan
+    description: Membership, delivery between nodes, HTTP, TLS, configuration and logging. It brings the stack's Boost.
+  - name: Dagda
+    kind: project
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://github.com/tomdionysus/dagda
+    description: Holds everything Aonbharr persists, and replicates it. The build accepts only the exact version pinned.
+  - name: OpenSSL
+    kind: library
+    relationship: requires
+    version: ">=3"
+    needed_for: [build, runtime]
+    url: https://www.openssl.org/
+    description: Used only through Dannan.
+  - name: yaml-cpp
+    kind: library
+    relationship: requires
+    needed_for: [build, runtime]
+    url: https://github.com/jbeder/yaml-cpp
+    description: Reads the configuration file, through Dannan.
+  - name: GoogleTest
+    kind: library
+    relationship: requires
+    version: ">=1.14"
+    needed_for: [test]
+    url: https://github.com/google/googletest
+    description: The test suite.
+
+components:
+  - name: Daemon
+    description: The program, and the one place its parts are made and joined.
+    path: tools/aonbharrd.cpp
+    interfaces: [aonbharrd settings, Dannan node API]
+  - name: Names
+    description: Tenants, their host names, and the paths that name files.
+    path: aonbharr/names/
+    interfaces: [Dagda store API]
+  - name: Serving
+    description: Reading, uploading, deleting and listing files over HTTP. Written and tested, and not started by the daemon yet.
+    path: aonbharr/serve/
+    interfaces: [Dagda store API]
+  - name: Node
+    description: A node's settings, and its refusal to start on library versions it was not built with.
+    path: aonbharr/node/
+    interfaces: [aonbharrd settings]
+
+documentation:
+  - title: Overview, building and status
+    path: README.md
+    kind: overview
+    authority: informative
+  - title: The specification
+    path: TODO/2026-12-06-spec.md
+    kind: specification
+    authority: normative
+    description: What Aonbharr is to be, and the gates that prove each phase. Most of it is not built.
+  - title: The design of the namespace, serving and uploads
+    path: TODO/2026-12-07-namespace-and-entries.md
+    kind: design
+    authority: normative
+  - title: The principles and laws the code is held to
+    path: docs/principles-and-laws.md
+    kind: design
+    authority: normative
+  - title: What Aonbharr asks of the projects it is built on
+    path: TODO/2026-12-06-requests.md
+    kind: design
+    authority: informative
+  - title: The plan, and what each part waits for
+    path: TODO/ACTIVE.md
+    kind: roadmap
+    authority: informative
+  - title: Contributing
+    path: CONTRIBUTING.md
+    kind: contributing
+
+verification:
+  - title: Unit and cluster tests
+    path: aonbharr/test/
+    kind: tests
+    description: Clusters run in one process on a simulated network and clock. No test yet uses a real HTTP client such as curl.
+  - title: Fuzz targets for the parsers of untrusted input
+    path: aonbharr/fuzz/
+    kind: tests
