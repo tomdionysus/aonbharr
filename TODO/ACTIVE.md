@@ -36,10 +36,15 @@ first, red before green.
   moved from `uploads.cpp` to `serve/request`, and the key fixtures to
   `test/fixtures/keys.h`. The stubs: `Namespace` keeps the observer and never
   calls it, `PathsHealth::judge` returns not ready with no reason, `PathsApi`
-  adds no routes and its document is empty.
+  adds no routes and its document is empty; `serve/listing_query` (the
+  query's parser, with its fuzz target `listing`) returns no directory.
+- The real code is written, never compiled, in `build/next/`:
+  `paths_api.cpp`, `listing_query.cpp` and `paths_health.cpp` replace the
+  stubs of those names after the red run, and the namespace calls its
+  observer at the end of `publish_states()`.
 - Next: the red run (waiting in the queue for 2 cores on any Pi), the real
   code, the green run, commit code and records apart, push.
-- Then: the cursor's fuzz target, `aonbharr.uploads` and `aonbharr.serve`
+- Then: `aonbharr.uploads` and `aonbharr.serve`
   readiness, the two servers and the drain order, then the root whole. The
   access log waits on D13.
 
