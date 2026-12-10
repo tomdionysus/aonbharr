@@ -39,8 +39,8 @@ settled with Dagda 2026-12-10). In order, tests first, red before green:
    interface, tests and fuzz target written, `upload_key.cpp` a stub; the real
    one is `build/upload_key-real.cpp`. A wait for 2 cores is queued for the run
    that shows the spool green and the keys red. `serve_files_test.cpp` now asks
-   for a realm with a 401, and `serve/files.cpp` still sends none: it goes green
-   with the keys, in a commit of its own.
+   for a realm with a 401, and `serve/files.cpp` still sends none: fix it with
+   the keys, in a commit of its own (line 159).
 4. The PUT and the DELETE (the note's "The PUT"): designed, not written.
 
 ci.yml no longer runs on pull requests (uncommitted, goes with the next code
@@ -162,6 +162,15 @@ D1's design note.
   hosted CI read that day failed only at the upload to Codecov: the
   repository has no token. Tom: find the cause and fix it here. The job
   still builds, tests and prints its summary; nothing is published.
+- **Hosted CI runs for `develop` and `main` only** (2026-12-10; Tom's
+  order to every session, through the coordinator), so not on Dependabot's
+  pull requests. CI and CodeQL stay on, and are to work: a failure is
+  traced and fixed, not switched off.
+- **An upload key's verifier is an HMAC under the secret, with no slow
+  hash** (2026-12-10): the secret is 32 random bytes, so there is nothing
+  to guess, and the ids in it stop a verifier being moved.
+- **An upload past the tenant's entry bound is a 507** (2026-12-10),
+  refused before the body is read where this node's count shows it.
 - **A digest field that is not what its RFC says is a 400** (2026-12-10),
   not ignored: RFC 9651 4.2 allows either, and a client that got its check
   wrong should be told. Only SHA-256 is checked; others are read past.
