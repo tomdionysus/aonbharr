@@ -1,7 +1,6 @@
 # Aonbharr - The File Server and Edge
 
 [![CI](https://github.com/tomdionysus/aonbharr/actions/workflows/ci.yml/badge.svg)](https://github.com/tomdionysus/aonbharr/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/tomdionysus/aonbharr/graph/badge.svg)](https://codecov.io/gh/tomdionysus/aonbharr)
 [![CodeQL](https://github.com/tomdionysus/aonbharr/actions/workflows/codeql.yml/badge.svg)](https://github.com/tomdionysus/aonbharr/actions/workflows/codeql.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 

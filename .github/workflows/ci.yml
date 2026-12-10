@@ -7,10 +7,10 @@
 # tools/ci.sh's steps on Debian 13, as the nodes have it: the header and format
 # check; the release build on arm64, as a build node builds it (arm64 only, Tom,
 # 2026-12-07); clang with its thread-safety analysis; ASan and UBSan, TSan; and
-# coverage to Codecov. Every build links Dannan and Dagda as installed from the
-# stack's apt repository at the pins, with the stack's Boost; the sanitizer
-# steps build sanitized installs of the pinned tags (tools/ci.sh). Runs on the
-# build nodes stay by hand.
+# coverage, its summary in the job's log and sent nowhere. Every build links
+# Dannan and Dagda as installed from the stack's apt repository at the pins,
+# with the stack's Boost; the sanitizer steps build sanitized installs of the
+# pinned tags (tools/ci.sh). Runs on the build nodes stay by hand.
 name: CI
 
 on:
@@ -79,8 +79,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             g++ cmake ninja-build git ca-certificates openssl curl dpkg-dev \
-            libssl-dev zlib1g-dev libyaml-cpp-dev libgtest-dev libgmock-dev lcov \
-            gnupg  # Codecov's uploader verifies its own signature
+            libssl-dev zlib1g-dev libyaml-cpp-dev libgtest-dev libgmock-dev lcov
 
       - uses: actions/checkout@v4
 
@@ -92,13 +91,3 @@ jobs:
 
       - name: Build and test
         run: tools/ci.sh coverage
-
-      - name: Upload coverage
-        uses: codecov/codecov-action@v5
-        with:
-          files: build-ci/coverage.info
-          disable_search: true
-          token: ${{ secrets.CODECOV_TOKEN }}
-          # Dependabot's runs get no repository secrets, and Codecov refuses
-          # their tokenless upload; every other run fails on a refused upload.
-          fail_ci_if_error: ${{ github.actor != 'dependabot[bot]' }}

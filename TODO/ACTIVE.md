@@ -154,6 +154,10 @@ D1's design note.
 - **Dagda runs the collector, always** (Tom, 2026-12-07, relayed by
   Dagda): Aonbharr runs no collector, sweep or deletion pass of its own;
   what it keeps is named in a register's refs.
+- **Coverage is uploaded nowhere** (2026-12-10). Every failed run of the
+  hosted CI read that day failed only at the upload to Codecov: the
+  repository has no token. Tom: find the cause and fix it here. The job
+  still builds, tests and prints its summary; nothing is published.
 - **A digest field that is not what its RFC says is a 400** (2026-12-10),
   not ignored: RFC 9651 4.2 allows either, and a client that got its check
   wrong should be told. Only SHA-256 is checked; others are read past.
