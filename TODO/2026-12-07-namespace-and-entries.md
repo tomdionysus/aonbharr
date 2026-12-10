@@ -111,7 +111,7 @@ Same codec, at most 16 KiB.
 | upload max | u64 | The largest upload, at most one extent until G1. |
 | cache | u8 flags, u32 | The entry's cache layout; the default for entries that inherit, so it never inherits itself. |
 | index | string, at most 255 | The index name, one path segment in normal form (not `.` or `..`), default `index.html`; empty turns the index rule off. |
-| upload keys | u16 count; each: id string, verifier raw 32, scope string at most 1024 | Aonbharr's own keys until L1, in ascending id order without repeats. The id has the tenant id's grammar. The verifier is a keyed hash of the key through Dannan's Mac port, never the key; a key is a `Secret` from the moment it is read. The scope is one path prefix in normal form, matched at segment boundaries as Lugh's `may()` will match L1's. |
+| upload keys | u16 count; each: id string, verifier raw 32, scope string at most 1024 | Aonbharr's own keys until L1, in ascending id order without repeats. The id has the tenant id's grammar. The verifier is an HMAC-SHA256 (Dannan's `hmac_sha256`) under the key of a label and the tenant's and key's ids, never the key ("Upload keys"); a key is a `Secret` from the moment it is read. The scope is one path prefix in normal form, matched at segment boundaries as Lugh's `may()` will match L1's. |
 
 As with the entry, each record has exactly one encoding (hence the
 orders), `encode()` refuses what `decode()` would, and a fuzz target
@@ -202,7 +202,38 @@ checks it.
     written. Nothing is synced: a spool is not kept over a crash.
   - The object is written by `Objects::write` naming its id, which checks
     the bytes again, so a spool the disk corrupted is refused there.
-- **Delete**: a remove of the key; its evidence is the answer.
+- **Upload keys** (`serve/upload_key.{h,cpp}`, 2026-12-10), until L1: a
+  bearer token `<key id>.<secret>`, the secret 32 random bytes in
+  canonical base64url.
+  - The verifier is the HMAC of a label, the tenant's id and the key's id
+    under the secret, so one copied to another tenant or id opens nothing.
+    The secret is random, so no slow hash is needed.
+  - No token is a 401 with no error code, more than one Authorization or a
+    Bearer without one token a 400, a token that opens nothing a 401 alike
+    for an unknown id and a wrong secret, and a path outside the key's
+    scope a 403 (RFC 6750 3.1).
+  - The uploader's principal, for the entry and the spool, is `key:<id>`.
+- **The PUT** (`serve/uploads.{h,cpp}`, designed 2026-12-10, not written).
+  Everything below refuses before the body is read, so a client that sent
+  `Expect: 100-continue` never sends it.
+  - In order: the Host and path as for a GET; the key; a conditional field
+    (501, Decisions); `Content-Range` (400, RFC 9110 9.3.4);
+    `Content-Encoding`, which an entry cannot record (415); no
+    `Content-Length` (411); a length past the tenant's upload max or one
+    extent (413); a bad digest field or media type (400); the tenant's
+    space not writable yet (503) or at its bound with the path new (507);
+    then the spool's own refusals.
+  - The media type is the request's `Content-Type`, and
+    `application/octet-stream` without one. The cache policy is inherited,
+    and the entry is for everyone.
+  - Once the body is whole and its digest agrees (400 if not), the write and
+    the commit share one deadline of 50 s, at most 3 tries, and the route's
+    idle bound is 60 s so that a slow store is answered and not cut off.
+  - The answer is 201 for a new path and 200 for one replaced, with the ETag
+    and a JSON body: path, length, SHA-256, the entry's version, and the
+    copies the write reports.
+- **Delete**: a remove of the key; its evidence is the answer. The same
+  Host, path, key and conditional checks come first.
 - **Listing** (the API): `list` by prefix, paged, the operation bound and
   deadline from configuration; the cursor is Dagda's `page.next`, opaque.
 - **The entry bound** is checked against this node's count of live keys,
@@ -333,8 +364,9 @@ and handed each `Tenants` snapshot by the root. Class of work: control
 - 400 for a Host missing or repeated, on HTTP/1.0 too, since without one no
   tenant is named; 421 for a Host no tenant owns (RFC 9110 15.5.20), a
   malformed one included; 400 for a path with no normal form.
-- 401 with `WWW-Authenticate: Bearer` for an entry not for everyone, until
-  sign-in is there to admit anyone.
+- 401 with `WWW-Authenticate: Bearer realm="aonbharr"` (RFC 6750 3 asks for
+  a parameter at least) for an entry not for everyone, until sign-in is
+  there to admit anyone.
 - 503 with `Retry-After: 1` before the tenants are loaded, once stopped,
   when a lookup or a read is not answered in time, and when no node
   present holds the object: one that is away may. 500, logged as an
