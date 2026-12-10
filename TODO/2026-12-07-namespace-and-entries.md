@@ -226,14 +226,25 @@ checks it.
   - The media type is the request's `Content-Type`, and
     `application/octet-stream` without one. The cache policy is inherited,
     and the entry is for everyone.
-  - Once the body is whole and its digest agrees (400 if not), the write and
-    the commit share one deadline of 50 s, at most 3 tries, and the route's
-    idle bound is 60 s so that a slow store is answered and not cut off.
-  - The answer is 201 for a new path and 200 for one replaced, with the ETag
+  - The conditional fields refused are If-Match, If-None-Match and
+    If-Unmodified-Since. If-Modified-Since is ignored, as RFC 9110 13.1.3
+    requires for a method that is not GET or HEAD.
+  - Once the body is whole and its digest agrees (400 if not), no write or
+    commit begins past 45 s; a commit has the namespace's own 10 s, and the
+    route's idle bound is 60 s, so a slow store is answered and not cut
+    off. At most 3 tries, and only an unfinished commit is tried again: a
+    write that did not reach its copies is a 503, and the client's to repeat.
+  - An object is in memory only while it is written, at most 4 at once
+    (law 4). The uploads behind them wait in order, on disk and within the
+    spool's bounds, and one that waited past its deadline is a 503.
+  - The answer is 201 for a new path and 200 for one replaced, which the
+    namespace's put reports as it reads the path first, with the ETag
     and a JSON body: path, length, SHA-256, the entry's version, and the
     copies the write reports.
-- **Delete**: a remove of the key; its evidence is the answer. The same
-  Host, path, key and conditional checks come first.
+- **Delete**: a remove of the key; its evidence is the answer, a 200 whether
+  or not the path held an entry, so that a client repeating one whose answer
+  it lost is not told 404. The same Host, path, key and conditional checks
+  come first.
 - **Listing** (the API): `list` by prefix, paged, the operation bound and
   deadline from configuration; the cursor is Dagda's `page.next`, opaque.
 - **The entry bound** is checked against this node's count of live keys,
