@@ -212,7 +212,9 @@ checks it.
     Bearer without one token a 400, a token that opens nothing a 401 alike
     for an unknown id and a wrong secret, and a path outside the key's
     scope a 403 (RFC 6750 3.1).
-  - The uploader's principal, for the entry and the spool, is `key:<id>`.
+  - The uploader's principal in the entry is `key:<id>`. The spool's is
+    `<tenant>/key:<id>`, as ids are a tenant's own: otherwise two tenants'
+    keys of one name would share one bound.
 - **The PUT** (`serve/uploads.{h,cpp}`, designed 2026-12-10, not written).
   Everything below refuses before the body is read, so a client that sent
   `Expect: 100-continue` never sends it.
