@@ -159,6 +159,9 @@ checks it.
   Aonbharr runs no collector, sweep or deletion pass of its own over
   Dagda's objects (Tom, 2026-12-07, relayed by Dagda): what it keeps is
   named in a register's refs or held by a claim.
+  Found 2026-12-10: 0.8.2 gives a claim no release call, so this claim
+  cannot be built; what replaces it waits on Dagda's answer (ACTIVE.md,
+  "In hand: the upload API").
 - **Delete**: a remove of the key; its evidence is the answer.
 - **Listing** (the API): `list` by prefix, paged, the operation bound and
   deadline from configuration; the cursor is Dagda's `page.next`, opaque.
