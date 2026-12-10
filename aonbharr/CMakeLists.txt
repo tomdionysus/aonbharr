@@ -22,6 +22,7 @@ add_library(aonbharr STATIC
   serve/files.cpp
   serve/request.cpp
   serve/spool.cpp
+  serve/upload_key.cpp
   version.cpp
 )
 target_include_directories(aonbharr
