@@ -197,7 +197,7 @@ TEST(ServeFiles, AnEntryNotForEveryoneAsksForAToken) {
   for (const std::string method : {"GET", "HEAD"}) {
     const auto got = serving.ask(method, "/private");
     EXPECT_EQ(got.result_int(), 401u) << method;
-    EXPECT_EQ(field(got, Field::www_authenticate), "Bearer") << method;  // RFC 6750 3: a parameter at least
+    EXPECT_EQ(field(got, Field::www_authenticate), "Bearer realm=\"aonbharr\"") << method;  // RFC 6750 3: a parameter at least
     EXPECT_EQ(got.count(Field::etag), 0u) << method;
     EXPECT_EQ(got.body().find("the secret"), std::string::npos) << method;
   }
