@@ -20,6 +20,7 @@ add_library(aonbharr STATIC
   node/versions.cpp
   serve/digest.cpp
   serve/files.cpp
+  serve/request.cpp
   serve/spool.cpp
   version.cpp
 )
