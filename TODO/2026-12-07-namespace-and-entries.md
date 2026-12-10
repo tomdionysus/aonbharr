@@ -391,6 +391,46 @@ and handed each `Tenants` snapshot by the root. Class of work: control
 - Not here, because they are Dannan's: Last-Modified and conditionals
   (D2), ranges (D1), content coding (D5).
 
+## Operating: the two servers, readiness, drain, logs
+
+Designed 2026-12-10, not written. It is what the root needs before it may
+have a listener.
+
+- **Two servers, two sets of listeners.** The files server carries GET,
+  HEAD, PUT and DELETE of a tenant's paths and nothing else. The operations
+  server carries `/health` and `/api/v1/`. On one server either would take
+  those paths from every tenant: Dannan's core answers `/health` itself
+  when it is given the readiness, so the files server is given none.
+- **`/api/v1/` in Step 2** is the listing of a tenant's paths, under one of
+  its keys and within that key's scope, and the OpenAPI document that
+  describes it. Editing tenants and reading Status need an operator, whom
+  only Lugh's sign-in names (Step 4).
+- **Readiness: `aonbharr.paths`**, beside `aonbharr.tenants`. Not ready from
+  the start until every tenant followed can be read here. After that, a
+  tenant that cannot be read is degraded, not not-ready: a tenant added is
+  opened by every node at once, and not-ready everywhere would take every
+  node out of DNS for all the others. The component
+  telling of it is the namespace, which gains an observer as the loader
+  has; nothing polls `states()`.
+- **Readiness: `aonbharr.uploads`** is degraded while the spool takes
+  nothing: the node still serves files.
+- **`aonbharr.serve`** goes ready when the listeners are up, and is what
+  holds the node not ready today.
+- **Drain**, in order: Dannan's program helper marks the node draining; the
+  files server stops accepting; the uploads stop at once after it, so each
+  upload not yet acknowledged is answered 503 (spec 5.9) and not cut off;
+  downloads go on until they end or the drain deadline passes; then files,
+  the namespace's loader, the namespace, the spool and the store, the
+  reverse of their making. The operations server stops last of the two, so
+  `/health` says draining until the files server has finished.
+- **The access log** is one record for each exchange once it has ended: the
+  time, the client, the method, the path without its query, the status, the
+  bytes sent, how long it took, the tenant and the principal. Only Dannan's
+  core knows the status and bytes that went, and it answers some requests
+  itself (408, 413, 431, 503), so it has to come from there (D13). It goes
+  through an `AsyncSink` of its own, bounded, which drops and counts and
+  never holds an exchange back (law 4). The journal rotates it.
+
 ## Decided by Tom (2026-12-07)
 
 1. **Index documents as the common servers do**: the per-tenant index
