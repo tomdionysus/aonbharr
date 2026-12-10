@@ -13,6 +13,7 @@
 #include <span>
 #include <utility>
 
+#include "aonbharr/names/adopt.h"
 #include "dannan/contract/published.h"
 #include "dannan/contract/thread_safety.h"
 #include "dannan/contract/time_wait.h"
@@ -143,7 +144,8 @@ struct TenantLoader::Core : std::enable_shared_from_this<Core> {
     set_state(LoaderPhase::opening);
     store.registers().open(tenants_space, dagda::Context::Registers::defaults(), options.deadline, strand, guarded([](Core& core, dagda::SpaceOpened opened) {
                              core.busy = false;
-                             if (!opened.opened) return core.failed("opening " + std::string(tenants_space) + ": " + opened.why);
+                             if (!opened.opened && !is_open_here(core.store, opened.space, core.strand))
+                               return core.failed("opening " + std::string(tenants_space) + ": " + opened.why);
                              core.space = opened.space;
                              core.advance();
                            }));

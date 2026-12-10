@@ -316,6 +316,17 @@ TEST(NamesTenantLoader, RetriesAFailureOnTheInjectedTime) {
   EXPECT_EQ(fixture.loader->state().phase, LoaderPhase::retrying);
 }
 
+// An open that outlives its deadline may yet land, and a space opens once on a node, so every later
+// open is refused: the tenants are loaded all the same.
+TEST(NamesTenantLoader, LoadsASpaceThatIsOpenAlready) {
+  Fixture fixture;
+  (void)fixture.opened(0, Context::Registers::defaults());
+  fixture.commit(1, {dagda::heads::RegisterOp::put("acme", record(serving({"example.org"})))});
+  fixture.loader->start();
+  ASSERT_TRUE(fixture.until([&] { return fixture.loader->state().phase == LoaderPhase::loaded; })) << fixture.describe();
+  EXPECT_TRUE(fixture.until([&] { return fixture.holds("acme"); }));
+}
+
 TEST(NamesTenantLoader, TellsNothingAfterStop) {
   Fixture fixture;
   fixture.loader->start();
