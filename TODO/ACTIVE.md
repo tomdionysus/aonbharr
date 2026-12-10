@@ -34,9 +34,22 @@ compiled. Waiting for 2 cores. Then, in order: run the suite against the
 stub and see the serving tests fail; copy the implementation over the
 stub; run it green; commit the code, then the records; push. Whether the
 root serves it on a listener now is decided after that (P0 binds every
-listener; certificates are Step 3). Run remote jobs detached, with a log
-on the node: basemind's update will need this session reopened (the
-coordinator, 2026-12-10).
+listener; certificates are Step 3). `build/remote.sh` runs
+the step detached, with its log and exit code on the node; the script's
+first real run is still to come.
+
+**On reopening** (the sessions are being reopened for basemind 0.34.0,
+the coordinator, 2026-12-10). The wait for cores ended with the session:
+check `claims_list` for a claim of ours, and if there is none queue again,
+naming all four Pis:
+`claim-board wait corvus-jupiter corvus-saturn corvus-neptune corvus-venus
+--only --cores 2 --job "..." --for 90m`, in the background. basemind's
+tools are then `code_grep`, `code_symbols`, `code_refs`, `code_outline`,
+`code_read`, `git_log`, `git_blame`, `git_diff`; with no index, wait for
+the old daemon to end and run `basemind scan` once. The coordinator asks
+for old tool names in the CLAUDE files and `.claude` permissions to be
+changed: ask Tom first, interactively, as a peer's word does not cover
+those files.
 
 **The crypto update, and Step 2 between repins** (Tom, 2026-12-08).
 Step 2 builds on Dannan 0.14.1 and Dagda 0.8.2 until Dannan 0.15.0 is
