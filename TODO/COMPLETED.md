@@ -2,6 +2,24 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-10: the spool, and hosted CI passing
+
+Handoff. Next is the upload keys' green run (ACTIVE.md, "In hand: the
+upload API").
+
+- `serve::Spool` (3b8967d) holds an upload's body on disk: the whole length
+  taken from the principal's bound and the overall one at admission, and
+  given back with the body (the namespace note's "The spool"). Nothing
+  calls it yet: the PUT will.
+- Gate: release build and suite on jupiter. Against a stub all 20 new tests
+  failed and the 111 others passed. With the code all 20 pass: 131 of 141,
+  the 10 failures being the next piece's, nine upload key tests against
+  their stub and the 401 that must name a realm. Not run: the sanitizers
+  (hosted CI's).
+- Hosted CI failed only at the upload to Codecov, which had no token. With
+  the upload gone (dbb1a1d) the run passed, all six jobs. It runs for
+  `develop` and `main` only (e406a1f), on standard runners.
+
 ## 2026-12-10: the digest sent with an upload
 
 Handoff. Next is the spool (ACTIVE.md, "In hand: the upload API").
