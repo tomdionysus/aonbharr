@@ -9,6 +9,7 @@
 add_executable(aonbharr_tests
   fuzz_smoke_test.cpp
   names_entry_test.cpp
+  names_namespace_test.cpp
   names_path_test.cpp
   names_route_test.cpp
   names_tenant_loader_test.cpp
