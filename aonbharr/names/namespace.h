@@ -128,9 +128,14 @@ struct Listing {
 
 class Namespace {
  public:
-  // `store`, `time` and the executor's context outlive the namespace.
+  // Told on the namespace's strand of every followed tenant's space, by tenant id: once for each
+  // follow(), though it changes nothing, and at each change of a space's state after it. Told of
+  // nothing before the first follow(), nor once stop() has returned but what was already running.
+  using Observer = std::function<void(const std::map<std::string, SpaceState>&)>;
+
+  // `store`, `time` and the executor's context outlive the namespace. `observer` may be empty.
   Namespace(dagda::Context& store, boost::asio::any_io_executor executor, const dannan::contract::TimeSource& time, dannan::status::ScopedLogger log,
-            NamespaceOptions options);
+            NamespaceOptions options, Observer observer);
   // Stops it, if it was not.
   ~Namespace();
   Namespace(const Namespace&) = delete;

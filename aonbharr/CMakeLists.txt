@@ -13,6 +13,7 @@ add_library(aonbharr STATIC
   names/entry.cpp
   names/namespace.cpp
   names/path.cpp
+  names/paths_health.cpp
   names/route.cpp
   names/tenant.cpp
   names/tenant_loader.cpp

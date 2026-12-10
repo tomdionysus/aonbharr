@@ -350,6 +350,37 @@ TEST(NamesNamespace, RetriesAFailureOnTheInjectedTimeWhileOthersServe) {
   EXPECT_TRUE(fixture.until([&] { return fixture.state("acme").failures == 2; })) << fixture.describe("acme");
 }
 
+// The note's "Operating": readiness is told, never polled for.
+TEST(NamesNamespace, TellsItsObserverOfEachFollowAndEachChange) {
+  Fixture fixture;
+  fixture.run_for(std::chrono::milliseconds(300));
+  EXPECT_TRUE(fixture.told.empty()) << "told before any tenants were known";
+
+  // No tenants at all is something to tell: the node has no path it cannot read.
+  fixture.names->follow(tenants({}));
+  ASSERT_TRUE(fixture.until([&] { return !fixture.told.empty(); }));
+  EXPECT_TRUE(fixture.told.back().empty());
+
+  // First as not readable, last as the state in force.
+  const auto before = fixture.told.size();
+  fixture.names->follow(tenants({{"acme", 10}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  ASSERT_GT(fixture.told.size(), before);
+  ASSERT_TRUE(fixture.told[before].contains("acme"));
+  EXPECT_FALSE(fixture.told[before].at("acme").readable);
+  EXPECT_EQ(fixture.told.back(), fixture.names->states());
+
+  // A tenant gone is told of too.
+  fixture.names->follow(tenants({}));
+  ASSERT_TRUE(fixture.until([&] { return fixture.told.back().empty(); }));
+
+  fixture.names->stop();
+  const auto last = fixture.told.size();
+  fixture.names->follow(tenants({{"acme", 10}}));
+  fixture.run_for(std::chrono::milliseconds(300));
+  EXPECT_EQ(fixture.told.size(), last) << "told after it was stopped";
+}
+
 TEST(NamesNamespace, AnswersEveryCallOnceAfterStop) {
   Fixture fixture;
   fixture.names->follow(tenants({{"acme", 10}}));
