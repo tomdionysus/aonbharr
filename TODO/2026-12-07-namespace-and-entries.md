@@ -142,26 +142,39 @@ checks it.
   `may()` is the same rule (Lugh, 2026-12-07). A granted L1 prefix not in
   normal form can match nothing: Aonbharr logs it WARN when it reads the
   grant, and Lugh's tools write normal-form prefixes.
-- **Upload**: spool and SHA-256 the body (Digest checked), write the
-  object at the asked durability, then commit one put with the entry and
-  its refs. Answer only after both, with both evidences and the entry's
-  version. A claim holds the object from its write until the put commits,
-  so the collector's grace is never the upload's deadline. On Dagda
-  0.8.2 (Dagda, 2026-12-08) that is safe only if the claim is held with
-  no gap from the object write, and released only after the put is
-  durable: a claimed object is never swept; an unclaimed one between
-  write and commit can be. Whether a claim released before the commit
-  still protects the object is open until Dagda's staged hold, which
-  may replace the claim here; until then, never release early. How the
-  write takes its claim is checked on 0.8.2's headers at the repin. A failure
-  after the object write leaves an object no register names and no claim
-  holds, which Dagda's collector frees: nothing is cleaned up here.
-  Aonbharr runs no collector, sweep or deletion pass of its own over
-  Dagda's objects (Tom, 2026-12-07, relayed by Dagda): what it keeps is
-  named in a register's refs or held by a claim.
-  Found 2026-12-10: 0.8.2 gives a claim no release call, so this claim
-  cannot be built; what replaces it waits on Dagda's answer (ACTIVE.md,
-  "In hand: the upload API").
+- **Upload** (rewritten 2026-12-10 to Dagda's answer, from its reading of
+  the 0.8.3 code; no test there covers the interleaving): spool and
+  SHA-256 the body (its digest checked), write the object at the asked
+  durability, then commit one put with the entry and its ref. Answer only
+  after both, with both evidences and the entry's version.
+  - No claim of ours: Dagda's claims have no release call, and one under
+    an origin of our own would never go. The write sends the bytes to each
+    node it counts, even one that holds them, which resets that copy's
+    age, and the sweep keeps any copy younger than the domain's
+    `garbage_grace` (30 days unless set, never under the collector's
+    `retry_window`, 5 minutes unless set). So the commit must follow the
+    write well within that: the whole write-and-commit step has one
+    deadline, far below 5 minutes, and an upload that passes it starts
+    again from the spool or fails.
+  - A commit that does not finish, with no conflict, is answered by
+    writing the object again and committing again, a bounded number of
+    times, whatever its `why`: 0.8.2 has no typed reason (Dagda plans
+    one), and text is never matched. Writing the same bytes twice is
+    harmless. When `mutation.stopped` is true, or we are stopping, give up.
+  - Dagda suggests a condition on the put, so that a retry can tell that
+    the first landed. Not taken: writes are last writer wins, the retry
+    puts the same entry, and the upload is unanswered until one finishes,
+    so a later stamp for it is as right as the first.
+  - A commit may be accepted with fewer copies than the write named, when
+    a holder has gone down since; repair restores them. The answer gives
+    the write's evidence as the write's, not as a count at the commit.
+  - A failure after the write leaves an object never named. If no node
+    ever claimed it, Dagda 0.8.2 never frees it. So everything that can
+    refuse an upload (its key, path, length, digest, the entry bound)
+    refuses it before the write, and what is left is a fault of the store
+    or a crash between the two. Freeing those is the staged hold's, and
+    nothing is cleaned up here: Aonbharr runs no collector, sweep or
+    deletion pass of its own (Tom, 2026-12-07, relayed by Dagda).
 - **Delete**: a remove of the key; its evidence is the answer.
 - **Listing** (the API): `list` by prefix, paged, the operation bound and
   deadline from configuration; the cursor is Dagda's `page.next`, opaque.
