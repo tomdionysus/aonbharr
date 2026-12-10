@@ -393,7 +393,7 @@ and handed each `Tenants` snapshot by the root. Class of work: control
 
 ## Operating: the two servers, readiness, drain, logs
 
-Designed 2026-12-10, not written. It is what the root needs before it may
+Designed 2026-12-10, being written. It is what the root needs before it may
 have a listener.
 
 - **Two servers, two sets of listeners.** The files server carries GET,
@@ -403,8 +403,23 @@ have a listener.
   when it is given the readiness, so the files server is given none.
 - **`/api/v1/` in Step 2** is the listing of a tenant's paths, under one of
   its keys and within that key's scope, and the OpenAPI document that
-  describes it. Editing tenants and reading Status need an operator, whom
-  only Lugh's sign-in names (Step 4).
+  describes it (`/api/v1/openapi.json`). Editing tenants and reading Status
+  need an operator, whom only Lugh's sign-in names (Step 4).
+- **The listing**: `GET /api/v1/tenants/{tenant}/paths?under=&after=`.
+  - `under` is a directory's path ending in `/`, normalised as a request's
+    path is, `/` when not given. The key's scope must cover it, or it is a
+    403; a bare prefix is refused, as `/site` would reach `/sites`.
+  - `after` is a page's `next`: the namespace's cursor in base64url, opaque
+    to the client, decoded strictly, bounded, and a 400 unless it is a key
+    under `under`. It is a parser of untrusted bytes, with a fuzz target.
+  - A name not known, or given twice, is a 400. A tenant not there is the
+    401 of a key that opens nothing. 503 with Retry-After while the tenants
+    or the tenant's paths cannot be read.
+  - A page is JSON: `tenant`, `under`, `paths`, and `next` unless the listing
+    is whole; it may hold fewer paths than the page size, or none, and still
+    have a `next`. Each path has its length, SHA-256, media type, modified
+    time, access, principal and version; one whose register holds no
+    readable entry has its version and `unreadable`, the reason.
 - **Readiness: `aonbharr.paths`**, beside `aonbharr.tenants`. Not ready from
   the start until every tenant followed can be read here. After that, a
   tenant that cannot be read is degraded, not not-ready: a tenant added is
