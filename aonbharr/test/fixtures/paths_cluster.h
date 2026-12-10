@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -81,8 +82,9 @@ class PathsCluster {
   explicit PathsCluster(size_t size = 1, NamespaceOptions options = {}) : world(11), nodes(world, size, faults(), 0, 0, false), stores(nodes, with_data()) {
     nodes.start_all();
     EXPECT_TRUE(dagda::test::run_paced(world, [&] { return everyone_knows_everyone(nodes); }));
-    names = std::make_unique<Namespace>(stores.api(0), world.io.get_executor(), time,
-                                        dannan::status::ScopedLogger(dannan::status::null_sink(), "aonbharr.names"), options);
+    names =
+        std::make_unique<Namespace>(stores.api(0), world.io.get_executor(), time, dannan::status::ScopedLogger(dannan::status::null_sink(), "aonbharr.names"),
+                                    options, [this](const std::map<std::string, SpaceState>& states) { told.push_back(states); });
   }
   ~PathsCluster() { names->stop(); }
 
@@ -183,6 +185,7 @@ class PathsCluster {
   SimNodes nodes;
   dagda::test::SimStore stores;
   dannan::test::SteppedTime time;
+  std::vector<std::map<std::string, SpaceState>> told;  // what the namespace's observer was told, in order
   std::unique_ptr<Namespace> names;
 };
 

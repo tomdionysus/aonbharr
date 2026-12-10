@@ -107,8 +107,13 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
   using TimePoint = dannan::contract::TimePoint;
 
   Core(dagda::Context& context, asio::any_io_executor executor, const dannan::contract::TimeSource& source, dannan::status::ScopedLogger logger,
-       NamespaceOptions given)
-      : store(context), strand(asio::make_strand(std::move(executor))), time(source), log(std::move(logger)), options(std::move(given)) {
+       NamespaceOptions given, Observer told_of)
+      : store(context),
+        strand(asio::make_strand(std::move(executor))),
+        time(source),
+        log(std::move(logger)),
+        options(std::move(given)),
+        observer(std::move(told_of)) {
     readable.publish(std::make_shared<const ReadableSpaces>());
     told.publish(std::make_shared<const std::map<std::string, SpaceState>>());
   }
@@ -118,6 +123,7 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
   const dannan::contract::TimeSource& time;
   const dannan::status::ScopedLogger log;
   const NamespaceOptions options;
+  const Observer observer;
   dannan::contract::Published<ReadableSpaces> readable;
   dannan::contract::Published<std::map<std::string, SpaceState>> told;
 
@@ -416,7 +422,9 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
     std::map<std::string, SpaceState> next;
     for (const auto& [id, space] : spaces)
       if (space->followed) next.emplace(id, space->state);
-    told.publish(std::make_shared<const std::map<std::string, SpaceState>>(std::move(next)));
+    const auto states = std::make_shared<const std::map<std::string, SpaceState>>(std::move(next));
+    told.publish(states);
+    if (observer && !is_stopped()) observer(*states);
   }
 
   // --- Lookups and listings ---------------------------------------------------------------------
@@ -558,8 +566,8 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
 };
 
 Namespace::Namespace(dagda::Context& store, asio::any_io_executor executor, const dannan::contract::TimeSource& time, dannan::status::ScopedLogger log,
-                     NamespaceOptions options)
-    : _core(std::make_shared<Core>(store, std::move(executor), time, std::move(log), std::move(options))) {}
+                     NamespaceOptions options, Observer observer)
+    : _core(std::make_shared<Core>(store, std::move(executor), time, std::move(log), std::move(options), std::move(observer))) {}
 
 Namespace::~Namespace() { stop(); }
 

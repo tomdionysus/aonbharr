@@ -12,17 +12,19 @@
 // collaborators, and each is stopped here, in reverse order of its making.
 //
 // The skeleton serves nothing yet: its readiness check `aonbharr.serve` says so, and the node joins
-// its cluster, opens its store, loads the tenants (`aonbharr.tenants`) and follows their paths. It
-// refuses to start when a linked library is not the version its headers say
+// its cluster, opens its store, loads the tenants (`aonbharr.tenants`) and follows their paths
+// (`aonbharr.paths`). It refuses to start when a linked library is not the version its headers say
 // (aonbharr/node/versions.h).
 
 #include <cstdio>
 #include <exception>
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
 
 #include "aonbharr/names/namespace.h"
+#include "aonbharr/names/paths_health.h"
 #include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/node/settings.h"
 #include "aonbharr/node/versions.h"
@@ -35,6 +37,7 @@ namespace {
 
 constexpr const char* readiness_check = "aonbharr.serve";
 constexpr const char* tenants_check = "aonbharr.tenants";
+constexpr const char* paths_check = "aonbharr.paths";
 
 }  // namespace
 
@@ -88,8 +91,15 @@ int main(int argc, char** argv) {
     store->context().require_version(dagda::context_version);
     context.readiness().set(readiness_check, dannan::status::Health::not_ready, "nothing is served yet");
 
+    // Not ready until the tenants are loaded and each can be read here. The verdict's state is the
+    // observer's alone, on the namespace's strand.
+    context.readiness().set(paths_check, dannan::status::Health::not_ready, "the tenants are not loaded yet");
     paths = std::make_shared<names::Namespace>(store->context(), context.time().executor(), context.time().source(), program.logger("aonbharr.names"),
-                                               names::NamespaceOptions{});
+                                               names::NamespaceOptions{},
+                                               [&context, health = names::PathsHealth{}](const std::map<std::string, names::SpaceState>& states) mutable {
+                                                 const auto verdict = health.judge(states);
+                                                 context.readiness().set(paths_check, verdict.health, verdict.reason);
+                                               });
 
     // Not ready until the first whole load, nor while the records are over their bound; retrying
     // with a snapshot in force stays ready.
