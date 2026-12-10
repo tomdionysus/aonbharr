@@ -29,8 +29,8 @@
 #include "aonbharr/serve/spool.h"
 #include "aonbharr/serve/upload_key.h"
 #include "aonbharr/serve/uploads.h"
+#include "aonbharr/test/fixtures/keys.h"
 #include "aonbharr/test/fixtures/serving.h"
-#include "dannan/encoding/base.h"
 #include "dannan/identity/crypto.h"
 #include "dannan/json/json.h"
 #include "dannan/sched/class_gate.h"
@@ -45,27 +45,6 @@ using namespace aonbharr::serve::test;
 using namespace aonbharr::serve;
 using std::chrono::milliseconds;
 namespace sim = dannan::test::sim;
-namespace json = dannan::json;
-
-std::vector<uint8_t> secret_bytes(uint8_t fill) { return std::vector<uint8_t>(upload_secret_bytes, fill); }
-std::string bearer(const std::string& id, uint8_t fill) {
-  return "Authorization: Bearer " + id + "." + dannan::encoding::base64url(secret_bytes(fill)) + "\r\n";
-}
-const std::string root_key = bearer("root", 2);
-
-UploadKey key_of(const std::string& tenant, const std::string& id, uint8_t fill, const std::string& scope) {
-  return {id, upload_key_verifier(tenant, id, dannan::identity::Secret(std::span<const uint8_t>(secret_bytes(fill)))), scope};
-}
-
-// Each tenant with two keys: `ci` (filled with 1) writes under /builds, `root` (with 2) anywhere.
-std::shared_ptr<const Tenants> keyed(std::vector<std::pair<std::string, uint64_t>> bounds, const std::function<void(Tenant&)>& change = {}) {
-  auto out = std::make_shared<Tenants>(*tenants(std::move(bounds)));
-  for (auto& [id, tenant] : out->records) {
-    tenant.upload_keys = {key_of(id, "ci", 1, "/builds"), key_of(id, "root", 2, "/")};
-    if (change) change(tenant);
-  }
-  return out;
-}
 
 UploadsOptions small() {
   UploadsOptions out;
@@ -154,16 +133,6 @@ class Uploading : public HttpServing {
   std::unique_ptr<Uploads> uploads;
 };
 
-json::object object_of(const Answer& answer) {
-  const auto parsed = json::parse(answer.body());
-  EXPECT_TRUE(parsed && parsed->is_object()) << answer.body();
-  return parsed && parsed->is_object() ? parsed->as_object() : json::object{};
-}
-std::string text_at(const json::object& from, std::string_view name) {
-  const auto* found = from.if_contains(name);
-  EXPECT_TRUE(found && found->is_string()) << name;
-  return found && found->is_string() ? std::string(found->as_string()) : std::string();
-}
 dannan::identity::Hash256 sha256_of(const std::string& text) { return dannan::identity::sha256({reinterpret_cast<const uint8_t*>(text.data()), text.size()}); }
 std::string long_text(size_t size) {
   std::string out;
