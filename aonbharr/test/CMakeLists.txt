@@ -24,6 +24,7 @@ add_executable(aonbharr_tests
   serve_listing_query_test.cpp
   serve_media_type_test.cpp
   serve_paths_api_test.cpp
+  serve_spool_opener_test.cpp
   serve_spool_test.cpp
   serve_upload_key_test.cpp
   serve_uploads_test.cpp

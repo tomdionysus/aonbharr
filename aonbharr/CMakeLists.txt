@@ -26,6 +26,7 @@ add_library(aonbharr STATIC
   serve/paths_api.cpp
   serve/request.cpp
   serve/spool.cpp
+  serve/spool_opener.cpp
   serve/upload_key.cpp
   serve/uploads.cpp
   version.cpp
