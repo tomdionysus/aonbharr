@@ -187,11 +187,15 @@ checks it.
     bounds (one per principal, one overall) before its first byte is read,
     and no upload fails half way because another came. Past the
     principal's bound it is refused 429, past the overall one 503, both
-    with `Retry-After`.
+    with `Retry-After`; one longer than the principal's whole bound is
+    413. A body takes at least 4 KiB, so tiny ones cannot hold files open
+    past the bounds.
   - Its file is made and its name removed at once, the file staying open:
     it goes when the upload does, however the process ends. A crash
     between the two leaves a name, so the directory is emptied at start
-    and what was removed is counted (discipline 3).
+    and what was removed is counted (discipline 3). Only names the spool
+    makes are removed: any other stops the start, so a directory set
+    wrongly is never wiped. Nothing is admitted until it is emptied.
   - Disk work and hashing run on the node's `WorkerPool` as foreground
     work, one operation of an upload at a time, each with a deadline;
     the next piece of the body is asked for only when the last is

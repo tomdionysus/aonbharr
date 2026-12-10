@@ -32,14 +32,12 @@ until the root is complete"). We hold no cores.
 settled with Dagda 2026-12-10). In order, tests first, red before green:
 
 1. The digest sent with an upload (`serve/digest.{h,cpp}`): done.
-2. The spool (the note's "The spool"; nothing written). `serve::Spool`
-   over `storage::FileSystem`, `sched::WorkerPool` and a `TimeSource`:
-   `admit(principal, length)` takes the length from both bounds or says
-   too large (413), the principal's full (429) or full (503); `empty()` at
-   start; a body has append, finish (the SHA-256) and read, one at a
-   time, each completion posted to the executor given. The bound goes back
-   once the file is closed. Tests on Dannan's `sim::Disk`, with a pool on
-   the world's schedule (`WorkerPoolConfig::schedule`).
+2. The spool (the note's "The spool"): in hand, uncommitted.
+   `serve/spool.h` and `test/serve_spool_test.cpp` (20 tests) are written;
+   `serve/spool.cpp` is a stub for the red run. The real one is
+   `build/spool-real.cpp`, not yet compiled. Next: the red run on a node
+   (a wait for 2 cores is queued), then copy the real one over the stub,
+   the green run, commit, record.
 3. Upload keys, then the upload itself.
 
 `Objects::write` answers with the copies' evidence at `ack_level`
