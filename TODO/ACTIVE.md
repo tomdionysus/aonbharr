@@ -27,7 +27,33 @@ component") is done and wired into the root.
 
 GET and HEAD of a whole entry are done (`serve/files.{h,cpp}`, 95 of 95
 tests); the root does not construct them yet (Decisions, "No listener
-until the root is complete"). In hand: the upload API. We hold no cores.
+until the root is complete"). We hold no cores.
+
+**In hand: the upload API** (spec 5.4; nothing written yet). Read so far,
+in Dagda 0.8.2's installed headers and its `docs/guide/registers.md`:
+
+- The namespace note's "a claim holds the object until the put commits"
+  cannot be built as written. `Claims` has no release call: a claim goes
+  only when an owner's release horizon has observed its dot, and Aonbharr
+  registers no owner (the collector is Dagda's). A direct claim may not
+  share an origin with a register author either.
+- With no owner registered the sweep frees only an object this node has
+  claimed and whose claims are all released. So a newly written object is
+  never swept before its commit. The race left is the same bytes stored
+  before: their last entry deleted, the sweep running between the new
+  upload's write and its commit.
+- Dagda refuses a commit naming an object no node holds. If that check and
+  the sweep cannot interleave, the upload needs no claim: it still has the
+  spooled bytes, so it writes them again and commits again, a bounded
+  number of times. Asked of Dagda (2026-12-10); its staged hold is the
+  other answer. The upload's write-and-commit step waits for the reply.
+- `Objects::write` answers with the copies' evidence at `ack_level`
+  (persisted, replicated, durable), and throws past one extent.
+  `Exchange::read_body(room)` gives the body in pieces with backpressure,
+  and the route's `body_limit` answers 413; `idle` is 30 s.
+
+Next: Dagda's answer, then the design note's "Upload" rewritten to it,
+then the tests, red before green.
 
 basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
 is reopened only its command line works. If the session ends, so does any
