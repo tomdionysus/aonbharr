@@ -47,11 +47,11 @@ spool. Only `aonbharr.paths` is wired into the root.
   nothing (`serve/new_tenant.cpp`, `names/tenant_intake.cpp`,
   `new_tenant()` in `node/settings.cpp`). In order:
   1. build and run the suite on the stubs: the new tests must fail;
-  2. copy `build/green/new_tenant.cpp` and `build/green/tenant_intake.cpp`
-     over the stubs; write `new_tenant()` and declare the five settings;
-     wire the root (`spec.commands["add-tenant"]` with the ownership check,
-     the intake started with the loader, `program.on_reload`, stopped before
-     the loader);
+  2. put the prepared files of `build/green/` in place, read against
+     Dannan's headers but not yet compiled: `new_tenant.cpp` (`serve/`),
+     `tenant_intake.cpp` (`names/`), `settings.cpp` (`node/`, the five
+     settings and `new_tenant()`) and `aonbharrd.cpp` (`tools/`, the command
+     word with its ownership check, and the intake);
   3. green, then the documents, the commit and the push.
 
 basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
