@@ -98,6 +98,15 @@ all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5
    ideas go to the LLMS.yaml session by message (its repository is
    public: nothing private), with `x-` on a field of our own meanwhile.
 
+**Standing: before every release, `LLMS.yaml`** (Tom, 2026-12-10, relayed
+by the coordinator): "Before any release, LLMS.yaml MUST be updated and
+rationalised." No tag is cut, a patch release's included, until the whole
+file has been read against the code, documents and packages of that
+release, corrected, cut of what repeats a document it could point to,
+checked against the schema and committed. The release report says so, or
+that it needed no change. No gate is rerun for it. It names another project
+only if that project's repository is public.
+
 **Dependencies linked, not copied** (Tom's order, 2026-12-07): the build
 links `libdannan-dev` and `libdagda-dev` at the pins by `find_package`;
 `tools/ci.sh stack` installs them, and the asan and tsan steps build
