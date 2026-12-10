@@ -98,6 +98,16 @@ TEST(NamesNamespace, ReadsBackWhatItPutAtTheVersionItAnswered) {
   EXPECT_EQ(fixture.lookup("acme", "/a.txt").entry, std::optional<Entry>(next));
 }
 
+TEST(NamesNamespace, APutSaysWhetherItReplacedWhatThePathHeld) {
+  Fixture fixture;
+  fixture.names->follow(tenants({{"acme", 10}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  EXPECT_FALSE(fixture.put("acme", "/a", fixture.entry("one")).replaced);
+  EXPECT_TRUE(fixture.put("acme", "/a", fixture.entry("two")).replaced);
+  ASSERT_EQ(fixture.remove("acme", "/a").outcome, WriteOutcome::committed);
+  EXPECT_FALSE(fixture.put("acme", "/a", fixture.entry("three")).replaced) << "a tombstone is not a value";
+}
+
 TEST(NamesNamespace, ARemovedPathIsAbsentAndCanBeWrittenAgain) {
   Fixture fixture;
   fixture.names->follow(tenants({{"acme", 10}}));
