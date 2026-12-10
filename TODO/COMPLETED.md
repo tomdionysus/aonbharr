@@ -2,6 +2,24 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-10: the digest sent with an upload
+
+Handoff. Next is the spool (ACTIVE.md, "In hand: the upload API").
+
+- `serve::read_digest` reads the SHA-256 of `Content-Digest` (RFC 9530)
+  and of the older `Digest` (RFC 3230), bounded, with the `digest` fuzz
+  target. Nothing calls it yet: the upload will.
+- Dagda answered how an upload is written and committed: no claim, and an
+  unfinished commit written and committed again (the namespace note's
+  "Upload"). Two asks recorded, G7 and G8. The principles document no
+  longer says an upload claims its content.
+- Gate: release build and suite on venus. Against a stub 14 of the 15 new
+  tests failed, the other expecting no check when no field is sent, and
+  the 95 others passed. The first run of the code failed 9 of 111: it
+  joined field lines with a separator before the first. With that fixed,
+  111 of 111. Not run: the sanitizers (hosted CI's) and the libFuzzer
+  binary; the suite smokes the target.
+
 ## 2026-12-10: GET and HEAD of a whole entry
 
 Handoff. Next is the upload API (ACTIVE.md, "Next, in order").
