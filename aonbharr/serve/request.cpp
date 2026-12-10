@@ -68,4 +68,15 @@ std::optional<Target> read_target(Exchange& exchange, std::shared_ptr<const name
   return out;
 }
 
+void refuse_key(dannan::http::Exchange& exchange, KeyEnd end) {
+  const auto refused = refusal(end);
+  auto out = plain(static_cast<dannan::http::Status>(refused.status), "this needs a key of the tenant's for this path");
+  out.headers.set(boost::beast::http::field::www_authenticate, refused.challenge);
+  exchange.respond(std::move(out));
+}
+
+dannan::json::object version_of(const dagda::heads::RegisterVersion& version) {
+  return {{"stamp", std::to_string(version.stamp)}, {"node", to_string(version.node)}};
+}
+
 }  // namespace aonbharr::serve

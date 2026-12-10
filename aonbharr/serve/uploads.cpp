@@ -33,7 +33,6 @@ namespace asio = boost::asio;
 namespace json = dannan::json;
 using dannan::contract::TimePoint;
 using dannan::http::Exchange;
-using dannan::http::Request;
 using dannan::http::Status;
 using dannan::http::Verb;
 using Field = boost::beast::http::field;
@@ -41,15 +40,6 @@ using ExchangePtr = std::shared_ptr<Exchange>;
 
 constexpr std::string_view stopping = "the server is stopping";
 constexpr std::string_view not_stored = "the upload cannot be stored now";
-
-// A field's lines, in the order received.
-template <class Name>
-std::vector<std::string_view> lines(const Request& head, const Name& name) {
-  std::vector<std::string_view> out;
-  const auto range = head.equal_range(name);
-  for (auto at = range.first; at != range.second; ++at) out.emplace_back(at->value().data(), at->value().size());
-  return out;
-}
 
 void answer(Exchange& exchange, Status status, const json::object& body, const std::string& etag = {}) {
   dannan::http::Response out;
@@ -59,9 +49,6 @@ void answer(Exchange& exchange, Status status, const json::object& body, const s
   out.body = boost::json::serialize(body);
   exchange.respond(std::move(out));
 }
-
-// The stamp is a string: it is past the whole numbers a JSON reader keeps exactly.
-json::object version_of(const dagda::heads::RegisterVersion& version) { return {{"stamp", std::to_string(version.stamp)}, {"node", to_string(version.node)}}; }
 
 dagda::Durability level_of(names::Durability asked) {
   return asked == names::Durability::replicated ? dagda::Durability::replicated : dagda::Durability::durable;
@@ -153,10 +140,7 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
     const auto& head = exchange.head();
     auto check = check_upload_key(lines(head, Field::authorization), target->tenant, *target->record, target->path);
     if (check.end != KeyEnd::granted) {
-      const auto refused = refusal(check.end);
-      auto out = plain(static_cast<Status>(refused.status), "this needs a key of the tenant's for this path");
-      out.headers.set(Field::www_authenticate, refused.challenge);
-      exchange.respond(std::move(out));
+      refuse_key(exchange, check.end);
       return std::nullopt;
     }
     for (const auto name : {Field::if_match, Field::if_none_match, Field::if_unmodified_since})

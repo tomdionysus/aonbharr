@@ -15,9 +15,12 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "aonbharr/names/tenant_loader.h"
+#include "aonbharr/serve/upload_key.h"
 #include "dannan/http/server.h"
+#include "dannan/json/json.h"
 
 namespace aonbharr::serve {
 
@@ -29,6 +32,21 @@ void try_again(dannan::http::Exchange& exchange, std::string_view reason);
 
 // The strong validator of what an entry serves (RFC 9110 8.8.3): its object's id, quoted.
 std::string entity_tag(const names::Entry& entry);
+
+// A field's lines, in the order received.
+template <class Name>
+std::vector<std::string_view> lines(const dannan::http::Request& head, const Name& name) {
+  std::vector<std::string_view> out;
+  const auto range = head.equal_range(name);
+  for (auto at = range.first; at != range.second; ++at) out.emplace_back(at->value().data(), at->value().size());
+  return out;
+}
+
+// The answer to a key that did not grant: its status and challenge (upload_key.h).
+void refuse_key(dannan::http::Exchange& exchange, KeyEnd end);
+
+// The stamp is a string: it is past the whole numbers a JSON reader keeps exactly.
+dannan::json::object version_of(const dagda::heads::RegisterVersion& version);
 
 struct Target {
   std::shared_ptr<const names::Tenants> tenants;
