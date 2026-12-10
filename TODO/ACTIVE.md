@@ -41,7 +41,12 @@ spool. Only `aonbharr.paths` is wired into the root.
 - Then the command that writes a tenant and its first upload key
   (Decisions), for the proof on nodes: designed, not written (the namespace
   note, "The first tenants"). It needs nothing of Dannan 0.15.0, so it goes
-  ahead of the listeners while they wait: tests first.
+  ahead of the listeners while they wait: tests first. Its pieces: the
+  `tenant.*` settings; a part that makes the key and writes
+  `tenants.d/<id>` with Dannan's `durable_create_file`; a part the daemon
+  starts that takes the directory up (the spool opener's and the tenant
+  loader's patterns); the root's command word, ownership check, reload step
+  and stop order.
 
 basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
 is reopened only its command line works. If the session ends, so does any
@@ -214,6 +219,9 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   on real nodes, not on the simulated cluster only. The command leaves the
   record in the node's state and the daemon writes it at its start or a
   reload, as a command word runs before any node and cannot reach the store.
+  It runs as the service's user, through `runuser` from root, and refuses
+  when it does not own the state directory (2026-12-10): a file of root's
+  own would be unreadable to the daemon after its key was printed as good.
 - **The operations server listens on loopback unless told otherwise** (Tom,
   2026-12-10), so that it is never exposed by accident.
 - **A DELETE of nothing is a 200** (2026-12-10), so that a client repeating
