@@ -81,11 +81,12 @@ distinction in its own behaviour:
 ### A transfer has one owner
 
 A download or an upload is one exchange, owned by the connection that
-carries it. The exchange owns its reads, its spool and its claims on
-objects; nothing else creates, replaces or abandons them. When the client
-goes, the exchange ends and releases what it held, within a deadline. An
-upload's content stays claimed only until its path names it or the claim's
-horizon releases it.
+carries it. The exchange owns its reads and its spool; nothing else
+creates, replaces or abandons them. When the client goes, the exchange ends
+and releases what it held, within a deadline. An upload holds no claim on
+its content: the write itself keeps the object from Dagda's collector for
+longer than an upload may take to name it, and once its path names it, the
+register holds it.
 
 A miss that several readers wait on has one fill, owned by the cache, not by
 any one reader: a reader that leaves does not cancel the fill others still
