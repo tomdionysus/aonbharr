@@ -29,31 +29,16 @@ GET and HEAD of a whole entry are done (`serve/files.{h,cpp}`, 95 of 95
 tests); the root does not construct them yet (Decisions, "No listener
 until the root is complete"). We hold no cores.
 
-**In hand: the upload API** (spec 5.4; nothing written yet). Read so far,
-in Dagda 0.8.2's installed headers and its `docs/guide/registers.md`:
+**In hand: the upload API** (spec 5.4; the namespace note's "Upload",
+settled with Dagda 2026-12-10; no code yet). In order, tests first, red
+before green: the digest a client sends with an upload (`Content-Digest`,
+RFC 9530), the spool (a port, with a bound overall and per principal,
+emptied at start), upload keys, then the upload itself.
 
-- The namespace note's "a claim holds the object until the put commits"
-  cannot be built as written. `Claims` has no release call: a claim goes
-  only when an owner's release horizon has observed its dot, and Aonbharr
-  registers no owner (the collector is Dagda's). A direct claim may not
-  share an origin with a register author either.
-- With no owner registered the sweep frees only an object this node has
-  claimed and whose claims are all released. So a newly written object is
-  never swept before its commit. The race left is the same bytes stored
-  before: their last entry deleted, the sweep running between the new
-  upload's write and its commit.
-- Dagda refuses a commit naming an object no node holds. If that check and
-  the sweep cannot interleave, the upload needs no claim: it still has the
-  spooled bytes, so it writes them again and commits again, a bounded
-  number of times. Asked of Dagda (2026-12-10); its staged hold is the
-  other answer. The upload's write-and-commit step waits for the reply.
-- `Objects::write` answers with the copies' evidence at `ack_level`
-  (persisted, replicated, durable), and throws past one extent.
-  `Exchange::read_body(room)` gives the body in pieces with backpressure,
-  and the route's `body_limit` answers 413; `idle` is 30 s.
-
-Next: Dagda's answer, then the design note's "Upload" rewritten to it,
-then the tests, red before green.
+`Objects::write` answers with the copies' evidence at `ack_level`
+(persisted, replicated, durable) and throws past one extent.
+`Exchange::read_body(room)` gives the body in pieces with backpressure,
+and the route's `body_limit` answers 413; its `idle` is 30 s.
 
 basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
 is reopened only its command line works. If the session ends, so does any
@@ -109,11 +94,9 @@ Dannan's and Dagda's sanitized packages reach apt.
 
 **From the dependency audit (2026-12-07).** The pin is Dagda 0.8.2
 (0.8.1 was never packaged), which carries the register-space collector, a claim
-taken before its commit surviving a pass included. A staged hold (write
-to commit, released on commit or drop) is Dagda's next shape after it,
-sent to Aonbharr before the maintainer. The upload holds its object by
-whichever of the two Dagda settles; the namespace note's "Upload"
-follows it. L1 reaches Aonbharr only in `lugh-dev`, which comes with
+taken before its commit surviving a pass included. Dagda's staged
+hold has no release and no settled shape yet; the upload does not wait
+for it, and wants it only to free what an abandoned upload wrote (G7). L1 reaches Aonbharr only in `lugh-dev`, which comes with
 Lugh's next release, after Lugh's P0. Lugh confirmed (through the coordinator)
 that `client/scopes.h` ships in 0.8.0's `lugh-dev`. D1's default bound is
 64 where 16 was asked: Aonbharr passes 16 itself and raises it at
@@ -126,7 +109,7 @@ D1's design note.
 | Owner | Items | Waits on |
 |---|---|---|
 | Dannan | D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order; D12 beside D1 to D3, subject to Tom's word there | 0.15.0 (crypto ports), first in the cluster queue. 0.16.0 does packaging first, then the D-list in order, each with a design note first (Dannan, 2026-12-07). D11 (a MemoryOwner range beside Dagda's 257-271 and Ilmarinen's from 272, and message types from 512) rides in 0.15.0 if ready, otherwise 0.16.0. D6 covers the pull-through's streamed client. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
-| Dagda | 0.8.2's register-space collector and claim-before-commit (Aonbharr's pin moves then; 0.8.1 was never packaged); the staged hold's shape; G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); sanitized `libdagda-asan-dev` and `libdagda-tsan-dev` (`/opt/dagda/{asan,tsan}`, arm64) with Dagda's first release on Dannan 0.16.0, which carries Dannan's sanitized debs (Dagda, 2026-12-07) | The G items come after 0.9.0, the v20 cut, retirement, the lease secret and 0.11.0 (the durable AcceptorStore); their release number is set when cut, and Dagda says then (Dagda, 2026-12-07). |
+| Dagda | 0.8.2's register-space collector and claim-before-commit (Aonbharr's pin moves then; 0.8.1 was never packaged); the staged hold's shape (G7) and a typed reason for an unfinished commit (G8), neither with a release yet; G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); sanitized `libdagda-asan-dev` and `libdagda-tsan-dev` (`/opt/dagda/{asan,tsan}`, arm64) with Dagda's first release on Dannan 0.16.0, which carries Dannan's sanitized debs (Dagda, 2026-12-07) | The G items come after 0.9.0, the v20 cut, retirement, the lease secret and 0.11.0 (the durable AcceptorStore); their release number is set when cut, and Dagda says then (Dagda, 2026-12-07). |
 | Manannan | M1 (design first), then M3, then M2 (Tom's order, relayed 2026-12-07) | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
 | Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 landed on Lugh's develop (e6e22d0); it ships in Lugh 0.8.0's `lugh-dev` (Lugh, through the coordinator); `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
 | Macha | Range parser and extent cutting move down | Its first minor after D1, D7 or G1 is tagged. |
@@ -163,9 +146,12 @@ D1's design note.
   Pins stay exact and building never touches the sibling trees.
 - **Dagda runs the collector, always** (Tom, 2026-12-07, relayed by
   Dagda): Aonbharr runs no collector, sweep or deletion pass of its own;
-  what it keeps is named in a register's refs or held by a claim, and an
-  upload holds a claim on its object until the entry's put commits (the
-  namespace note's "Upload").
+  what it keeps is named in a register's refs.
+- **An upload holds no claim** (2026-12-10, supersedes the claim held
+  until the put commits): Dagda's claims have no release, and the write
+  itself keeps the object from the sweep for longer than any upload takes
+  to commit. An unfinished commit is written and committed again, a
+  bounded number of times.
 - **aonbharrd refuses to start on a library version mismatch** with its
   headers: contracts are versioned and a mismatch is refused. The one
   row that is not exact (Tom, 2026-12-07) is the Dannan Dagda was built
