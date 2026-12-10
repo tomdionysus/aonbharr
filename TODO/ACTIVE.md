@@ -41,14 +41,17 @@ first, red before green.
   `serve/spool_opener` (empties the spool until it succeeds, for the check
   `aonbharr.uploads`) starts nothing. The root sets `aonbharr.paths`.
 - The real code is written, never compiled, in `build/next/`:
-  `paths_api`, `listing_query`, `paths_health` and `spool_opener` replace the
+  `paths_api`, `listing_query`, `paths_health`, `spool_opener` and `settings`
+  (`node/`: the operations listener and the spool's bounds) replace the
   stubs of those names after the red run, and the namespace calls its
   observer at the end of `publish_states()`.
 - Next: the red run (waiting in the queue for 2 cores on any Pi), the real
   code, the green run, commit code and records apart, push.
-- Then: `aonbharr.uploads` and `aonbharr.serve`
-  readiness, the two servers and the drain order, then the root whole. The
-  access log waits on D13.
+- Then the root whole: it makes the spool and its opener, Files, Uploads,
+  PathsApi and the two servers, sets `aonbharr.uploads` and
+  `aonbharr.serve`, and drains in the note's order. Its listeners' TLS
+  algorithms come from Dannan 0.15.0's crypto suite, not from strings of
+  ours. The access log waits on D13.
 
 basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
 is reopened only its command line works. If the session ends, so does any
