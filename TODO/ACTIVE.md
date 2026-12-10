@@ -38,7 +38,11 @@ settled with Dagda 2026-12-10). In order, tests first, red before green:
    place, uncommitted and not yet compiled, with the realm a 401 must carry
    in `serve/files.cpp` (a commit of its own). A wait for 2 cores is queued
    for the green run, 141 tests expected.
-4. The PUT and the DELETE (the note's "The PUT"): designed, not written.
+4. The PUT and the DELETE (the note's "The PUT"): `serve/uploads.h` is
+   written, uncommitted and not in the build. Next, after the keys' commit:
+   `PathWrite::replaced` in the namespace (201 or 200), the Host, path and
+   plain answers moved out of `serve/files.cpp` for both handlers to use,
+   then the tests against a stub, then the code.
 
 `Objects::write` answers with the copies' evidence at `ack_level`
 (persisted, replicated, durable) and throws past one extent.
