@@ -10,7 +10,7 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 fuzz harness, the entry and tenant record codecs, the host table, read
 plan and scope rule, and the tenant loader and the namespace wired into the root
 (`aonbharr/names/`, `aonbharr/fuzz/`). Dannan 0.14.1 and Dagda 0.8.2 are
-linked as installed packages, with no fetch, 95 of 95 tests; all on
+linked as installed packages, with no fetch, 111 of 111 tests; all on
 `develop`, pushed to `forge` and `origin`. Tom (2026-12-07): carry on
 autonomously, commit and push as necessary. `build/remote.sh` exits 0
 on a failed build: read the log's `PASSED` line.
@@ -25,15 +25,22 @@ push as necessary, and ask him interactively. The namespace per tenant
 (`names/namespace.{h,cpp}`, the namespace note's "The namespace
 component") is done and wired into the root.
 
-GET and HEAD of a whole entry are done (`serve/files.{h,cpp}`, 95 of 95
-tests); the root does not construct them yet (Decisions, "No listener
+GET and HEAD of a whole entry are done (`serve/files.{h,cpp}`); the root does not construct them yet (Decisions, "No listener
 until the root is complete"). We hold no cores.
 
 **In hand: the upload API** (spec 5.4; the namespace note's "Upload",
-settled with Dagda 2026-12-10; no code yet). In order, tests first, red
-before green: the digest a client sends with an upload (`Content-Digest`,
-RFC 9530), the spool (a port, with a bound overall and per principal,
-emptied at start), upload keys, then the upload itself.
+settled with Dagda 2026-12-10). In order, tests first, red before green:
+
+1. The digest sent with an upload (`serve/digest.{h,cpp}`): done.
+2. The spool (the note's "The spool"; nothing written). `serve::Spool`
+   over `storage::FileSystem`, `sched::WorkerPool` and a `TimeSource`:
+   `admit(principal, length)` takes the length from both bounds or says
+   too large (413), the principal's full (429) or full (503); `empty()` at
+   start; a body has append, finish (the SHA-256) and read, one at a
+   time, each completion posted to the executor given. The bound goes back
+   once the file is closed. Tests on Dannan's `sim::Disk`, with a pool on
+   the world's schedule (`WorkerPoolConfig::schedule`).
+3. Upload keys, then the upload itself.
 
 `Objects::write` answers with the copies' evidence at `ack_level`
 (persisted, replicated, durable) and throws past one extent.
@@ -147,6 +154,9 @@ D1's design note.
 - **Dagda runs the collector, always** (Tom, 2026-12-07, relayed by
   Dagda): Aonbharr runs no collector, sweep or deletion pass of its own;
   what it keeps is named in a register's refs.
+- **A digest field that is not what its RFC says is a 400** (2026-12-10),
+  not ignored: RFC 9651 4.2 allows either, and a client that got its check
+  wrong should be told. Only SHA-256 is checked; others are read past.
 - **An upload holds no claim** (2026-12-10, supersedes the claim held
   until the put commits): Dagda's claims have no release, and the write
   itself keeps the object from the sweep for longer than any upload takes

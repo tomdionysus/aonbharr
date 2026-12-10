@@ -175,6 +175,29 @@ checks it.
     or a crash between the two. Freeing those is the staged hold's, and
     nothing is cleaned up here: Aonbharr runs no collector, sweep or
     deletion pass of its own (Tom, 2026-12-07, relayed by Dagda).
+- **The digest sent with an upload** (`serve/digest.{h,cpp}`): the SHA-256
+  of `Content-Digest` (RFC 9530) or of the older `Digest` (RFC 3230),
+  which must agree when both are there. Other algorithms are read past. A
+  field that is not what its RFC says is a 400, never ignored: a client
+  that got its check wrong is told.
+- **The spool** (`serve/spool.{h,cpp}`, designed 2026-12-10): where a body
+  waits until all of it is here, so a slow client holds disk and one
+  piece, not an extent of memory.
+  - An upload's length is required, so its whole length is taken from the
+    bounds (one per principal, one overall) before its first byte is read,
+    and no upload fails half way because another came. Past the
+    principal's bound it is refused 429, past the overall one 503, both
+    with `Retry-After`.
+  - Its file is made and its name removed at once, the file staying open:
+    it goes when the upload does, however the process ends. A crash
+    between the two leaves a name, so the directory is emptied at start
+    and what was removed is counted (discipline 3).
+  - Disk work and hashing run on the node's `WorkerPool` as foreground
+    work, one operation of an upload at a time, each with a deadline;
+    the next piece of the body is asked for only when the last is
+    written. Nothing is synced: a spool is not kept over a crash.
+  - The object is written by `Objects::write` naming its id, which checks
+    the bytes again, so a spool the disk corrupted is refused there.
 - **Delete**: a remove of the key; its evidence is the answer.
 - **Listing** (the API): `list` by prefix, paged, the operation bound and
   deadline from configuration; the cursor is Dagda's `page.next`, opaque.
