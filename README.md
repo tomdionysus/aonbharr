@@ -58,6 +58,12 @@ Dannan and Dagda are linked as installed, never built into Aonbharr;
 | `AONBHARR_BUILD_FUZZING` | `OFF` | Build each fuzz target as a libFuzzer binary, with clang |
 | `DANNAN_SANITIZE` | empty | `address` (ASan with UBSan) or `thread` (TSan), for Aonbharr's targets; link Dannan and Dagda installed with the same sanitizer |
 
+## For other projects and agents
+
+[`LLMS.yaml`](LLMS.yaml) is an index to this project for people, AI agents and
+other software: what it is, its interfaces and standards, what it depends on
+and where each document is.
+
 ## Contributing
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md).
