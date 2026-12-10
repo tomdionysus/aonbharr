@@ -52,6 +52,8 @@ first, red before green.
   `aonbharr.serve`, and drains in the note's order. Its listeners' TLS
   algorithms come from Dannan 0.15.0's crypto suite, not from strings of
   ours. The access log waits on D13.
+- Then the command that writes a tenant and its first upload key
+  (Decisions), designed in the namespace note first, for the proof on nodes.
 
 basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
 is reopened only its command line works. If the session ends, so does any
@@ -123,11 +125,15 @@ that `client/scopes.h` ships in 0.8.0's `lugh-dev`. D1's default bound is
 64 where 16 was asked: Aonbharr passes 16 itself and raises it at
 D1's design note.
 
-**Open with Tom**, to ask with the next round of questions, blocking only
-the root's proof on the nodes: how a tenant's record is written before
-Lugh's sign-in exists (Step 4). Recommended: a command of `aonbharrd`, run
-as root on a node, that prints a new upload key once; the other way is to
-wait for Step 4 and prove Step 2 on the simulated cluster only.
+**Open with Tom**: nothing.
+
+**Standing: the forge holds everything, and merged branches go** (Tom,
+2026-12-10, relayed by the coordinator): "ALL commits that exist on
+github.com must be backed up on git.tomcully.com (forge)", and branches
+"completely merged" are removed from both servers. Part of every merge;
+the steps are `/Users/tom/devroot/lir-develop-cluster/build/branches-order.md`.
+Done 2026-12-10: nothing to delete; `dependabot/github_actions/actions/checkout-7`
+(6a3c3cc, pull request 1, open) copied to the forge and kept.
 
 ## Open items
 
@@ -209,6 +215,12 @@ wait for Step 4 and prove Step 2 on the simulated cluster only.
 - **The listeners' TLS algorithms come from Dannan's crypto suite**
   (2026-12-10), so they wait for 0.15.0: names of our own would be a second
   statement of P0's policy.
+- **A command of `aonbharrd` writes a tenant** (Tom, 2026-12-10): run as
+  root on a node before Lugh's sign-in exists (Step 4), it writes the
+  tenant's record and prints a new upload key once. Step 2 is then proved
+  on real nodes, not on the simulated cluster only.
+- **The operations server listens on loopback unless told otherwise** (Tom,
+  2026-12-10), so that it is never exposed by accident.
 - **A DELETE of nothing is a 200** (2026-12-10), so that a client repeating
   one whose answer it lost is not told 404.
 - **An upload past the tenant's entry bound is a 507** (2026-12-10),
