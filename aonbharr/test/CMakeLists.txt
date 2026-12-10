@@ -23,6 +23,7 @@ add_executable(aonbharr_tests
   serve_media_type_test.cpp
   serve_spool_test.cpp
   serve_upload_key_test.cpp
+  serve_uploads_test.cpp
   tools_aonbharrd_test.cpp
   version_test.cpp
 )
