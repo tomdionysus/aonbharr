@@ -55,8 +55,8 @@ enum class Durability : uint8_t {
   durable = 2,
 };
 
-// A key of the tenant's own: the verifier is a keyed hash of the key (Dannan's Mac port), never the
-// key; the scope is one path prefix in normal form, matched at segment boundaries.
+// A key of the tenant's own: the verifier is a keyed hash under the key (serve/upload_key.h), never
+// the key; the scope is one path prefix in normal form, matched at segment boundaries.
 struct UploadKey {
   std::string id;
   std::array<uint8_t, 32> verifier{};
