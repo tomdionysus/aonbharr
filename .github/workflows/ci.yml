@@ -55,7 +55,7 @@ jobs:
             libssl-dev zlib1g-dev libyaml-cpp-dev libgtest-dev libgmock-dev \
             libclang-rt-19-dev  # clang's sanitizer runtimes
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -81,7 +81,7 @@ jobs:
             g++ cmake ninja-build git ca-certificates openssl curl dpkg-dev \
             libssl-dev zlib1g-dev libyaml-cpp-dev libgtest-dev libgmock-dev lcov
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
