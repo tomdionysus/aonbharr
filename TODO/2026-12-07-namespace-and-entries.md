@@ -456,7 +456,7 @@ the drain and the log are not.
 
 ## The first tenants: `aonbharrd add-tenant`
 
-Designed 2026-12-10, not written. Tom: until Lugh's sign-in exists, a command
+Designed 2026-12-10. Tom: until Lugh's sign-in exists, a command
 run as root on a node writes a tenant and prints its upload key once.
 
 - **It runs as the service's user**, which root becomes for it: `runuser -u
@@ -484,7 +484,9 @@ run as root on a node writes a tenant and prints its upload key once.
   is left alone, and the file with it, logged WARN. Two nodes given the same
   new id at once are not told apart (last writer wins, as for every
   register), so one id is added on one node. Editing waits for Step 4.
-- **The file goes only once the write has committed**, so a crash or an
+- **The file goes only once the write has committed**, which is once this
+  node holds it: the file was on this node alone, so nothing is lost by it,
+  and the peers are owed the register as any other. So a crash or an
   unfinished write leaves it to be taken up again; writing the same record
   twice is harmless. A failed write is retried by the one work-item policy,
   1 s to 60 s apart.
