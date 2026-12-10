@@ -428,7 +428,10 @@ have a listener.
   telling of it is the namespace, which gains an observer as the loader
   has; nothing polls `states()`.
 - **Readiness: `aonbharr.uploads`** is degraded while the spool takes
-  nothing: the node still serves files.
+  nothing: the node still serves files. It takes nothing until its directory
+  has been emptied, which is tried again, 1 s to 60 s apart, until it ends:
+  a disk put right needs no restart. A spool that is only full is not
+  degraded; its uploads are answered by the bounds.
 - **`aonbharr.serve`** goes ready when the listeners are up, and is what
   holds the node not ready today.
 - **Drain**, in order: Dannan's program helper marks the node draining; the
