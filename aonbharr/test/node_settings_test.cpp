@@ -10,7 +10,8 @@
 // from its key; variables come from the Environment port, never the test process's; the store's
 // DATA directory is required, since files' bytes live there; a node needs its state and the
 // cluster key, from which the store's key is derived; the HTTPS listener is Dannan's, port 443
-// unless given.
+// unless given; the operations listener is another (the namespace note's "Operating"); the spool is
+// bounded per principal and overall, in the node's spool directory (spec 5.4).
 
 #include <gtest/gtest.h>
 
@@ -78,6 +79,10 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"storage.data.limit", {"--storage-data-limit", "AONBHARR_STORAGE_DATA_LIMIT"}},
       {"storage.data.reserve_free", {"--storage-data-reserve-free", "AONBHARR_STORAGE_DATA_RESERVE_FREE"}},
       {"https.listen.port", {"--https-listen-port", "AONBHARR_HTTPS_LISTEN_PORT"}},
+      {"operations.listen.port", {"--operations-listen-port", "AONBHARR_OPERATIONS_LISTEN_PORT"}},
+      {"spool.path", {"--spool-path", "AONBHARR_SPOOL_PATH"}},
+      {"spool.limit", {"--spool-limit", "AONBHARR_SPOOL_LIMIT"}},
+      {"spool.principal_limit", {"--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT"}},
       {"cluster.state", {"--cluster-state", "AONBHARR_CLUSTER_STATE"}},
   };
   for (const auto& [key, names] : expected) {
@@ -105,6 +110,40 @@ TEST(NodeSettings, TheHttpsListenerIsPort443UnlessGiven) {
   EXPECT_THROW((void)node_settings(read({"--https-listen-port", "65536"})), config::ConfigError);
   // A certificate without its key is refused.
   EXPECT_THROW((void)node_settings(read({"--https-tls-certificate", "/etc/aonbharr/cert.pem"})), config::ConfigError);
+}
+
+TEST(NodeSettings, TheOperationsListenerIsItsOwnOnLoopbackUnlessGiven) {
+  EXPECT_EQ(node_settings(read({})).operations.port, 8443);
+  EXPECT_EQ(node_settings(read({})).operations.address, "127.0.0.1");
+  const auto settings = node_settings(read({"--operations-listen-port", "9443", "--operations-listen-address", "10.0.0.1"}));
+  EXPECT_EQ(settings.operations.port, 9443);
+  EXPECT_EQ(settings.operations.address, "10.0.0.1");
+  EXPECT_EQ(settings.https.port, https_default_port);
+  EXPECT_TRUE(settings.https.address.empty());
+}
+
+constexpr uint64_t extent = uint64_t{16} << 20;
+
+TEST(NodeSettings, TheSpoolIsBoundedUnderTheNodesStateUnlessGiven) {
+  const auto unset = spool_options(read({}), a_node(), extent);
+  EXPECT_EQ(unset.directory, std::filesystem::path("/var/lib/aonbharr/spool"));
+  EXPECT_EQ(unset.max_bytes, uint64_t{1} << 30);
+  EXPECT_EQ(unset.principal_max_bytes, uint64_t{256} << 20);
+
+  const auto given = spool_options(read({"--spool-path", "/srv/spool", "--spool-limit", "100000000", "--spool-principal-limit", "50000000"}), a_node(), extent);
+  EXPECT_EQ(given.directory, std::filesystem::path("/srv/spool"));
+  EXPECT_EQ(given.max_bytes, 100000000u);
+  EXPECT_EQ(given.principal_max_bytes, 50000000u);
+  // Without its own, a principal's bound is never more than the whole.
+  EXPECT_EQ(spool_options(read({"--spool-limit", "100000000"}), a_node(), extent).principal_max_bytes, 100000000u);
+}
+
+TEST(NodeSettings, ASpoolBoundThatCannotBeUsedIsRefused) {
+  // Past the whole, and under one upload of an extent, which would then never be admitted.
+  EXPECT_THROW((void)spool_options(read({"--spool-limit", "100000000", "--spool-principal-limit", "100000001"}), a_node(), extent), config::ConfigError);
+  EXPECT_THROW((void)spool_options(read({"--spool-limit", "16777215"}), a_node(), extent), config::ConfigError);
+  EXPECT_THROW((void)spool_options(read({"--spool-principal-limit", "16777215"}), a_node(), extent), config::ConfigError);
+  EXPECT_NO_THROW((void)spool_options(read({"--spool-limit", "16777216"}), a_node(), extent));
 }
 
 TEST(NodeSettings, TheStoresDataDirectoryIsRequired) {
