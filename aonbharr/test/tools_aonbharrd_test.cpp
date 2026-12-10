@@ -10,16 +10,27 @@
 // <version> (dannan x.y.z)"), and exits 0. Its settings are the helper's and Aonbharr's
 // (node/settings.h), listed by --help; a setting that cannot be used, or one a node needs and was
 // not given, stops it with exit 2 and one line naming it; a command word it does not know exits 2.
+// `aonbharrd add-tenant` (the namespace note, "The first tenants") leaves a tenant's record in the
+// node's state and prints its upload key once, only as the user the state belongs to.
 
 #include <gtest/gtest.h>
 #include <sys/wait.h>
+#include <unistd.h>
 
 #include <array>
+#include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "aonbharr/names/tenant.h"
+#include "aonbharr/serve/upload_key.h"
 #include "aonbharr/version.h"
+#include "dannan/test/fixtures/temp_dir.h"
 
 namespace {
 
@@ -69,4 +80,64 @@ TEST(Aonbharrd, AMissingConfigFileIsRefusedAsASetting) {
 TEST(Aonbharrd, AnUnknownCommandWordExitsTwo) {
   const auto [code, printed] = run("frobnicate");
   EXPECT_EQ(code, 2) << printed;
+}
+
+namespace {
+
+const std::string acme = " --tenant-id acme --tenant-hosts acme.org --tenant-entries-max 1000 --tenant-upload-max 1048576";
+
+// The line of `printed` that is a token of the key `first`, empty for none.
+std::string token_in(const std::string& printed) {
+  const auto at = printed.find("first.");
+  return at == std::string::npos ? std::string() : printed.substr(at, printed.find('\n', at) - at);
+}
+
+}  // namespace
+
+TEST(Aonbharrd, AddTenantLeavesItsRecordAndPrintsItsKeyOnce) {
+  const dannan::test::TempDir state;
+  const auto asked = "add-tenant --cluster-state " + state.path().string() + acme;
+  const auto [code, printed] = run(asked);
+  ASSERT_EQ(code, 0) << printed;
+  const auto token = token_in(printed);
+  ASSERT_EQ(token.size(), 6u + 43u) << printed;
+
+  const auto left = state.path() / "tenants.d" / "acme";
+  std::ifstream file(left, std::ios::binary);
+  const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  const auto tenant = aonbharr::names::decode_tenant(bytes);
+  EXPECT_EQ(aonbharr::serve::check_upload_key({"Bearer " + token}, "acme", tenant, "/a").end, aonbharr::serve::KeyEnd::granted);
+  using std::filesystem::perms;
+  EXPECT_EQ(std::filesystem::status(left).permissions(), perms::owner_read | perms::owner_write);
+  EXPECT_EQ(std::filesystem::status(left.parent_path()).permissions(), perms::owner_all);
+
+  // Waiting already: refused, and no key shown.
+  const auto [again, said] = run(asked);
+  EXPECT_EQ(again, 1) << said;
+  EXPECT_EQ(token_in(said), "") << said;
+}
+
+TEST(Aonbharrd, AddTenantRefusesAStateThatIsNotItsUsers) {
+  const dannan::test::TempDir own;
+  // Root can give a directory away; anyone else is not the owner of the root directory.
+  const bool root = ::geteuid() == 0;
+  if (root) {
+    ASSERT_EQ(::chown(own.path().c_str(), 1, 1), 0);
+  }
+  const std::string state = root ? own.path().string() : "/";
+  const auto [code, printed] = run("add-tenant --cluster-state " + state + acme);
+  EXPECT_EQ(code, 1) << printed;
+  EXPECT_NE(printed.find(state), std::string::npos) << printed;
+  EXPECT_EQ(token_in(printed), "") << printed;
+  EXPECT_FALSE(std::filesystem::exists(std::filesystem::path(state) / "tenants.d"));
+}
+
+TEST(Aonbharrd, AddTenantNamesASettingItCannotUse) {
+  const auto [stateless, without] = run("add-tenant" + acme);
+  EXPECT_EQ(stateless, 2) << without;
+  EXPECT_NE(without.find("cluster.state"), std::string::npos) << without;
+  const dannan::test::TempDir state;
+  const auto [code, printed] = run("add-tenant --cluster-state " + state.path().string() + " --tenant-id acme");
+  EXPECT_EQ(code, 2) << printed;
+  EXPECT_NE(printed.find("tenant."), std::string::npos) << printed;
 }

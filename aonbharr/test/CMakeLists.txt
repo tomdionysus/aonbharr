@@ -13,6 +13,7 @@ add_executable(aonbharr_tests
   names_path_test.cpp
   names_paths_health_test.cpp
   names_route_test.cpp
+  names_tenant_intake_test.cpp
   names_tenant_loader_test.cpp
   names_tenant_test.cpp
   node_ioc_check_test.cpp
@@ -23,6 +24,7 @@ add_executable(aonbharr_tests
   serve_files_test.cpp
   serve_listing_query_test.cpp
   serve_media_type_test.cpp
+  serve_new_tenant_test.cpp
   serve_paths_api_test.cpp
   serve_spool_opener_test.cpp
   serve_spool_test.cpp

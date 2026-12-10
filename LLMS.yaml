@@ -97,7 +97,7 @@ integration:
     name: Run a node
     description: Build aonbharrd from source and join it to a cluster. It runs as a node with its store open, and serves nothing.
     use_when: You are developing Aonbharr. There is no route for a consumer of files until it serves them.
-    interfaces: [aonbharrd settings]
+    interfaces: [aonbharrd settings, aonbharrd add-tenant]
     entry_point: tools/aonbharrd.cpp
     documentation: README.md
     requirements:
@@ -113,6 +113,16 @@ interfaces:
       line. The settings of the listeners and of uploads are read and not used yet.
     specification:
       path: aonbharr/node/settings.h
+      authority: reference
+  - name: aonbharrd add-tenant
+    kind: command-line
+    direction: provides
+    description: >-
+      Adds a tenant, the host names files are served under, and prints its
+      upload key once. The daemon writes it to the cluster when it reloads or
+      starts. It only adds, and nothing accepts the key yet.
+    specification:
+      path: README.md
       authority: reference
   - name: Dannan node API
     kind: api
@@ -206,7 +216,7 @@ components:
   - name: Daemon
     description: The program, and the one place its parts are made and joined.
     path: tools/aonbharrd.cpp
-    interfaces: [aonbharrd settings, Dannan node API]
+    interfaces: [aonbharrd settings, aonbharrd add-tenant, Dannan node API]
   - name: Names
     description: Tenants, their host names, and the paths that name files.
     path: aonbharr/names/

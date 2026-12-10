@@ -83,6 +83,11 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"spool.path", {"--spool-path", "AONBHARR_SPOOL_PATH"}},
       {"spool.limit", {"--spool-limit", "AONBHARR_SPOOL_LIMIT"}},
       {"spool.principal_limit", {"--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT"}},
+      {"tenant.id", {"--tenant-id", "AONBHARR_TENANT_ID"}},
+      {"tenant.hosts", {"--tenant-hosts", "AONBHARR_TENANT_HOSTS"}},
+      {"tenant.entries_max", {"--tenant-entries-max", "AONBHARR_TENANT_ENTRIES_MAX"}},
+      {"tenant.upload_max", {"--tenant-upload-max", "AONBHARR_TENANT_UPLOAD_MAX"}},
+      {"tenant.key", {"--tenant-key", "AONBHARR_TENANT_KEY"}},
       {"cluster.state", {"--cluster-state", "AONBHARR_CLUSTER_STATE"}},
   };
   for (const auto& [key, names] : expected) {
@@ -169,6 +174,56 @@ TEST(NodeSettings, ANodeNeedsItsStateAndTheClusterKey) {
   EXPECT_THROW(require_node(read({}), a_node()), config::ConfigError);
   EXPECT_THROW(require_node(read(keyed), dannan::NodeConfig{}), config::ConfigError);
   EXPECT_NO_THROW(require_node(read(keyed), a_node()));
+}
+
+const std::vector<std::string> a_tenant{"--tenant-id",    "acme",     "--tenant-hosts",       "www.acme.org", "--tenant-hosts",      "acme.org",
+                                        "--tenant-hosts", "acme.org", "--tenant-entries-max", "1000",         "--tenant-upload-max", "1048576"};
+
+// `a_tenant` with each of `flag`'s values left out, or given as `value`.
+std::vector<std::string> a_tenant_but(const std::string& flag, const std::optional<std::string>& value) {
+  std::vector<std::string> out;
+  for (size_t i = 0; i + 1 < a_tenant.size(); i += 2)
+    if (a_tenant[i] != flag) out.insert(out.end(), {a_tenant[i], a_tenant[i + 1]});
+  if (value) out.insert(out.end(), {flag, *value});
+  return out;
+}
+
+TEST(NodeSettings, ANewTenantIsItsIdHostsAndBounds) {
+  const auto asked = new_tenant(read(a_tenant));
+  EXPECT_EQ(asked.id, "acme");
+  EXPECT_EQ(asked.key_id, "first");
+  // In the record's order, each once, however they were given.
+  EXPECT_EQ(asked.tenant.hosts, (std::vector<std::string>{"acme.org", "www.acme.org"}));
+  EXPECT_EQ(asked.tenant.entries_max, 1000u);
+  EXPECT_EQ(asked.tenant.upload_max, 1048576u);
+  EXPECT_EQ(new_tenant(read(a_tenant_but("--tenant-key", "ci"))).key_id, "ci");
+}
+
+TEST(NodeSettings, ANewTenantMissingOrOutsideTheGrammarIsRefusedByKey) {
+  struct Case {
+    const char* flag;
+    const char* key;
+    std::optional<std::string> value;
+  };
+  const std::vector<Case> cases{
+      {"--tenant-id", "tenant.id", std::nullopt},
+      {"--tenant-id", "tenant.id", "../acme"},
+      {"--tenant-hosts", "tenant.hosts", std::nullopt},
+      {"--tenant-hosts", "tenant.hosts", "ACME.org"},
+      {"--tenant-entries-max", "tenant.entries_max", std::nullopt},
+      {"--tenant-entries-max", "tenant.entries_max", "0"},
+      {"--tenant-upload-max", "tenant.upload_max", std::nullopt},
+      {"--tenant-upload-max", "tenant.upload_max", "0"},
+      {"--tenant-key", "tenant.key", "First Key"},
+  };
+  for (const auto& one : cases) {
+    try {
+      (void)new_tenant(read(a_tenant_but(one.flag, one.value)));
+      ADD_FAILURE() << one.key << " taken: " << one.value.value_or("(none)");
+    } catch (const config::ConfigError& error) {
+      EXPECT_NE(std::string(error.what()).find(one.key), std::string::npos) << error.what();
+    }
+  }
 }
 
 }  // namespace

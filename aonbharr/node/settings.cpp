@@ -32,6 +32,12 @@ void add_settings(config::Reader& reader) {
   reader.settings.push_back({"spool.limit", Kind::value, "--spool-limit", "AONBHARR_SPOOL_LIMIT", "the most bytes uploads hold in the spool"});
   reader.settings.push_back({"spool.principal_limit", Kind::value, "--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT",
                              "the most bytes one principal's uploads hold in the spool"});
+  reader.settings.push_back({"tenant.id", Kind::value, "--tenant-id", "AONBHARR_TENANT_ID", "add-tenant: the new tenant's id"});
+  reader.settings.push_back({"tenant.hosts", Kind::list, "--tenant-hosts", "AONBHARR_TENANT_HOSTS", "add-tenant: the host names it answers"});
+  reader.settings.push_back({"tenant.entries_max", Kind::value, "--tenant-entries-max", "AONBHARR_TENANT_ENTRIES_MAX", "add-tenant: the most paths it holds"});
+  reader.settings.push_back(
+      {"tenant.upload_max", Kind::value, "--tenant-upload-max", "AONBHARR_TENANT_UPLOAD_MAX", "add-tenant: the most bytes one upload to it carries"});
+  reader.settings.push_back({"tenant.key", Kind::value, "--tenant-key", "AONBHARR_TENANT_KEY", "add-tenant: the id of its upload key (default first)"});
 }
 
 config::Reader program_reader(const config::Environment& environment) {
@@ -83,6 +89,31 @@ serve::SpoolOptions spool_options(const config::Settings& settings, const dannan
   const auto principal = settings.number("spool.principal_limit", least, most);
   if (principal && *principal > out.max_bytes) throw config::ConfigError("spool.principal_limit is more than spool.limit");
   out.principal_max_bytes = principal.value_or(std::min(spool_principal_default_bytes, out.max_bytes));
+  return out;
+}
+
+serve::NewTenant new_tenant(const config::Settings& settings) {
+  constexpr uint64_t most = std::numeric_limits<int64_t>::max();
+  const auto required = [&settings](const char* key, const char* what) {
+    const auto given = settings.number(key, 1, most);
+    if (!given) throw config::ConfigError(std::string(key) + " is required: " + what);
+    return *given;
+  };
+  serve::NewTenant out;
+  const auto id = settings.text("tenant.id");
+  if (!id) throw config::ConfigError("tenant.id is required: the new tenant's id");
+  if (!names::is_tenant_id(*id)) throw settings.refuse("tenant.id", "lower-case letters, digits and inner hyphens, at most 63");
+  out.id = *id;
+  out.key_id = settings.text("tenant.key").value_or("first");
+  if (!names::is_tenant_id(out.key_id)) throw settings.refuse("tenant.key", "lower-case letters, digits and inner hyphens, at most 63");
+  out.tenant.hosts = settings.list("tenant.hosts");
+  if (out.tenant.hosts.empty()) throw config::ConfigError("tenant.hosts is required: the host names the tenant answers");
+  for (const auto& host : out.tenant.hosts)
+    if (!names::is_host(host)) throw config::ConfigError("tenant.hosts holds what is not a lower-case host name, or one after \"*.\"");
+  std::sort(out.tenant.hosts.begin(), out.tenant.hosts.end());
+  out.tenant.hosts.erase(std::unique(out.tenant.hosts.begin(), out.tenant.hosts.end()), out.tenant.hosts.end());
+  out.tenant.entries_max = required("tenant.entries_max", "the most paths the tenant holds");
+  out.tenant.upload_max = required("tenant.upload_max", "the most bytes one upload carries");
   return out;
 }
 

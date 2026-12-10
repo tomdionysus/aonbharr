@@ -58,6 +58,21 @@ Dannan and Dagda are linked as installed, never built into Aonbharr;
 | `AONBHARR_BUILD_FUZZING` | `OFF` | Build each fuzz target as a libFuzzer binary, with clang |
 | `DANNAN_SANITIZE` | empty | `address` (ASan with UBSan) or `thread` (TSan), for Aonbharr's targets; link Dannan and Dagda installed with the same sanitizer |
 
+## Adding a tenant
+
+A tenant is a set of host names and the files served under them. On any one
+member, as the user the daemon runs as:
+
+```sh
+aonbharrd add-tenant --cluster-state <the node's state directory> --tenant-id example \
+  --tenant-hosts www.example.org --tenant-entries-max 100000 --tenant-upload-max 1073741824
+```
+
+It prints the tenant's upload key to stdout, once: only a verifier of it is
+kept. The running daemon writes the tenant to the cluster when it is sent
+`SIGHUP`, and otherwise when it next starts. The command only adds a tenant;
+one that exists is left as it is, and the daemon logs that it was.
+
 ## For other projects and agents
 
 [`LLMS.yaml`](LLMS.yaml) is an index to this project for people, AI agents and

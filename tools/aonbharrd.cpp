@@ -15,8 +15,17 @@
 // its cluster, opens its store, loads the tenants (`aonbharr.tenants`) and follows their paths
 // (`aonbharr.paths`). It refuses to start when a linked library is not the version its headers say
 // (aonbharr/node/versions.h).
+//
+// `aonbharrd add-tenant` leaves a new tenant for the daemon to write, and prints its upload key once
+// (aonbharr/serve/new_tenant.h). The daemon takes up what is left when it starts and when it is told
+// to reload (aonbharr/names/tenant_intake.h).
 
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <cerrno>
 #include <cstdio>
+#include <cstring>
 #include <exception>
 #include <map>
 #include <memory>
@@ -25,12 +34,17 @@
 
 #include "aonbharr/names/namespace.h"
 #include "aonbharr/names/paths_health.h"
+#include "aonbharr/names/tenant_intake.h"
 #include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/node/settings.h"
 #include "aonbharr/node/versions.h"
+#include "aonbharr/serve/new_tenant.h"
+#include "aonbharr/serve/upload_key.h"
 #include "aonbharr/version.h"
 #include "dagda/context.h"
 #include "dagda/node.h"
+#include "dannan/identity/secure_memory.h"
+#include "dannan/storage/file_system.h"
 #include "dannan/supervise/node_program.h"
 
 namespace {
@@ -38,6 +52,45 @@ namespace {
 constexpr const char* readiness_check = "aonbharr.serve";
 constexpr const char* tenants_check = "aonbharr.tenants";
 constexpr const char* paths_check = "aonbharr.paths";
+
+// Why this process may not leave a file in `state` for the daemon, empty when it may: the daemon
+// runs as the directory's owner, and could not read a file of anyone else's.
+std::string not_the_owner(const std::string& state) {
+  struct stat found{};
+  if (::stat(state.c_str(), &found) != 0) return "the state directory " + state + ": " + std::strerror(errno);
+  if (found.st_uid == ::geteuid()) return {};
+  return "the state directory " + state + " belongs to another user: run this as the daemon's, with runuser";
+}
+
+int add_tenant(const dannan::config::Settings& read) {
+  using namespace aonbharr;
+  try {
+    const auto state = read.path_of("cluster.state");
+    if (!state) throw dannan::config::ConfigError("cluster.state is required: the node's state directory");
+    const auto waiting = dannan::storage::Path(*state) / names::waiting_tenants_directory;
+    const auto asked = node::new_tenant(read);
+    if (const auto why = not_the_owner(*state); !why.empty()) {
+      std::fprintf(stderr, "aonbharrd: %s\n", why.c_str());
+      return 1;
+    }
+    const auto token =
+        serve::leave_new_tenant(asked, dannan::identity::Secret::random(serve::upload_secret_bytes), waiting, dannan::storage::posix_file_system());
+    // The key goes alone to stdout, so that it can be piped to where it is kept.
+    std::fprintf(stderr, "the tenant %s waits for the daemon: reload it, or start it. Its upload key, shown only now:\n", asked.id.c_str());
+    const auto text = token.reveal();
+    if (std::fwrite(text.data(), 1, text.size(), stdout) != text.size() || std::fputc('\n', stdout) == EOF || std::fflush(stdout) != 0) {
+      std::fprintf(stderr, "aonbharrd: the upload key could not be written out; remove %s before a new one is asked for\n", (waiting / asked.id).c_str());
+      return 1;
+    }
+    return 0;
+  } catch (const dannan::config::ConfigError& error) {
+    std::fprintf(stderr, "aonbharrd: %s\n", error.what());
+    return 2;
+  } catch (const std::exception& error) {
+    std::fprintf(stderr, "aonbharrd: %s\n", error.what());
+    return 1;
+  }
+}
 
 }  // namespace
 
@@ -57,14 +110,17 @@ int main(int argc, char** argv) {
   spec.version = aonbharr::version;
   spec.default_config = node::default_config;
   spec.settings = [](dannan::config::Reader& reader) { node::add_settings(reader); };
+  spec.commands["add-tenant"] = add_tenant;
 
   // Read and checked before any node is built, so a setting that cannot be used stops the start
   // (exit 2), naming it.
   node::NodeSettings settings;
   dagda::NodeOptions store_options;
+  dannan::storage::Path state_path;
   spec.configure = [&](const dannan::config::Settings& read, dannan::NodeConfig& config) {
     node::require_node(read, config);
     settings = node::node_settings(read);
+    state_path = config.state_path;
     store_options = node::store_options(read, config);
   };
   // The store is made on the Dannan node before it starts, registering Dagda's message types before
@@ -75,12 +131,16 @@ int main(int argc, char** argv) {
   // Shared with the loader's observer, which may be running on another thread as the program stops.
   std::shared_ptr<names::Namespace> paths;
   std::unique_ptr<names::TenantLoader> tenants;
+  std::unique_ptr<names::TenantIntake> intake;
 
   return dannan::supervise::run_node_program(argc, argv, spec, [&](dannan::supervise::Program& program) {
     auto& context = program.context();
     auto log = program.logger("aonbharr.node");
-    // Reverse order of making: the loader, the namespace it tells, then the store both read.
+    // Reverse order of making: the intake, the loader, the namespace it tells, then the store they
+    // all use.
     program.on_stop([&] {
+      if (intake) intake->stop();
+      intake.reset();
       if (tenants) tenants->stop();
       tenants.reset();
       if (paths) paths->stop();
@@ -114,6 +174,14 @@ int main(int argc, char** argv) {
                                                         context.readiness().set(tenants_check, dannan::status::Health::ready, "");
                                                     });
     tenants->start();
+
+    // The loader sees what this writes as it sees any change.
+    intake = std::make_unique<names::TenantIntake>(store->context(), dannan::storage::posix_file_system(), state_path / names::waiting_tenants_directory,
+                                                   context.workers(), context.time().executor(), context.time().source(), program.logger("aonbharr.intake"));
+    intake->take_up();
+    program.on_reload([&] {
+      if (intake) intake->take_up();
+    });
     log.info(std::string("aonbharrd ") + aonbharr::version + " is up; nothing is served yet");
   });
 }
