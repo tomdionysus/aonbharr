@@ -16,6 +16,7 @@ add_library(aonbharr STATIC
   names/paths_health.cpp
   names/route.cpp
   names/tenant.cpp
+  names/tenant_intake.cpp
   names/tenant_loader.cpp
   node/settings.cpp
   node/versions.cpp
@@ -23,6 +24,7 @@ add_library(aonbharr STATIC
   serve/files.cpp
   serve/listing_query.cpp
   serve/media_type.cpp
+  serve/new_tenant.cpp
   serve/paths_api.cpp
   serve/request.cpp
   serve/spool.cpp
