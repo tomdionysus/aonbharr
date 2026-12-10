@@ -10,7 +10,7 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 fuzz harness, the entry and tenant record codecs, the host table, read
 plan and scope rule, and the tenant loader and the namespace wired into the root
 (`aonbharr/names/`, `aonbharr/fuzz/`). Dannan 0.14.1 and Dagda 0.8.2 are
-linked as installed packages, with no fetch, 80 of 80 tests; all on
+linked as installed packages, with no fetch, 95 of 95 tests; all on
 `develop`, pushed to `forge` and `origin`. Tom (2026-12-07): carry on
 autonomously, commit and push as necessary. `build/remote.sh` exits 0
 on a failed build: read the log's `PASSED` line.
@@ -23,25 +23,16 @@ the loader are extracted under `build/ref/`.
 **Resumed** (Tom, directly, 2026-12-10): carry on autonomously, commit and
 push as necessary, and ask him interactively. The namespace per tenant
 (`names/namespace.{h,cpp}`, the namespace note's "The namespace
-component") is done and wired into the root; nothing serves it over HTTP
-yet.
+component") is done and wired into the root.
 
-**In hand: GET and HEAD** (2026-12-10; the namespace note's "Serving an
-entry"). Uncommitted: `aonbharr/serve/files.h`, its 15 tests
-(`aonbharr/test/serve_files_test.cpp`) and `serve/files.cpp`, which is an
-empty stub; the implementation is `build/serve_files_impl.cpp`, not yet
-compiled. Waiting for 2 cores. Then, in order: run the suite against the
-stub and see the serving tests fail; copy the implementation over the
-stub; run it green; commit the code, then the records; push. Whether the
-root serves it on a listener now is decided after that (P0 binds every
-listener; certificates are Step 3). `build/remote.sh` runs
-the step detached, with its log and exit code on the node; the script's
-first real run is still to come.
+GET and HEAD of a whole entry are done (`serve/files.{h,cpp}`, 95 of 95
+tests); the root does not construct them yet (Decisions, "No listener
+until the root is complete"). In hand: the upload API. We hold no cores.
 
-basemind stays at 0.26.0 with its present tool names, and no reopening is
-needed (the coordinator, 2026-12-10). If the session does end, its wait
-for cores ends too: check `claims_list`, then queue again in the
-background, naming all four Pis.
+basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
+is reopened only its command line works. If the session ends, so does any
+wait for cores: check `claims_list`, then queue again in the background,
+naming all four Pis.
 
 **The crypto update, and Step 2 between repins** (Tom, 2026-12-08).
 Step 2 builds on Dannan 0.14.1 and Dagda 0.8.2 until Dannan 0.15.0 is
@@ -66,11 +57,23 @@ all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5
 
 **Next, in order.**
 
-1. GET and HEAD of a whole entry from the namespace, then the upload API,
-   and the rest of Step 2's list below. Where a whole body needs D3's
+1. The upload API (spec 5.4, the namespace note's "Upload"), then the
+   rest of Step 2's list below. Where a whole body needs D3's
    file or object source, that part waits for Dannan.
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
+
+3. `LLMS.yaml` in the repository root, with the next tagged release (Tom,
+   2026-12-10, relayed by the coordinator), behind Step 2 and the repin.
+   The order, with Tom's words and the steps, is
+   `/Users/tom/devroot/lir-develop-cluster/build/llms-yaml-order.md`:
+   detailed in coverage, but it refers to documents and does not hold
+   them. Only what is built goes in; a document it should point to and
+   that does not exist is a gap recorded here. The coordinator gets its
+   path before the tag, the LLMS.yaml session after the commit. Standing:
+   it changes in the same commit as anything it describes, and schema
+   ideas go to the LLMS.yaml session by message (its repository is
+   public: nothing private), with `x-` on a field of our own meanwhile.
 
 **Dependencies linked, not copied** (Tom's order, 2026-12-07): the build
 links `libdannan-dev` and `libdagda-dev` at the pins by `find_package`;
@@ -165,6 +168,12 @@ D1's design note.
 - **The namespace moves its own view** (2026-12-10): a watch notice costs
   a local head read before the count follows, since Dagda's contract does
   not say a peer's commit moves the view a plain `get` answers from.
+- **No listener until the root is complete** (2026-12-10): `aonbharrd`
+  serves no files until Step 2's composition root has its listener, TLS
+  settings, readiness and drain together. P0 binds every listener of ours,
+  and one opened early would need a relaxation nobody has asked for.
+- **An object no node present holds is a 503, not a 404** (2026-12-10): the
+  entry says it exists, and a node that is away may hold it.
 - **The path normal form decodes every escape of a character that may
   stand raw**, not only unreserved ones (2026-12-07, within Tom's design
   note): `/a%3Ab` and `/a:b` name one resource to any client, so they are

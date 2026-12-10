@@ -2,6 +2,22 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-10: GET and HEAD of a whole entry
+
+Handoff. Next is the upload API (ACTIVE.md, "Next, in order").
+
+- `serve::Files` answers GET and HEAD from a tenant's namespace: Host to
+  tenant, path to entry, the object whole in pieces of 256 KiB (the
+  namespace note's "Serving an entry"). The root does not construct it yet.
+- The namespace test's simulated cluster moved to
+  `test/fixtures/paths_cluster.h` (cf76303; 80 of 80 on saturn).
+- Two RFC 9112 gaps found by reading Dannan's server core, Host unchecked
+  and absolute-form targets refused: asked as D12, agreed by Dannan.
+- Gate: release build and suite on jupiter. Against a stub the 15 new tests
+  failed and the 80 others passed; with the implementation, 95 of 95. The
+  tests run through Dannan's server over in-memory connections. Not run:
+  the sanitizers (hosted CI's), a real client, and P3.2, P3.3 and P3.6.
+
 ## 2026-12-10: the namespace per tenant, and the loader's refused open
 
 Handoff. Next is GET and HEAD (ACTIVE.md, "Next, in order").

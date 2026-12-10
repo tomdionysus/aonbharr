@@ -271,6 +271,38 @@ and handed each `Tenants` snapshot by the root. Class of work: control
 - **Lifecycle.** The root stops the loader, then the namespace, then the
   store.
 
+## Serving an entry
+
+`aonbharr/serve/files.{h,cpp}` (2026-12-10): GET and HEAD of a whole entry.
+
+- Files has the store's context, the namespace, a function giving the
+  tenants in force, an executor and a logger, and adds its two routes to
+  Dannan's router. The namespace and the store are called with its lock
+  held after a check that it has not stopped, so neither is touched once
+  `stop()` has returned; neither call waits, so the hold is brief.
+- A found entry is 200 with its media type, its length, a strong ETag (the
+  content id in hex, quoted) and Cache-Control from its policy, or the
+  tenant's when it inherits; no directive set, no field.
+- A HEAD reads nothing from the store, so it can say 200 for an entry
+  whose object a GET then cannot read. A GET reads the object whole (one
+  extent until G1) and writes it in pieces of at most 256 KiB, the next
+  once the client has taken the last. D3's source replaces this.
+- 400 for a Host missing or repeated, on HTTP/1.0 too, since without one no
+  tenant is named; 421 for a Host no tenant owns (RFC 9110 15.5.20), a
+  malformed one included; 400 for a path with no normal form.
+- 401 with `WWW-Authenticate: Bearer` for an entry not for everyone, until
+  sign-in is there to admit anyone.
+- 503 with `Retry-After: 1` before the tenants are loaded, once stopped,
+  when a lookup or a read is not answered in time, and when no node
+  present holds the object: one that is away may. 500, logged as an
+  error, for a register that is not an entry and an object whose length is
+  not the entry's.
+- The read's deadline is 15 s: with the lookup's 10 s it stays under the
+  route's idle bound of 30 s, so a slow store is a 503 and not a closed
+  connection.
+- Not here, because they are Dannan's: Last-Modified and conditionals
+  (D2), ranges (D1), content coding (D5).
+
 ## Decided by Tom (2026-12-07)
 
 1. **Index documents as the common servers do**: the per-tenant index
