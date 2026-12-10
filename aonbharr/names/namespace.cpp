@@ -508,7 +508,7 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
     const auto found = spaces.find(asked->tenant);
     if (found == spaces.end() || !found->second->followed || !found->second->state.readable) return refuse(asked, WriteOutcome::unavailable, not_open);
     const auto space = found->second;
-    if (asked->op.kind == RegisterOp::Kind::remove) return commit(space, asked, false);
+    if (asked->op.kind == RegisterOp::Kind::remove) return commit(space, asked, Path::removed);
     if (!space->state.writable) return refuse(asked, WriteOutcome::unavailable, "the tenant's paths are still being counted");
     const auto rest = left(asked->until);
     if (!rest) return refuse(asked, WriteOutcome::unavailable, too_late);
@@ -520,17 +520,21 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
                             const bool held = read.value && !read.value->tombstone;
                             if (!held && space->count + space->admitted + space->landed.size() >= space->entries_max)
                               return refuse(asked, WriteOutcome::full, "the tenant holds its " + std::to_string(space->entries_max) + " paths");
-                            core->commit(space, asked, !held);
+                            core->commit(space, asked, held ? Path::replaced : Path::added);
                           });
   }
 
-  void commit(const std::shared_ptr<Space>& space, const std::shared_ptr<Write>& asked, bool takes_place) {
+  // What a write does to its path, as the read before it found it.
+  enum class Path : uint8_t { added, replaced, removed };
+
+  void commit(const std::shared_ptr<Space>& space, const std::shared_ptr<Write>& asked, Path does) {
+    const bool takes_place = does == Path::added;
     const auto rest = left(asked->until);
     if (!rest) return refuse(asked, WriteOutcome::unavailable, too_late);
     if (takes_place) ++space->admitted;
     const auto key = asked->op.key;
     store.registers().commit(*space->space, {std::move(asked->op)}, *rest, strand,
-                             [space, asked, key, takes_place, epoch = space->epoch](dagda::RegisterEvidence made) {
+                             [space, asked, key, does, takes_place, epoch = space->epoch](dagda::RegisterEvidence made) {
                                if (takes_place && space->epoch == epoch) {
                                  --space->admitted;
                                  // Its place is held until a count takes it in.
@@ -539,6 +543,7 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
                                }
                                PathWrite out;
                                out.outcome = made.mutation.finished ? WriteOutcome::committed : WriteOutcome::unfinished;
+                               out.replaced = made.mutation.finished && does == Path::replaced;
                                out.why = made.mutation.why;
                                if (const auto version = made.written.find(key); version != made.written.end()) out.version = version->second;
                                out.evidence = std::move(made.mutation);

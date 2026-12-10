@@ -109,6 +109,7 @@ struct PathWrite {
   WriteOutcome outcome = WriteOutcome::unavailable;
   dagda::heads::RegisterVersion version;
   dagda::MutationEvidence evidence;  // the commit's, when one was begun
+  bool replaced = false;             // of a put committed: the path held a value before it
   std::string why;
 };
 
