@@ -42,8 +42,9 @@ spool. Only `aonbharr.paths` is wired into the root.
   mistakes about Dannan's and Dagda's contracts, both corrected:
   `ServeNewTenant.GivesNoTokenWhereTheDiskFails` has passed since, and
   `NamesTenantIntake.AFileGoesOnceItsNodeHoldsTheRecordAndThePeersFollow`
-  has not been run. Next: the whole suite green (2 cores), then the commit
-  and the push.
+  has not been run. The whole suite is running on jupiter
+  (`tenant-green2`); green, it is committed with its `LLMS.yaml` entry and
+  README section, and pushed.
 - Found while doing it: an upload's 201 can rest on an entry that one node
   alone holds (requests, G9). Dagda agrees and takes it to Tom; P3.3 waits
   on it.
@@ -84,19 +85,18 @@ all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 
-3. `LLMS.yaml` in the repository root, with the next tagged release (Tom,
-   2026-12-10, relayed by the coordinator), behind Step 2 and the repin.
-   The order, with Tom's words and the steps, is
-   `/Users/tom/devroot/lir-develop-cluster/build/llms-yaml-order.md`:
-   detailed in coverage, but it refers to documents and does not hold
-   them. Only what is built goes in; a document it should point to and
-   that does not exist is a gap recorded here. The coordinator gets its
-   path before the tag, the LLMS.yaml session after the commit. Standing:
-   it changes in the same commit as anything it describes, and schema
-   ideas go to the LLMS.yaml session by message (its repository is
-   public: nothing private), with `x-` on a field of our own meanwhile. Write it to format 0.7.0 or later
-   (project links, `checked_against`, a checker): the order's last section
-   and `/Users/tom/devroot/LLMS.yaml/docs/specification.md`, 5.6.
+**Standing: `LLMS.yaml` changes in the same commit as anything it
+describes** (Tom, 2026-12-10, relayed by the coordinator). It is live on
+`develop` (d80ca19), for what that branch held then. It refers to documents
+and does not hold them; only what is built goes in; nothing private, and
+`x-` on a field of our own. The tenant command's entry is written, in the
+tree, for that command's commit. Open in it: `manifest` links for Dannan,
+Dagda and Manannan once theirs are live, and `checked_against` and
+`distribution` with the first release. The order is
+`/Users/tom/devroot/lir-develop-cluster/build/llms-yaml-order.md`; the check
+is `checker/check.py` of the LLMS.yaml repository, from `build/llms-venv`.
+Its path goes to the coordinator before a tag, schema ideas to the
+LLMS.yaml session by message.
 
 **Standing: before every release, `LLMS.yaml`** (Tom, 2026-12-10, relayed
 by the coordinator): "Before any release, LLMS.yaml MUST be updated and
