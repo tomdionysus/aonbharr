@@ -32,7 +32,7 @@ the specification is [`TODO/2026-12-06-spec.md`](TODO/2026-12-06-spec.md).
 On Linux (Debian trixie), with g++ or clang++, CMake, Ninja, OpenSSL, yaml-cpp,
 GoogleTest, and Dannan and Dagda as installed packages at the versions
 `CMakeLists.txt` pins (`AONBHARR_DANNAN_VERSION`, `AONBHARR_DAGDA_VERSION`),
-from the stack's apt repository. `libdannan-dev` brings the stack's Boost,
+from the Tir stack's apt repository. `libdannan-dev` brings the stack's Boost,
 `dannan-boost1.92-dev`; Aonbharr takes Boost only through Dannan.
 
 ```sh
