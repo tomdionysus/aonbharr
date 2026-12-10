@@ -18,6 +18,7 @@ add_executable(aonbharr_tests
   node_settings_test.cpp
   node_versions_test.cpp
   rfc9110_tables_test.cpp
+  serve_digest_test.cpp
   serve_files_test.cpp
   tools_aonbharrd_test.cpp
   version_test.cpp
