@@ -127,7 +127,7 @@ struct Files::Core : std::enable_shared_from_this<Core> {
   void serve(const Asked& asked, const std::string& key, const names::Entry& entry) {
     if (entry.access != names::Access::everyone) {
       auto out = plain(Status::unauthorized, "this needs a token");
-      out.headers.set(Field::www_authenticate, "Bearer");
+      out.headers.set(Field::www_authenticate, R"(Bearer realm="aonbharr")");
       return asked.exchange->respond(std::move(out));
     }
     Headers fields;
