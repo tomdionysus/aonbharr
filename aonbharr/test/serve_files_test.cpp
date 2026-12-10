@@ -15,118 +15,48 @@
 
 #include <gtest/gtest.h>
 
-#include <boost/asio/buffer.hpp>
-#include <boost/asio/write.hpp>
-#include <boost/beast/core/flat_buffer.hpp>
-#include <boost/beast/http.hpp>
 #include <filesystem>
 #include <memory>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "aonbharr/serve/files.h"
-#include "aonbharr/test/fixtures/paths_cluster.h"
+#include "aonbharr/test/fixtures/serving.h"
 #include "dannan/encoding/base.h"
 #include "dannan/http/server.h"
-#include "dannan/listen/listener.h"
-#include "dannan/test/fixtures/recording_sink.h"
 
 namespace {
 
 using namespace aonbharr::names;
 using namespace aonbharr::names::test;
+using namespace aonbharr::serve::test;
 using aonbharr::serve::Files;
 using aonbharr::serve::FilesOptions;
 using dannan::status::LogLevel;
-namespace http = boost::beast::http;
-using Answer = http::response<http::string_body>;
-using Field = http::field;
-
-// One client's connection, read and written on the world's io.
-struct Client {
-  std::unique_ptr<dannan::listen::Carrier> carrier;
-  std::shared_ptr<dannan::listen::MemoryLink> link;
-  boost::beast::flat_buffer buffer;
-};
 
 // The files of a cluster's namespace behind a real HTTP server.
-class Serving {
+class Serving : public HttpServing {
  public:
   explicit Serving(std::shared_ptr<const Tenants> given = tenants({{"acme", 10}}), FilesOptions options = {}, size_t size = 1)
-      : cluster(size), current(std::move(given)), listener(cluster.world.io, config(), &cluster.time) {
-    if (current) cluster.names->follow(current);
+      : HttpServing(std::move(given), size) {
     files = std::make_unique<Files>(
         cluster.stores.api(0), *cluster.names, [this] { return current; }, cluster.world.io.get_executor(), dannan::status::ScopedLogger(log, "aonbharr.serve"),
         options);
     dannan::http::Router router;
     files->add_routes(router);
-    dannan::http::ServerOptions bounds;
-    bounds.time = &cluster.time;
-    server =
-        std::make_unique<dannan::http::Server>(cluster.world.io.get_executor(), bounds, std::move(router), nullptr, dannan::status::ScopedLogger(log, "http"));
-    server->serve(listener);
+    start(std::move(router));
   }
   ~Serving() {
-    auto stopped = std::make_shared<bool>(false);
-    server->stop([stopped] { *stopped = true; });
-    EXPECT_TRUE(cluster.until([&] { return *stopped; })) << "the server never stopped";
+    shut();
     files->stop();
   }
 
-  static dannan::listen::ListenerConfig config() {
-    dannan::listen::ListenerConfig out;
-    out.name = "files";
-    out.host = "127.0.0.1";
-    return out;
-  }
-
-  std::shared_ptr<Client> connect(dannan::listen::MemoryOptions options = {}) {
-    auto made = listener.inject(cluster.world.io.get_executor(), options);
-    auto client = std::make_shared<Client>();
-    client->carrier = std::move(made.client);
-    client->link = std::move(made.link);
-    return client;
-  }
-  // Sends `head` as it is and reads one answer, none if the connection ended before it was whole.
-  std::optional<Answer> exchange(const std::shared_ptr<Client>& client, const std::string& head) {
-    const auto sent = std::make_shared<std::string>(head);
-    boost::asio::async_write(*client->carrier, boost::asio::buffer(*sent), [client, sent](boost::system::error_code, size_t) {});
-    auto parser = std::make_shared<http::response_parser<http::string_body>>();
-    parser->body_limit(boost::none);
-    if (head.starts_with("HEAD ")) parser->skip(true);
-    auto ended = std::make_shared<std::optional<boost::system::error_code>>();
-    http::async_read(*client->carrier, client->buffer, *parser, [client, parser, ended](boost::system::error_code error, size_t) { *ended = error; });
-    EXPECT_TRUE(cluster.until([&] { return ended->has_value(); })) << "no answer to " << head;
-    if (!*ended || **ended) return std::nullopt;
-    return parser->release();
-  }
-  // One request on a connection of its own.
-  Answer ask(const std::string& method, const std::string& target, const std::string& host = "acme.org") {
-    const auto got = exchange(connect(), method + " " + target + " HTTP/1.1\r\nHost: " + host + "\r\n\r\n");
-    EXPECT_TRUE(got) << method << " " << target;
-    return got.value_or(Answer{});
-  }
-  Answer get(const std::string& target) { return ask("GET", target); }
-
-  void put(const std::string& path, const Entry& entry) {
-    const auto written = cluster.put("acme", path, entry);
-    ASSERT_EQ(written.outcome, WriteOutcome::committed) << written.why;
-  }
-
-  PathsCluster cluster;
-  std::shared_ptr<dannan::test::RecordingSink> log = std::make_shared<dannan::test::RecordingSink>();
-  std::shared_ptr<const Tenants> current;
-  dannan::listen::StreamListener listener;
   std::unique_ptr<Files> files;
-  std::unique_ptr<dannan::http::Server> server;
 };
 
 std::string etag_of(const Entry& entry) { return "\"" + dannan::encoding::hex(entry.content.id) + "\""; }
-
-std::string field(const Answer& answer, Field name) { return std::string(answer[name]); }
 
 }  // namespace
 
@@ -267,7 +197,7 @@ TEST(ServeFiles, AnEntryNotForEveryoneAsksForAToken) {
   for (const std::string method : {"GET", "HEAD"}) {
     const auto got = serving.ask(method, "/private");
     EXPECT_EQ(got.result_int(), 401u) << method;
-    EXPECT_EQ(field(got, Field::www_authenticate), "Bearer") << method;
+    EXPECT_EQ(field(got, Field::www_authenticate), "Bearer") << method;  // RFC 6750 3: a parameter at least
     EXPECT_EQ(got.count(Field::etag), 0u) << method;
     EXPECT_EQ(got.body().find("the secret"), std::string::npos) << method;
   }

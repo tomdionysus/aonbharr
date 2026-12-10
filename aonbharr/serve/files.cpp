@@ -15,9 +15,8 @@
 #include <string_view>
 #include <utility>
 
-#include "aonbharr/names/path.h"
+#include "aonbharr/serve/request.h"
 #include "dannan/contract/thread_safety.h"
-#include "dannan/encoding/base.h"
 
 namespace aonbharr::serve {
 
@@ -26,28 +25,10 @@ namespace {
 namespace asio = boost::asio;
 using dannan::http::Exchange;
 using dannan::http::Headers;
-using dannan::http::Response;
 using dannan::http::Status;
 using dannan::http::Verb;
 using Field = boost::beast::http::field;
 using ExchangePtr = std::shared_ptr<Exchange>;
-
-// An answer with no file in it: its reason as plain text.
-Response plain(Status status, std::string_view reason) {
-  Response out;
-  out.status = status;
-  out.headers.set(Field::content_type, "text/plain; charset=utf-8");
-  out.body = std::string(reason) + "\n";
-  return out;
-}
-
-void refuse(Exchange& exchange, Status status, std::string_view reason) { exchange.respond(plain(status, reason)); }
-
-void try_again(Exchange& exchange, std::string_view reason) {
-  auto out = plain(Status::service_unavailable, reason);
-  out.headers.set(Field::retry_after, "1");
-  exchange.respond(std::move(out));
-}
 
 // The Cache-Control a policy asks for; empty: no field.
 std::string cache_control(const names::CachePolicy& policy) {
@@ -102,32 +83,22 @@ struct Files::Core : std::enable_shared_from_this<Core> {
   }
 
   void answer(const ExchangePtr& exchange) {
-    const auto& head = exchange->head();
-    if (head.count(Field::host) != 1) return refuse(*exchange, Status::bad_request, "a request names its Host exactly once");
-    const std::string_view host(head[Field::host].data(), head[Field::host].size());
-    const std::string_view target(head.target().data(), head.target().size());
+    std::shared_ptr<const names::Tenants> loaded;
+    if (!unless_stopped([&] { loaded = tenants(); })) return try_again(*exchange, "the server is stopping");
+    auto target = read_target(*exchange, std::move(loaded));
+    if (!target) return;
 
     Asked asked;
     asked.exchange = exchange;
-    asked.head_only = head.method() == Verb::head;
-    const auto question = target.find('?');
-    if (question != std::string_view::npos) asked.query = target.substr(question);
-    try {
-      asked.path = names::normalise_path(target.substr(0, question));
-    } catch (const names::BadPath& why) {
-      return refuse(*exchange, Status::bad_request, why.what());
-    }
-
-    std::shared_ptr<const names::Tenants> loaded;
-    if (!unless_stopped([&] { loaded = tenants(); })) return try_again(*exchange, "the server is stopping");
-    if (!loaded) return try_again(*exchange, "the server is starting");
-    const auto tenant = loaded->hosts.select(host);
-    if (!tenant) return refuse(*exchange, Status::misdirected_request, "this host is not served here");
-    asked.inherit = loaded->records.at(*tenant).cache;
+    asked.head_only = exchange->head().method() == Verb::head;
+    asked.path = std::move(target->path);
+    asked.query = std::move(target->query);
+    asked.inherit = target->record->cache;
 
     const auto path = asked.path;
     const bool asking = unless_stopped([&] {
-      names.lookup(*tenant, path, executor, [self = shared_from_this(), asked = std::move(asked)](names::Lookup found) { self->looked_up(asked, found); });
+      names.lookup(target->tenant, path, executor,
+                   [self = shared_from_this(), asked = std::move(asked)](names::Lookup found) { self->looked_up(asked, found); });
     });
     if (!asking) try_again(*exchange, "the server is stopping");
   }
@@ -161,7 +132,7 @@ struct Files::Core : std::enable_shared_from_this<Core> {
     }
     Headers fields;
     fields.set(Field::content_type, entry.media_type);
-    fields.set(Field::etag, "\"" + dannan::encoding::hex(entry.content.id) + "\"");
+    fields.set(Field::etag, entity_tag(entry));
     if (const auto cache = cache_control(entry.cache.inherit ? asked.inherit : entry.cache); !cache.empty()) fields.set(Field::cache_control, cache);
     const auto length = entry.content.length;
     if (asked.head_only || length == 0) return begin(asked.exchange, std::move(fields), length, nullptr);
