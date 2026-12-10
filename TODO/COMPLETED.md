@@ -2,7 +2,21 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-10: the namespace per tenant, and the loader's refused open
 
+Handoff. Next is GET and HEAD (ACTIVE.md, "Next, in order").
+
+- A defect in the tenant loader, found by reading and proven by
+  `LoadsASpaceThatIsOpenAlready`: an open that passed its deadline but
+  landed made every later open refused ("is open already"), so the loader
+  retried for ever. A refused open is now settled by trying a watch, which
+  Dagda places only on a space open here (`names/adopt.h`).
+- `names::Namespace`: a space per tenant opened, counted and followed;
+  lookup by the index rule, put under the entries_max guard, remove,
+  listing. Wired into `aonbharrd`; nothing serves it over HTTP yet.
+- Gate: release build and suite on saturn. With a stub and no loader fix,
+  17 new tests failed and the 63 others passed; with both, 80 of 80.
+  Not run: the sanitizers (hosted CI's), and `aonbharrd` on the cluster.
 
 ## 2026-12-08: Dagda 0.8.2 pinned
 

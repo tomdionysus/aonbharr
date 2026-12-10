@@ -8,9 +8,9 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 **State.** Steps 0 and 1 are done. Step 2 has the path normaliser, the
 fuzz harness, the entry and tenant record codecs, the host table, read
-plan and scope rule, and the tenant loader wired into the root
+plan and scope rule, and the tenant loader and the namespace wired into the root
 (`aonbharr/names/`, `aonbharr/fuzz/`). Dannan 0.14.1 and Dagda 0.8.2 are
-linked as installed packages, with no fetch, 63 of 63 tests; all on
+linked as installed packages, with no fetch, 80 of 80 tests; all on
 `develop`, pushed to `forge` and `origin`. Tom (2026-12-07): carry on
 autonomously, commit and push as necessary. `build/remote.sh` exits 0
 on a failed build: read the log's `PASSED` line.
@@ -21,8 +21,10 @@ Dannan, Ilmarinen, Dagda and Manannan first. The pinned headers read for
 the loader are extracted under `build/ref/`.
 
 **Resumed** (Tom, directly, 2026-12-10): carry on autonomously, commit and
-push as necessary, and ask him interactively. In hand: Step 2's namespace
-per tenant, its design read against Dagda 0.8.2, no code written yet.
+push as necessary, and ask him interactively. The namespace per tenant
+(`names/namespace.{h,cpp}`, the namespace note's "The namespace
+component") is done and wired into the root; nothing serves it over HTTP
+yet. In hand: GET and HEAD.
 
 **The crypto update, and Step 2 between repins** (Tom, 2026-12-08).
 Step 2 builds on Dannan 0.14.1 and Dagda 0.8.2 until Dannan 0.15.0 is
@@ -47,12 +49,9 @@ all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5
 
 **Next, in order.**
 
-1. Step 2's next piece, the namespace per tenant: entries read and
-   written in each tenant's space (the namespace note's "Reads, writes
-   and bounds"), then GET and HEAD, the upload API, and the rest of
-   Step 2's list below. A writer of the tenants' records
-   reaches a space the loader has opened by id, never a second open (the
-   note's "One open per node").
+1. GET and HEAD of a whole entry from the namespace, then the upload API,
+   and the rest of Step 2's list below. Where a whole body needs D3's
+   file or object source, that part waits for Dannan.
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 
@@ -142,6 +141,13 @@ D1's design note.
   name, default `index.html`, 301 to add the slash, no listings);
   Last-Modified is the upload's acceptance time; the entry bound is a
   per-node guard; tenant ids are Aonbharr's own text in Lugh's path scopes.
+- **A refused open is settled by the watch** (2026-12-10): Dagda closes no
+  space and opens each once on a node, and an open past its deadline may
+  have landed, so a space that takes a watch is open and is adopted. No
+  state of ours has to remember it.
+- **The namespace moves its own view** (2026-12-10): a watch notice costs
+  a local head read before the count follows, since Dagda's contract does
+  not say a peer's commit moves the view a plain `get` answers from.
 - **The path normal form decodes every escape of a character that may
   stand raw**, not only unreserved ones (2026-12-07, within Tom's design
   note): `/a%3Ab` and `/a:b` name one resource to any client, so they are
