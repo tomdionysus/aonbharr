@@ -1,6 +1,6 @@
 # Aonbharr - Active Work
 
-Last updated: 2026-12-08. `COMPLETED.md` is the record. The specification
+Last updated: 2026-12-10. `COMPLETED.md` is the record. The specification
 is [`2026-12-06-spec.md`](2026-12-06-spec.md); the asks of the other
 projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
@@ -20,20 +20,22 @@ every node; everyone else sizes `-j` to 2 or waits in the queue, with
 Dannan, Ilmarinen, Dagda and Manannan first. The pinned headers read for
 the loader are extracted under `build/ref/`.
 
-**Paused** (Tom, relayed by the coordinator, 2026-12-08): stopped at a
-clean point, nothing running, no claims or waits held. Resume only when
-the coordinator says so. Stopped after the Dagda 0.8.2 gate, before
-any Step 2 code. Next on resuming: Dannan 0.15.0's repin if it has
-landed (fixing only what it breaks, and dropping Aonbharr's own OpenSSL
-lookup); otherwise Step 2's namespace per tenant, from the namespace
-note's "Reads, writes and bounds".
+**Resumed** (Tom, directly, 2026-12-10): carry on autonomously, commit and
+push as necessary, and ask him interactively. In hand: Step 2's namespace
+per tenant, its design read against Dagda 0.8.2, no code written yet.
 
 **The crypto update, and Step 2 between repins** (Tom, 2026-12-08).
-Dagda 0.8.2 is pinned exactly and gated: 63 of 63 on saturn, linking
-`libdagda.so.0.8.2`. Step 2 resumes on Dannan 0.14.1 and Dagda 0.8.2
-until Dannan 0.15.0 lands; then that repin comes first, fixing only what
-it breaks, then each following Dagda release as it lands. Don't build on
-neptune while it keeps Dagda 0.7.1 (the coordinator).
+Step 2 builds on Dannan 0.14.1 and Dagda 0.8.2 until Dannan 0.15.0 is
+tagged and on apt; then that repin comes first, fixing only what it
+breaks, then each following Dagda release as it lands. Don't build on
+neptune while it keeps Dagda 0.7.1 (the coordinator). The release gates
+of Ilmarinen, Lugh and Dagda go ahead in the cluster queue.
+
+**Known of the Dannan 0.15.0 repin** (the coordinator, 2026-12-10).
+`steady_time_source()`, `system_wall_clock()` and the defaults that used
+them are gone (b4f9240): the root builds `SteadyTimeSource` and
+`SystemWallClock` and hands them in, and an options clock left null
+throws. A cleanly stopped peer reads whole, not minority (237b3f2).
 
 **Found, for the Dannan 0.15.0 repin.** Aonbharr finds and links OpenSSL itself
 (`find_package(OpenSSL 3)`, `OpenSSL::SSL` and `OpenSSL::Crypto` in
