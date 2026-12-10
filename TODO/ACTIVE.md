@@ -6,39 +6,42 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
-**State.** Steps 0 and 1 are done. Step 2 has the path normaliser, the
-fuzz harness, the entry and tenant record codecs, the host table, read
-plan and scope rule, and the tenant loader and the namespace wired into the root
-(`aonbharr/names/`, `aonbharr/fuzz/`). Dannan 0.14.1 and Dagda 0.8.2 are
-linked as installed packages, with no fetch; all on `develop`, pushed to `forge` and `origin`. Tom (2026-12-07): carry on
-autonomously, commit and push as necessary. `build/remote.sh` exits 0
-on a failed build: read the log's `PASSED` line.
+**State.** Steps 0 and 1 are done. Of Step 2, done and gated (165 of 165,
+2026-12-10): the path normaliser, the fuzz harness, the entry and tenant
+record codecs, the host table, read plan and scope rule, the tenant loader
+and the namespace, both wired into the root; GET and HEAD of a whole entry
+(`serve/files`), and uploads and deletes within one extent
+(`serve/uploads`), which the root does not construct yet (Decisions, "No
+listener until the root is complete"). Dannan 0.14.1 and Dagda 0.8.2 are
+linked as installed packages. `build/remote.sh` exits 0 on a failed build:
+read the log's `PASSED` line.
+
+Tom, directly (2026-12-10): carry on autonomously, commit and push as
+necessary, and ask him interactively.
 
 Tom, through the coordinator (2026-12-07): Tir ML keeps 1 core on
 every node; everyone else sizes `-j` to 2 or waits in the queue, with
-Dannan, Ilmarinen, Dagda and Manannan first. The pinned headers read for
-the loader are extracted under `build/ref/`.
+Dannan, Ilmarinen, Dagda and Manannan first.
 
-**Resumed** (Tom, directly, 2026-12-10): carry on autonomously, commit and
-push as necessary, and ask him interactively. The namespace per tenant
-(`names/namespace.{h,cpp}`, the namespace note's "The namespace
-component") is done and wired into the root.
-
-GET and HEAD of a whole entry are done (`serve/files.{h,cpp}`); the root
-does not construct them yet (Decisions, "No listener until the root is
-complete").
-
-The upload API within one extent is done (`serve/uploads.{h,cpp}`, with
-`upload_key`, `media_type`, `digest`, `spool` and `request` beside it; spec
-5.4, the namespace note's "Upload"). The root does not construct it either.
 Not covered by a test: an unfinished commit being tried again. Nothing in the
 simulated cluster was found that makes a commit not finish after a write that
 met its copies.
 
 **In hand: the operating parts** (the namespace note's "Operating"), tests
-first, red before green: the operations server and its `/api/v1/` (a tenant's
-paths listed under its key, and the OpenAPI document), readiness, drain, then
-the root whole. The access log waits on D13.
+first, red before green.
+
+- In the tree, uncommitted, never compiled: tests and stubs for the
+  namespace's observer, `names/paths_health` and `serve/paths_api` (the
+  listing and the OpenAPI document); `lines`, `refuse_key` and `version_of`
+  moved from `uploads.cpp` to `serve/request`, and the key fixtures to
+  `test/fixtures/keys.h`. The stubs: `Namespace` keeps the observer and never
+  calls it, `PathsHealth::judge` returns not ready with no reason, `PathsApi`
+  adds no routes and its document is empty.
+- Next: the red run (waiting in the queue for 2 cores on any Pi), the real
+  code, the green run, commit code and records apart, push.
+- Then: the cursor's fuzz target, `aonbharr.uploads` and `aonbharr.serve`
+  readiness, the two servers and the drain order, then the root whole. The
+  access log waits on D13.
 
 basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
 is reopened only its command line works. If the session ends, so does any
@@ -174,6 +177,11 @@ wait for Step 4 and prove Step 2 on the simulated cluster only.
 - **A tenant that cannot be read makes a node degraded, not not ready, once
   the node has been ready** (2026-12-10): a new tenant is opened on every
   node at once, and would otherwise take them all out of DNS.
+- **The listing names its tenant in the path and lists under a directory**
+  (2026-12-10): `GET /api/v1/tenants/{tenant}/paths?under=/docs/&after=`.
+  The operations server's Host names no tenant; and a bare prefix `/site`
+  would reach `/sites`, past what a scope covers. An unknown tenant is
+  answered as a key that opens nothing, so tenants cannot be found by asking.
 - **A DELETE of nothing is a 200** (2026-12-10), so that a client repeating
   one whose answer it lost is not told 404.
 - **An upload past the tenant's entry bound is a 507** (2026-12-10),
