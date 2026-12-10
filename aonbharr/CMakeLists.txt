@@ -11,6 +11,7 @@
 # The server, linked into aonbharrd and the tests; static, as no other program links it.
 add_library(aonbharr STATIC
   names/entry.cpp
+  names/namespace.cpp
   names/path.cpp
   names/route.cpp
   names/tenant.cpp
