@@ -38,22 +38,22 @@ settled with Dagda 2026-12-10). In order, tests first, red before green:
    place, uncommitted and not yet compiled, with the realm a 401 must carry
    in `serve/files.cpp` (a commit of its own). A wait for 2 cores is queued
    for the green run, 141 tests expected.
-4. The PUT and the DELETE (the note's "The PUT"): `serve/uploads.h` is
-   written, uncommitted and not in the build. Being written while the cores
-   are awaited (Tom, through the coordinator, 2026-12-10: do whatever can be
-   done meanwhile), to go red in the run that shows the keys green. Each is
-   a commit of its own:
-   - `PathWrite::replaced`, from `Namespace::write()`'s `held`, for 201 or
-     200; its test beside `ARemovedPathIsAbsentAndCanBeWrittenAgain`.
-   - `serve/request.{h,cpp}`: the Host, path and tenant of a request and the
-     plain answers, out of `serve/files.cpp`, for both handlers.
-   - `test/fixtures/serving.h`: the HTTP server over memory connections, out
-     of `serve_files_test.cpp`, for both tests. The upload's adds the
-     simulated disk, worker pool and spool as `serve_spool_test.cpp` makes
-     them, and Dannan's `SteppedWall`.
-   - `serve_uploads_test.cpp` against a stub, then `serve/uploads.cpp`. The
-     media type is checked before the body by encoding the entry with an id
-     of zeros.
+4. The PUT and the DELETE (the note's "The PUT"): written, uncommitted and
+   never compiled (2026-12-10), for the same run: the keys, the 401 and
+   everything before should pass, and only `ServeUploads` and
+   `NamesNamespace.APutSaysWhetherItReplacedWhatThePathHeld` fail. Each a
+   commit of its own:
+   - `PathWrite::replaced` and its test. The field is there and not set:
+     `Namespace::write()`'s `held` gives it, through `commit()`.
+   - `serve/request.{h,cpp}`, out of `serve/files.cpp`, with
+     `test/fixtures/serving.h`, out of `serve_files_test.cpp`.
+   - `serve_uploads_test.cpp` against a stub `serve/uploads.cpp` that answers
+     500. The real code goes to `build/uploads-real.cpp` until the red run.
+     The media type is checked before the body by encoding the entry with
+     an id of zeros.
+   - Not covered by a test: an unfinished commit being tried again. Nothing
+     in the simulated cluster was found that makes a commit not finish after
+     a write that met its copies.
 
 `Objects::write` answers with the copies' evidence at `ack_level`
 (persisted, replicated, durable) and throws past one extent.
@@ -181,6 +181,9 @@ D1's design note.
 - **An upload holds memory only while it is written, 4 at once, and only an
   unfinished commit is tried again** (2026-12-10): an object is up to
   16 MiB (law 4), and a write short of its copies is the client's to repeat.
+- **The spool's principal carries the tenant** (2026-12-10):
+  `<tenant>/key:<id>`, as key ids are a tenant's own, and two tenants' keys
+  of one name must not share a bound.
 - **A DELETE of nothing is a 200** (2026-12-10), so that a client repeating
   one whose answer it lost is not told 404.
 - **An upload past the tenant's entry bound is a 507** (2026-12-10),
