@@ -37,9 +37,11 @@ first, red before green.
   `test/fixtures/keys.h`. The stubs: `Namespace` keeps the observer and never
   calls it, `PathsHealth::judge` returns not ready with no reason, `PathsApi`
   adds no routes and its document is empty; `serve/listing_query` (the
-  query's parser, with its fuzz target `listing`) returns no directory.
+  query's parser, with its fuzz target `listing`) returns no directory;
+  `serve/spool_opener` (empties the spool until it succeeds, for the check
+  `aonbharr.uploads`) starts nothing. The root sets `aonbharr.paths`.
 - The real code is written, never compiled, in `build/next/`:
-  `paths_api.cpp`, `listing_query.cpp` and `paths_health.cpp` replace the
+  `paths_api`, `listing_query`, `paths_health` and `spool_opener` replace the
   stubs of those names after the red run, and the namespace calls its
   observer at the end of `publish_states()`.
 - Next: the red run (waiting in the queue for 2 cores on any Pi), the real
