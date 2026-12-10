@@ -12,8 +12,9 @@
 // collaborators, and each is stopped here, in reverse order of its making.
 //
 // The skeleton serves nothing yet: its readiness check `aonbharr.serve` says so, and the node joins
-// its cluster, opens its store and loads the tenants (`aonbharr.tenants`). It refuses to start when a linked library is not the version
-// its headers say (aonbharr/node/versions.h).
+// its cluster, opens its store, loads the tenants (`aonbharr.tenants`) and follows their paths. It
+// refuses to start when a linked library is not the version its headers say
+// (aonbharr/node/versions.h).
 
 #include <cstdio>
 #include <exception>
@@ -21,6 +22,7 @@
 #include <string>
 #include <utility>
 
+#include "aonbharr/names/namespace.h"
 #include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/node/settings.h"
 #include "aonbharr/node/versions.h"
@@ -67,27 +69,35 @@ int main(int argc, char** argv) {
   std::unique_ptr<dagda::Node> store;
   spec.prepare = [&](dannan::Node& built) { store = std::make_unique<dagda::Node>(built.context(), std::move(store_options)); };
 
+  // Shared with the loader's observer, which may be running on another thread as the program stops.
+  std::shared_ptr<names::Namespace> paths;
   std::unique_ptr<names::TenantLoader> tenants;
 
   return dannan::supervise::run_node_program(argc, argv, spec, [&](dannan::supervise::Program& program) {
     auto& context = program.context();
     auto log = program.logger("aonbharr.node");
-    // Reverse order of making: the loader, then the store it reads.
+    // Reverse order of making: the loader, the namespace it tells, then the store both read.
     program.on_stop([&] {
       if (tenants) tenants->stop();
       tenants.reset();
+      if (paths) paths->stop();
+      paths.reset();
       if (store) store->stop();
       store.reset();
     });
     store->context().require_version(dagda::context_version);
     context.readiness().set(readiness_check, dannan::status::Health::not_ready, "nothing is served yet");
 
+    paths = std::make_shared<names::Namespace>(store->context(), context.time().executor(), context.time().source(), program.logger("aonbharr.names"),
+                                               names::NamespaceOptions{});
+
     // Not ready until the first whole load, nor while the records are over their bound; retrying
     // with a snapshot in force stays ready.
     context.readiness().set(tenants_check, dannan::status::Health::not_ready, "the tenants are not loaded yet");
     tenants = std::make_unique<names::TenantLoader>(store->context(), context.time().executor(), context.time().source(), program.logger("aonbharr.tenants"),
                                                     names::TenantLoaderOptions{},
-                                                    [&context](const names::LoaderState& state, std::shared_ptr<const names::Tenants> snapshot) {
+                                                    [&context, paths](const names::LoaderState& state, std::shared_ptr<const names::Tenants> snapshot) {
+                                                      if (snapshot) paths->follow(snapshot);
                                                       if (state.phase == names::LoaderPhase::over_bound)
                                                         context.readiness().set(tenants_check, dannan::status::Health::not_ready, state.why);
                                                       else if (snapshot)
