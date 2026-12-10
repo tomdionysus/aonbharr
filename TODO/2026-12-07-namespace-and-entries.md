@@ -2,8 +2,8 @@
 
 Design note, 2026-12-07, before any of Step 2 is written. It fixes how
 Aonbharr keeps tenants and paths in Dagda's register spaces (spec 5.1, 5.2,
-5.9) against Dagda 0.7.1 as pinned, and the two stored formats, versioned
-from 1. Decisions for Tom are at the end, each with a recommendation.
+5.9) against Dagda 0.7.1, re-read against 0.8.2 for the namespace
+component, and the two stored formats, versioned from 1. Decisions for Tom are at the end, each with a recommendation.
 
 ## What Dagda gives (0.7.1, `docs/guide/registers.md`)
 
@@ -28,7 +28,8 @@ from 1. Decisions for Tom are at the end, each with a recommendation.
   start and followed by watch and `changed()`.
 - `aonbharr.paths.<tenant id>`: one per tenant, key the path, value the
   entry. Opened at start for every tenant in the record set, and when a
-  tenant appears; closed when one is removed. All spaces use Dagda's
+  tenant appears; served no more when one is removed, though it stays open
+  on the node, as Dagda closes no space. All spaces use Dagda's
   `defaults()` (HLC, 30-day tombstone window, every node): an upload to a
   path removed within 30 days is an ordinary newer write.
 - A tenant id is `[a-z0-9-]{1,63}`, not starting or ending with `-`:
@@ -225,12 +226,50 @@ each new set of tenants.
   until the first publish, and not ready again while the loader is over
   its bound. Retrying with an earlier snapshot in force stays ready.
 - **One open per node.** Dagda opens a register space once on a node and
-  refuses a second open ("open already"); on a member the loader's open
-  is that one. A later writer of the records on the same node (the
-  admin API) does not open the space again: it reaches it by
-  `heads().id_of(tenants_space)` once the loader has opened it, or the
-  root opens the space and hands the id to both. Which, is settled with
-  that writer's design.
+  refuses a second open ("open already"), and an open that outlived its
+  deadline may still have landed. So a refused open is not the last word:
+  Dagda places a watch only on a space open here, so a component whose
+  open is refused tries the watch, and takes the space as open if it is
+  placed; otherwise the open failed and is retried. A later writer of the
+  records on the same node (the admin API) may therefore open the space
+  before or after the loader, or reach it by `heads().id_of(tenants_space)`.
+
+## The namespace component
+
+`names::Namespace`, one per node, built like the loader (the context, an
+executor, a `TimeSource`, its scoped logger `aonbharr.names`, its options)
+and handed each `Tenants` snapshot by the root. Class of work: control
+(law 1), as a lookup admits or refuses a request.
+
+- **A tenant's space** goes through: its turn, open, watch, converged head
+  read (from here lookups and listings are answered), a whole count of its
+  live paths (from here puts are too), then following. At most
+  `opening_max` (8) spaces open or count whole at once (law 4); one that
+  fails gives its turn up and retries by the loader's policy, still
+  serving if it was.
+- **Freshness.** A plain `get` answers from the view the last head read
+  left on this node; nothing in Dagda's 0.8.2 contract says a peer's commit
+  moves that view by itself. So a watch notice costs a `local` head read,
+  which asks no peer, then `changed()` from the counted head. A burst of
+  notices costs one pass. A `changed()` that cannot be answered is counted
+  again whole (discipline 1).
+- **The count** moves by live(after) minus live(before), live meaning
+  neither a tombstone nor expired. Only the number is kept, never the keys.
+- **A put** reads its path first. A path already live takes no place; a new
+  one takes a place before its commit, held until a count at or past the
+  commit's generation takes it in, so puts at once through one node cannot
+  pass the bound together. A commit that did not finish may yet land: the
+  answer is `unfinished`, and the uploader keeps its claim on the object.
+- **A removed tenant**: its watch and retry are withdrawn, completions
+  still to come no longer count, and the space's id is kept. If the tenant
+  returns, the space is watched, read and counted again, never reopened.
+- **A register that is not an entry**, or whose refs are not exactly its
+  entry's objects, is `refused` with why, never served and never absent.
+- **Every operation** has one deadline over all its store calls, and its
+  completion is posted to the caller's executor exactly once, answering
+  `unavailable` once the namespace is stopped.
+- **Lifecycle.** The root stops the loader, then the namespace, then the
+  store.
 
 ## Decided by Tom (2026-12-07)
 
