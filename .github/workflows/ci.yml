@@ -14,11 +14,10 @@
 name: CI
 
 on:
-  # Feature branches gate on the build nodes; markdown never builds.
+  # Develop and main only (Tom, 2026-12-10): feature branches gate on the build
+  # nodes, and a pull request runs nothing here. Markdown never builds.
   push:
     branches: [develop, main]
-    paths-ignore: ['TODO/**', 'docs/**', '**/*.md']
-  pull_request:
     paths-ignore: ['TODO/**', 'docs/**', '**/*.md']
 
 permissions:
