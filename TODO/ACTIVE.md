@@ -6,10 +6,11 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
-**State.** Steps 0 and 1 are done. Of Step 2, done and gated (193 of 193,
+**State.** Steps 0 and 1 are done. Of Step 2, done and gated (213 of 213,
 2026-12-10): the path normaliser, the fuzz harness, the entry and tenant
 record codecs, the host table, read plan and scope rule, the tenant loader
-and the namespace, both wired into the root; GET and HEAD of a whole entry
+and the namespace, both wired into the root; the command
+that adds a tenant and what takes its record up, wired too; GET and HEAD of a whole entry
 (`serve/files`), and uploads and deletes within one extent
 (`serve/uploads`), which the root does not construct yet (Decisions, "No
 listener until the root is complete"). Dannan 0.14.1 and Dagda 0.8.2 are
@@ -34,21 +35,10 @@ spool. Only `aonbharr.paths` is wired into the root.
   `aonbharr.serve`, and drains in the note's order. Its listeners' TLS
   algorithms come from Dannan 0.15.0's crypto suite, not from strings of
   ours. The access log waits on D13.
-- In progress, ahead of the listeners as it needs nothing of Dannan 0.15.0:
-  the command that writes a tenant and its first upload key (Decisions; the
-  namespace note, "The first tenants"). Written and wired into the root, in
-  the tree, not committed. The new tests were seen failing on stubs (21 of
-  213). With the code in, 211 of 213 passed; the two others were the tests'
-  mistakes about Dannan's and Dagda's contracts, both corrected:
-  `ServeNewTenant.GivesNoTokenWhereTheDiskFails` has passed since, and
-  `NamesTenantIntake.AFileGoesOnceItsNodeHoldsTheRecordAndThePeersFollow`
-  has not been run. The whole suite is running on jupiter
-  (`tenant-green2`); green, it is committed with its `LLMS.yaml` entry and
-  README section, and pushed.
-- Found while doing it: an upload's 201 can rest on an entry that one node
+- Found by the tenant command's tests: an upload's 201 can rest on an entry that one node
   alone holds (requests, G9). Dagda agrees and takes it to Tom; P3.3 waits
   on it.
-- After the tenant command: a test of a refused commit, by naming an object
+- Beside the root: a test of a refused commit, by naming an object
   no node holds (Dagda, from its code, not run). An unfinished one waits
   for a fault in `SimStore`, which Dagda has noted with G9.
 
@@ -89,8 +79,7 @@ all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5
 describes** (Tom, 2026-12-10, relayed by the coordinator). It is live on
 `develop` (d80ca19), for what that branch held then. It refers to documents
 and does not hold them; only what is built goes in; nothing private, and
-`x-` on a field of our own. The tenant command's entry is written, in the
-tree, for that command's commit. Open in it: `manifest` links for Dannan,
+`x-` on a field of our own. It holds the tenant command since. Open in it: `manifest` links for Dannan,
 Dagda and Manannan once theirs are live, and `checked_against` and
 `distribution` with the first release. The order is
 `/Users/tom/devroot/lir-develop-cluster/build/llms-yaml-order.md`; the check

@@ -2,6 +2,27 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-10: the first tenants, and LLMS.yaml
+
+Handoff. Next is the root whole (ACTIVE.md, "In hand").
+
+- `aonbharrd add-tenant` and the intake that writes what it leaves
+  (5da60aa), both in the root, with the README's section and the manifest's
+  entry.
+- Gate: release build and suite, Dannan 0.14.1 and Dagda 0.8.2. On stubs the
+  20 new tests and the extended settings test failed and 192 passed
+  (neptune). With the code, 211 of 213; the two others were wrong about what
+  the lower projects promise and were corrected, the code unchanged: a disk
+  that fails is a `runtime_error`, and a commit finishes once its own node
+  holds it. Then 213 of 213 (jupiter). Not run: the sanitizers (hosted
+  CI's), the libFuzzer binaries, the command on a real node.
+- No test has the store fail or refuse a write of the intake's: the
+  simulated store was found to have no way to do the first.
+- That second finding is Dagda's gap for us (requests, G9): P3.3 waits on it.
+- `LLMS.yaml` on GitHub's default branch (d80ca19), alone in its commit, as
+  Tom asked of every repository (relayed by the coordinator). It passes the
+  format's checker.
+
 ## 2026-12-10: the operating parts
 
 Handoff. Next is the root whole (ACTIVE.md, "In hand").
