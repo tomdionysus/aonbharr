@@ -6,7 +6,7 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
-**State.** Steps 0 and 1 are done. Of Step 2, done and gated (165 of 165,
+**State.** Steps 0 and 1 are done. Of Step 2, done and gated (193 of 193,
 2026-12-10): the path normaliser, the fuzz harness, the entry and tenant
 record codecs, the host table, read plan and scope rule, the tenant loader
 and the namespace, both wired into the root; GET and HEAD of a whole entry
@@ -27,27 +27,13 @@ Not covered by a test: an unfinished commit being tried again. Nothing in the
 simulated cluster was found that makes a commit not finish after a write that
 met its copies.
 
-**In hand: the operating parts** (the namespace note's "Operating"), tests
-first, red before green.
+**In hand: the root whole** (the namespace note's "Operating"), tests first,
+red before green. Its parts are in and gated: the check `aonbharr.paths`,
+the listing and the OpenAPI document (`serve/paths_api`), the spool's opener
+(`serve/spool_opener`) and the settings of the operations listener and the
+spool. Only `aonbharr.paths` is wired into the root.
 
-- In the tree, uncommitted, never compiled: tests and stubs for the
-  namespace's observer, `names/paths_health` and `serve/paths_api` (the
-  listing and the OpenAPI document); `lines`, `refuse_key` and `version_of`
-  moved from `uploads.cpp` to `serve/request`, and the key fixtures to
-  `test/fixtures/keys.h`. The stubs: `Namespace` keeps the observer and never
-  calls it, `PathsHealth::judge` returns not ready with no reason, `PathsApi`
-  adds no routes and its document is empty; `serve/listing_query` (the
-  query's parser, with its fuzz target `listing`) returns no directory;
-  `serve/spool_opener` (empties the spool until it succeeds, for the check
-  `aonbharr.uploads`) starts nothing. The root sets `aonbharr.paths`.
-- The real code is written, never compiled, in `build/next/`:
-  `paths_api`, `listing_query`, `paths_health`, `spool_opener` and `settings`
-  (`node/`: the operations listener and the spool's bounds) replace the
-  stubs of those names after the red run, and the namespace calls its
-  observer at the end of `publish_states()`.
-- Next: the red run (waiting in the queue for 2 cores on any Pi), the real
-  code, the green run, commit code and records apart, push.
-- Then the root whole: it makes the spool and its opener, Files, Uploads,
+- Next: the root whole. It makes the spool and its opener, Files, Uploads,
   PathsApi and the two servers, sets `aonbharr.uploads` and
   `aonbharr.serve`, and drains in the note's order. Its listeners' TLS
   algorithms come from Dannan 0.15.0's crypto suite, not from strings of
@@ -83,7 +69,7 @@ all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5
 
 **Next, in order.**
 
-1. The operating parts above, then the rest of Step 2's list below. Where a
+1. The root above, then the rest of Step 2's list below. Where a
    whole body needs D3's file or object source, that part waits for Dannan.
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
@@ -98,7 +84,9 @@ all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5
    path before the tag, the LLMS.yaml session after the commit. Standing:
    it changes in the same commit as anything it describes, and schema
    ideas go to the LLMS.yaml session by message (its repository is
-   public: nothing private), with `x-` on a field of our own meanwhile.
+   public: nothing private), with `x-` on a field of our own meanwhile. Write it to format 0.7.0 or later
+   (project links, `checked_against`, a checker): the order's last section
+   and `/Users/tom/devroot/LLMS.yaml/docs/specification.md`, 5.6.
 
 **Standing: before every release, `LLMS.yaml`** (Tom, 2026-12-10, relayed
 by the coordinator): "Before any release, LLMS.yaml MUST be updated and

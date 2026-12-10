@@ -2,6 +2,24 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-10: the operating parts
+
+Handoff. Next is the root whole (ACTIVE.md, "In hand").
+
+- The check `aonbharr.paths` (1447f8b), in the root; the listing of a
+  tenant's paths with its OpenAPI document (773d2c4), the spool's opener
+  (edcf524) and the operations and spool settings (f081ead), which nothing
+  in `aonbharrd` uses yet. The key's answer moved to a shared file (04d47e4).
+- Gate: release build and suite on venus. Against stubs 30 tests failed and
+  163 passed. The four of the spool's opener had failed for a fault of their
+  fixture (a pool whose reserves held back every thread); with it put right,
+  three failed against an opener that starts nothing, and the fourth, that
+  it starts once, has been seen failing only for the fixture. Their retries
+  first ran on a clock that never woke them, so `StopsTrying` proved
+  nothing; on a stepped clock both hold. Then 193 of 193. The suite ran on
+  the last commit's tree, not on each of the five. Not run: the sanitizers
+  (hosted CI's), the libFuzzer binaries, a real client.
+
 ## 2026-12-10: the upload API within one extent
 
 Handoff. Next is the operating parts (ACTIVE.md, "In hand").
