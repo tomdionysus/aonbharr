@@ -19,6 +19,12 @@
 //     copies) is built.
 //   https.listen.address, https.listen.port (default 443), https.tls.certificate, https.tls.key,
 //     https.tls.ca: the HTTPS listener, named as Dannan's helper names every listener.
+//   operations.listen.address (default 127.0.0.1), operations.listen.port (default 8443), operations.tls.certificate,
+//     operations.tls.key, operations.tls.ca: the listener of /health and /api/v1/, apart from the
+//     tenants' files so that it takes no path from them.
+//   spool.path (default "spool" under the node's state directory), spool.limit (default 1 GiB),
+//     spool.principal_limit (default 256 MiB, or the limit if that is less): where uploads wait, and
+//     the most they hold, in all and for one principal. Neither may be under one whole upload.
 //
 // The Dagda store is the stack's (its state in "dagda" under the node's state directory, its key
 // derived from the cluster key, heads on). Every refusal is a dannan::config::ConfigError naming
@@ -27,6 +33,7 @@
 #include <cstdint>
 #include <string_view>
 
+#include "aonbharr/serve/spool.h"
 #include "dagda/node.h"
 #include "dannan/config/config.h"
 #include "dannan/node.h"
@@ -38,9 +45,15 @@ inline constexpr std::string_view settings_prefix = "AONBHARR";
 // Read when no file is named and it exists.
 inline constexpr const char* default_config = "/etc/aonbharr/config.yaml";
 inline constexpr uint16_t https_default_port = 443;
+// Loopback, so that it is reached from outside the node only where an operator says so.
+inline constexpr const char* operations_default_address = "127.0.0.1";
+inline constexpr uint16_t operations_default_port = 8443;
+inline constexpr uint64_t spool_default_bytes = uint64_t{1} << 30;
+inline constexpr uint64_t spool_principal_default_bytes = uint64_t{256} << 20;
 
 struct NodeSettings {
   dannan::supervise::ListenerSettings https;
+  dannan::supervise::ListenerSettings operations;
 };
 
 // Adds Aonbharr's own settings to the helper's reader.
@@ -59,5 +72,8 @@ NodeSettings node_settings(const dannan::config::Settings& settings);
 
 // The node's Dagda store, as the header says.
 dagda::NodeOptions store_options(const dannan::config::Settings& settings, const dannan::NodeConfig& node);
+
+// The spool uploads wait in, as the header says; `extent_bytes` is the store's, the largest upload.
+serve::SpoolOptions spool_options(const dannan::config::Settings& settings, const dannan::NodeConfig& node, uint64_t extent_bytes);
 
 }  // namespace aonbharr::node
