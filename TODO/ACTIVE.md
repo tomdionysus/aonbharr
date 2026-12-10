@@ -201,6 +201,14 @@ wait for Step 4 and prove Step 2 on the simulated cluster only.
   The operations server's Host names no tenant; and a bare prefix `/site`
   would reach `/sites`, past what a scope covers. An unknown tenant is
   answered as a key that opens nothing, so tenants cannot be found by asking.
+- **A spool that cannot be emptied is tried again, 1 s to 60 s apart, for
+  ever** (2026-12-10): nothing else would try, and a disk put right should
+  need no restart. The node is degraded meanwhile, and still serves files.
+- **No spool bound may be under one extent** (2026-12-10): an upload of one
+  would never be admitted. The extent is the store's figure, handed in.
+- **The listeners' TLS algorithms come from Dannan's crypto suite**
+  (2026-12-10), so they wait for 0.15.0: names of our own would be a second
+  statement of P0's policy.
 - **A DELETE of nothing is a 200** (2026-12-10), so that a client repeating
   one whose answer it lost is not told 404.
 - **An upload past the tenant's entry bound is a 507** (2026-12-10),
