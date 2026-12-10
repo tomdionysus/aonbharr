@@ -2,6 +2,23 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-10: the upload API within one extent
+
+Handoff. Next is the operating parts (ACTIVE.md, "In hand").
+
+- Uploads and deletes over HTTP (219a182): upload keys (729f9b3), a put that
+  says whether it replaced (915193b), the media type's grammar (d7195fc),
+  the request reader and the test server shared with GET (075128f), and the
+  realm a 401 must name (05fd078). Nothing constructs them in `aonbharrd`.
+- Gate: release build and suite on jupiter. Against stubs the 9 key tests,
+  then the 21 upload tests and the one for a replaced path failed, with the
+  141 others passing. The first run of the code aborted: the upload took a
+  `Content-Type` that is no media type, as the entry codec checks only its
+  characters, and waited for the body. With the grammar checked, 165 of
+  165. The suite ran on the last commit's tree, not on each of the six.
+  Not run: the sanitizers (hosted CI's), the libFuzzer binaries, a real
+  client.
+
 ## 2026-12-10: the spool, and hosted CI passing
 
 Handoff. Next is the upload keys' green run (ACTIVE.md, "In hand: the

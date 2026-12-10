@@ -28,37 +28,17 @@ GET and HEAD of a whole entry are done (`serve/files.{h,cpp}`); the root
 does not construct them yet (Decisions, "No listener until the root is
 complete").
 
-**In hand: the upload API** (spec 5.4; the namespace note's "Upload",
-settled with Dagda 2026-12-10). In order, tests first, red before green:
+The upload API within one extent is done (`serve/uploads.{h,cpp}`, with
+`upload_key`, `media_type`, `digest`, `spool` and `request` beside it; spec
+5.4, the namespace note's "Upload"). The root does not construct it either.
+Not covered by a test: an unfinished commit being tried again. Nothing in the
+simulated cluster was found that makes a commit not finish after a write that
+met its copies.
 
-1. The digest sent with an upload (`serve/digest.{h,cpp}`): done.
-2. The spool (`serve/spool.{h,cpp}`): done.
-3. Upload keys (`serve/upload_key.{h,cpp}`, the note's "Upload keys"): the
-   tests were watched failing on jupiter (2026-12-10). The real code is in
-   place, uncommitted and not yet compiled, with the realm a 401 must carry
-   in `serve/files.cpp` (a commit of its own). A wait for 2 cores is queued
-   for the green run, 141 tests expected.
-4. The PUT and the DELETE (the note's "The PUT"): written, uncommitted and
-   never compiled (2026-12-10), for the same run: the keys, the 401 and
-   everything before should pass, and only `ServeUploads` and
-   `NamesNamespace.APutSaysWhetherItReplacedWhatThePathHeld` fail. Each a
-   commit of its own:
-   - `PathWrite::replaced` and its test. The field is there and not set:
-     `Namespace::write()`'s `held` gives it, through `commit()`.
-   - `serve/request.{h,cpp}`, out of `serve/files.cpp`, with
-     `test/fixtures/serving.h`, out of `serve_files_test.cpp`.
-   - `serve_uploads_test.cpp` against a stub `serve/uploads.cpp` that answers
-     500. The real code goes to `build/uploads-real.cpp` until the red run.
-     The media type is checked before the body by encoding the entry with
-     an id of zeros.
-   - Not covered by a test: an unfinished commit being tried again. Nothing
-     in the simulated cluster was found that makes a commit not finish after
-     a write that met its copies.
-
-`Objects::write` answers with the copies' evidence at `ack_level`
-(persisted, replicated, durable) and throws past one extent.
-`Exchange::read_body(room)` gives the body in pieces with backpressure,
-and the route's `body_limit` answers 413; its `idle` is 30 s.
+**In hand: the operating parts** (the namespace note's "Operating"), tests
+first, red before green: the operations server and its `/api/v1/` (a tenant's
+paths listed under its key, and the OpenAPI document), readiness, drain, then
+the root whole. The access log waits on D13.
 
 basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
 is reopened only its command line works. If the session ends, so does any
@@ -88,11 +68,8 @@ all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5
 
 **Next, in order.**
 
-1. The upload API (spec 5.4, the namespace note's "Upload"), then the
-   rest of Step 2's list below. Where a whole body needs D3's
-   file or object source, that part waits for Dannan.
-   Designed and not written (the namespace note's "Operating"): the two
-   servers, readiness, drain and the access log, which waits on D13.
+1. The operating parts above, then the rest of Step 2's list below. Where a
+   whole body needs D3's file or object source, that part waits for Dannan.
 2. Bind the RFC 9110 tables to `Exchange::serve()` and `evaluate()` when
    Dannan's D3 design note fixes their signatures (Dannan says when).
 
@@ -187,6 +164,8 @@ wait for Step 4 and prove Step 2 on the simulated cluster only.
 - **An upload holds memory only while it is written, 4 at once, and only an
   unfinished commit is tried again** (2026-12-10): an object is up to
   16 MiB (law 4), and a write short of its copies is the client's to repeat.
+- **A version's stamp is a string in JSON** (2026-12-10): it is past the
+  whole numbers a JSON reader keeps exactly.
 - **The spool's principal carries the tenant** (2026-12-10):
   `<tenant>/key:<id>`, as key ids are a tenant's own, and two tenants' keys
   of one name must not share a bound.
