@@ -18,6 +18,7 @@ add_library(aonbharr STATIC
   names/tenant_loader.cpp
   node/settings.cpp
   node/versions.cpp
+  serve/files.cpp
   version.cpp
 )
 target_include_directories(aonbharr
