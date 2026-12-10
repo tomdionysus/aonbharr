@@ -10,8 +10,7 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 fuzz harness, the entry and tenant record codecs, the host table, read
 plan and scope rule, and the tenant loader and the namespace wired into the root
 (`aonbharr/names/`, `aonbharr/fuzz/`). Dannan 0.14.1 and Dagda 0.8.2 are
-linked as installed packages, with no fetch, 111 of 111 tests; all on
-`develop`, pushed to `forge` and `origin`. Tom (2026-12-07): carry on
+linked as installed packages, with no fetch; all on `develop`, pushed to `forge` and `origin`. Tom (2026-12-07): carry on
 autonomously, commit and push as necessary. `build/remote.sh` exits 0
 on a failed build: read the log's `PASSED` line.
 
@@ -25,26 +24,21 @@ push as necessary, and ask him interactively. The namespace per tenant
 (`names/namespace.{h,cpp}`, the namespace note's "The namespace
 component") is done and wired into the root.
 
-GET and HEAD of a whole entry are done (`serve/files.{h,cpp}`); the root does not construct them yet (Decisions, "No listener
-until the root is complete"). We hold no cores.
+GET and HEAD of a whole entry are done (`serve/files.{h,cpp}`); the root
+does not construct them yet (Decisions, "No listener until the root is
+complete").
 
 **In hand: the upload API** (spec 5.4; the namespace note's "Upload",
 settled with Dagda 2026-12-10). In order, tests first, red before green:
 
 1. The digest sent with an upload (`serve/digest.{h,cpp}`): done.
-2. The spool (`serve/spool.{h,cpp}`): 20 tests watched failing against a
-   stub on jupiter (2026-12-10), the 111 others passing. The real code is in
-   place, uncommitted, not yet compiled.
-3. Upload keys (`serve/upload_key.{h,cpp}`, the note's "Upload keys"):
-   interface, tests and fuzz target written, `upload_key.cpp` a stub; the real
-   one is `build/upload_key-real.cpp`. A wait for 2 cores is queued for the run
-   that shows the spool green and the keys red. `serve_files_test.cpp` now asks
-   for a realm with a 401, and `serve/files.cpp` still sends none: fix it with
-   the keys, in a commit of its own (line 159).
+2. The spool (`serve/spool.{h,cpp}`): done.
+3. Upload keys (`serve/upload_key.{h,cpp}`, the note's "Upload keys"): the
+   tests were watched failing on jupiter (2026-12-10). The real code is in
+   place, uncommitted and not yet compiled, with the realm a 401 must carry
+   in `serve/files.cpp` (a commit of its own). A wait for 2 cores is queued
+   for the green run, 141 tests expected.
 4. The PUT and the DELETE (the note's "The PUT"): designed, not written.
-
-ci.yml no longer runs on pull requests (uncommitted, goes with the next code
-push, once the run for `dbb1a1d` has ended: the coordinator wants its result).
 
 `Objects::write` answers with the copies' evidence at `ack_level`
 (persisted, replicated, durable) and throws past one extent.
