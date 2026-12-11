@@ -22,6 +22,7 @@ add_executable(aonbharr_tests
   rfc9110_tables_test.cpp
   serve_digest_test.cpp
   serve_drain_test.cpp
+  serve_fairness_test.cpp
   serve_files_test.cpp
   serve_listing_query_test.cpp
   serve_media_type_test.cpp
