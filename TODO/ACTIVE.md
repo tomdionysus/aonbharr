@@ -29,21 +29,6 @@ the listing and the OpenAPI document (`serve/paths_api`), the spool's opener
 (`serve/spool_opener`) and the settings of the operations listener and the
 spool.
 
-- In the tree, not committed, each its own commit once the whole suite has
-  passed with them (214 of 214 before the root changed, venus):
-  1. `NamesNamespace.AnEntryWhoseObjectNoNodeHoldsIsNotCommitted`: a commit
-     Dagda refuses changes no path and gives its place back. It passed at
-     first, as the code did this already. An unfinished commit still waits
-     for a fault in `SimStore`, which Dagda has noted with G9.
-  2. The spool, its opener and `aonbharr.uploads` in the root, its settings
-     read before a node is built: a bound under one upload exits 2 naming
-     it (the test seen red, then green).
-  3. Not written yet, test first: a node with no key custody exits 1 from
-     Dagda at its start. It needs one, so `node::require_node` is to refuse
-     it, exit 2, naming `cluster.custody.passphrase_env` and
-     `cluster.custody.credential`; `NodeConfig::custody` says whether one
-     was given. The README and `docs/` say nothing of custody or
-     `--init-custody` yet.
 - Next: the root whole: Files, Uploads, PathsApi and the two servers,
   `aonbharr.serve`, and the drain in the note's order. Its listeners' TLS
   algorithms come from Dannan 0.15.0's crypto suite, not from strings of

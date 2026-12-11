@@ -2,6 +2,24 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-11: the spool in the root, and custody as a setting
+
+Handoff. Next is the root whole (ACTIVE.md, "In hand").
+
+- A test that a commit the store refuses changes no path and gives its place
+  back. It passed at first: the code did this already. An unfinished commit
+  has no test, as `SimStore` cannot leave one so (noted by Dagda with G9).
+- The spool, its opener and the check `aonbharr.uploads` in the root.
+- A node without key custody is refused by its settings, exit 2. Found by
+  running the daemon by hand: it had failed with exit 1 and Dagda's message.
+  The README says how to bring a member up.
+- Gate: release build and suite, Dannan 0.14.1 and Dagda 0.8.2, 216 of 216
+  (venus). The spool's and custody's tests were each seen to fail first. Not
+  run: the sanitizers (hosted CI's), the libFuzzer binaries, more than one
+  real node. The README's steps were run with flags, not from its YAML file.
+- Found and left: the store starts with its data directory absent, offline
+  and degraded. The README says the directory has to exist.
+
 ## 2026-12-10: the first tenants, and LLMS.yaml
 
 Handoff. Next is the root whole (ACTIVE.md, "In hand").
