@@ -18,6 +18,7 @@ add_library(aonbharr STATIC
   names/tenant.cpp
   names/tenant_intake.cpp
   names/tenant_loader.cpp
+  node/listeners.cpp
   node/settings.cpp
   node/versions.cpp
   serve/digest.cpp
