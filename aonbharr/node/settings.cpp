@@ -53,6 +53,8 @@ config::Reader program_reader(const config::Environment& environment) {
 void require_node(const config::Settings& settings, const dannan::NodeConfig& node) {
   if (node.state_path.empty()) throw config::ConfigError("cluster.state is required: the node's state directory");
   if (!settings.find("cluster.key")) throw config::ConfigError("cluster.key is required: the store's key is derived from it");
+  if (!node.custody)
+    throw config::ConfigError("cluster.custody.passphrase_env or cluster.custody.credential is required: the store keeps its ledgers under the node's own key");
 }
 
 NodeSettings node_settings(const config::Settings& settings) {
