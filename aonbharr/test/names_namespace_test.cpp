@@ -235,6 +235,34 @@ TEST(NamesNamespace, RefusesANewPathPastTheTenantsBoundAndNoOther) {
   EXPECT_EQ(fixture.put("acme", "/e", entry).outcome, WriteOutcome::committed);
 }
 
+// An entry never names bytes the cluster does not hold: Dagda refuses a register whose reference no
+// node can show, and the path stays as it was.
+TEST(NamesNamespace, AnEntryWhoseObjectNoNodeHoldsIsNotCommitted) {
+  Fixture fixture;
+  fixture.names->follow(tenants({{"acme", 2}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  const auto held = fixture.entry("hello");
+  ASSERT_EQ(fixture.put("acme", "/a", held).outcome, WriteOutcome::committed);
+  ASSERT_TRUE(fixture.counts("acme", 1)) << fixture.describe("acme");
+
+  auto missing = held;
+  missing.content.id.assign(held.content.id.size(), 0x5a);
+  for (const std::string path : {"/a", "/b"}) {
+    SCOPED_TRACE(path);
+    const auto refused = fixture.put("acme", path, missing);
+    EXPECT_NE(refused.outcome, WriteOutcome::committed);
+    EXPECT_FALSE(refused.replaced);
+    EXPECT_FALSE(refused.why.empty());
+  }
+  const auto kept = fixture.lookup("acme", "/a");
+  ASSERT_TRUE(kept.entry) << kept.why;
+  EXPECT_EQ(kept.entry->content.id, held.content.id);
+  EXPECT_EQ(fixture.lookup("acme", "/b").outcome, LookupOutcome::absent);
+
+  // The place the refused path took is given back: the tenant's last one is still free.
+  EXPECT_EQ(fixture.put("acme", "/c", held).outcome, WriteOutcome::committed);
+}
+
 TEST(NamesNamespace, ThrowsForAnEntryThatCannotBeStored) {
   Fixture fixture;
   fixture.names->follow(tenants({{"acme", 10}}));
