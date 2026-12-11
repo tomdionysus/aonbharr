@@ -21,6 +21,7 @@ add_library(aonbharr STATIC
   node/settings.cpp
   node/versions.cpp
   serve/digest.cpp
+  serve/drain.cpp
   serve/files.cpp
   serve/listing_query.cpp
   serve/media_type.cpp
