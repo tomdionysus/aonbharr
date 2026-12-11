@@ -551,7 +551,7 @@ run as root on a node writes a tenant and prints its upload key once.
 
 ## A single-page app: fallback, headers, caching
 
-Designed 2026-12-11, not built. The first user is an admin console of static
+Designed and built 2026-12-11. The first user is an admin console of static
 files. Tom decided what each part does ("Decided by Tom (2026-12-11)"); the
 coordinator accepted the formats with five changes, which are in the text.
 
@@ -636,10 +636,12 @@ keys still wait for Step 4.
 - The command says the change is left for the daemon and is applied at a
   reload, never that the tenant is changed. The journal has the result.
 - The daemon takes it up where it takes up the new tenants: once the tenants
-  can be read and on a reload. The base is read once the space's converged
-  head is here, never from this node's last view: the whole record is written
-  back, so an old base would undo a peer's change, and later bring back a
-  withdrawn key. Without that read the file waits and is tried again. The
+  can be read and on a reload. The base is read once this node is
+  caught up with its peers (Dagda's `caught_up`, fresh), never from its last
+  view and not by a converged read alone, which asks no peer: the whole record
+  is written back, so an old base would undo a peer's change, and later bring
+  back a withdrawn key. A member that is not in the roster is not asked; the
+  log says how many were. Without that read the file waits and is tried again. The
   write is conditional on the version read; a conflict reads again. The file
   goes only once the write has committed. The values are absolute, so
   applying one twice is harmless.
