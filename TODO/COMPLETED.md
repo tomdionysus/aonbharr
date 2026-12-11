@@ -2,6 +2,22 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-11: Dannan 0.14.2
+
+Handoff. What is left of Step 2 still waits on other projects' releases
+(ACTIVE.md, "Next, in order").
+
+- The pin is 0.14.2, which gives back the places of broken-off downloads.
+  `BrokenOffDownloadsDoNotUseUpTheServer`, which failed on 0.14.1, is on
+  `develop` and passes.
+- `tools/ci.sh stack` and the README name each library beside its `-dev`
+  package, at the same version.
+- Gate: fresh release build and suite, Dannan 0.14.2 from a private prefix
+  and Dagda 0.8.2 as installed, 228 of 228 (saturn). `aonbharrd` there
+  resolves to `libdannan.so.0.14.2`.
+- Not run: the changed `stack` step itself, `aonbharrd` serving on a node,
+  sanitizers.
+
 ## 2026-12-11: what Aonbharr says on the node's Status
 
 Handoff. What is left of Step 2 waits on other projects' releases
