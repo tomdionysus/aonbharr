@@ -49,13 +49,24 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
        drives one member with `curl` (OpenSSL 3.5). The README and `LLMS.yaml`
        on the branch already say what that run has to prove: correct them by
        it before the branch is merged.
-  2. What a single-page app needs (the namespace note, "A single-page app"):
-     the fallback, the tenant's headers, Cache-Control on an upload, and
-     `aonbharrd set-tenant`. Tom decided each; the formats are with the
-     coordinator, and no code is written before its answer. Its first user is
-     the Tir Admin console: a trial on a throwaway cluster, then live on
-     Tom's further word, which also needs Step 3's certificate for browsers,
-     D14 and a Debian package.
+  2. **In hand, ahead of the listeners, on Dannan 0.14.2** (the coordinator,
+     2026-12-11): what a single-page app needs (the namespace note, "A
+     single-page app"). Tests first, in this order:
+     - the tenant record's format 2 (`names/tenant`): fallback, its
+       exceptions, the headers with their 8 KiB; the fuzz target;
+     - the fallback, last in a lookup (`names/route`, `names/namespace`), and
+       the headers on every answer (`serve/request`, `files`, `uploads`);
+     - Cache-Control on an upload: a parser in `serve/`, with a fuzz target;
+     - the change's format and `aonbharrd set-tenant`, beside
+       `serve/new_tenant`; the same settings on `add-tenant`; applied by
+       `names/tenant_intake`, which already reads the converged head;
+     - the README, `LLMS.yaml`, and what the note lists for the guide.
+     To find out: Dannan's own bound on a response head, and whether its
+     `FileSystem` can make a name exclusively.
+     When built, the coordinator gets the test counts and the list of files.
+     Its first user is the Tir Admin console: a trial on a throwaway cluster,
+     then live on Tom's further word, which also needs Step 3's certificate
+     for browsers, D14 and a Debian package.
   3. The access log, on D13.
 - Law 2 (P3.6) in the suite: a slow reader and a large upload do not delay
   another client (`serve_fairness_test.cpp`). One address can hold all 256
@@ -64,6 +75,11 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
   deployment. Its test fails until then, so it is on the branch
   `feature/one-client-bound`, not on `develop`. Many ranges wait on D1.
 - A download holds its whole object, up to 16 MiB, until G2 (Decisions).
+- **In hand: the hosted clang job**, red at least since `18811e9`. Its
+  thread-safety check cannot see the lock held inside `unless_stopped`, in two
+  places of `serve/uploads.cpp`; there is no race. The mend takes the lock in
+  plain sight there. `tools/ci.sh clang` against 0.14.2 runs on neptune
+  (`clang-0142.log`); when it passes, commit, release the claim, push.
 - The nodes have 0.14.1 installed, shared by every session. Until they are
   moved, a gate builds against 0.14.2 unpacked in our own directory:
   `build/stack-prefix.sh <host-address> 0.14.2` under a claim, then
@@ -273,6 +289,13 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   with prefixes left at 404; security headers per tenant; Cache-Control given
   with an upload; a tenant changed by `aonbharrd set-tenant`, as an upload
   key that leaks must not be able to turn the headers off.
+- **The security headers are a fixed list of ten, 8 KiB together**
+  (2026-12-11, the coordinator agreeing): a free name could set Set-Cookie or
+  Content-Length, and a proxy refuses a response head past its buffer.
+- **Before a push that changes code, the clang step runs beside the release
+  build** (2026-12-11): the release build is g++, which has no thread-safety
+  check, so four hosted runs were red and nobody knew. The hosted result is
+  read once after a push, when the run has ended; it is not watched.
 - **The install names each library beside its `-dev` package** (2026-12-11,
   the coordinator's warning): a `-dev` package needs exactly its own
   library, and apt left to choose takes the newest patch, so the install
