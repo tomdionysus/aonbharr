@@ -58,6 +58,36 @@ Dannan and Dagda are linked as installed, never built into Aonbharr;
 | `AONBHARR_BUILD_FUZZING` | `OFF` | Build each fuzz target as a libFuzzer binary, with clang |
 | `DANNAN_SANITIZE` | empty | `address` (ASan with UBSan) or `thread` (TSan), for Aonbharr's targets; link Dannan and Dagda installed with the same sanitizer |
 
+## Running a member
+
+A member needs the cluster's key, a state directory, a directory for files'
+bytes with a bound on it, and key custody: a passphrase or a systemd
+credential that guards the node's own key. The cluster's key is a file every
+member has alike. `/etc/aonbharr/config.yaml`:
+
+```yaml
+cluster:
+  key: /etc/aonbharr/cluster.key
+  state: /var/lib/aonbharr
+  custody:
+    passphrase_env: AONBHARR_PASSPHRASE
+storage:
+  data:
+    path: /srv/aonbharr
+    limit: 1000000000
+```
+
+The data directory has to exist. Make the node's custody once, then start it,
+the passphrase in the variable named:
+
+```sh
+aonbharrd --init-custody
+aonbharrd
+```
+
+`aonbharrd --help` lists every setting; one that is missing or cannot be used
+stops the start, naming it. A member serves no files yet.
+
 ## Adding a tenant
 
 A tenant is a set of host names and the files served under them. On any one

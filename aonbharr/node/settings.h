@@ -67,8 +67,8 @@ void add_settings(dannan::config::Reader& reader);
 // and Aonbharr's, under its prefix, its variables read from `environment`.
 dannan::config::Reader program_reader(const dannan::config::Environment& environment);
 
-// Aonbharr's rule for a node, after Dannan's: a state directory, and a cluster key, from which the
-// store's key is derived.
+// Aonbharr's rule for a node, after Dannan's: a state directory; a cluster key, from which the
+// store's key is derived; and key custody, whose key the store's ledgers are kept under.
 void require_node(const dannan::config::Settings& settings, const dannan::NodeConfig& node);
 
 // Aonbharr's settings, checked.
