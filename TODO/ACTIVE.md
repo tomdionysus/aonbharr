@@ -48,11 +48,7 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
        drives one member with `curl` (OpenSSL 3.5). The README and `LLMS.yaml`
        on the branch already say what that run has to prove: correct them by
        it before the branch is merged.
-  2. **In hand, needing neither the listeners nor a release: Status** (the
-     note's "Operating", "Status"). Nothing is written yet. `node/status.{h,cpp}`
-     and `node_status_test.cpp`, the test first and watched failing; then the
-     root's three observers (loader, namespace, spool opener) call it.
-  3. The access log, on D13.
+  2. The access log, on D13.
 - Law 2 (P3.6) in the suite: a slow reader and a large upload do not delay
   another client (`serve_fairness_test.cpp`). One address can hold all 256
   exchanges of the files server, and the next client is refused: proven, and
