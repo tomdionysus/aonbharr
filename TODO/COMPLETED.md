@@ -2,6 +2,28 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-11: the drain
+
+Handoff. Next is the root whole (ACTIVE.md, "In hand").
+
+- `serve/drain` (8a4d19c): the files server, the uploads and the operations
+  server stopped in the note's order. Nothing in `aonbharrd` calls it yet.
+- Its test found a fault in the uploads: stopping them did not answer one
+  whose client had still to send the rest of its body, which held the files
+  server open to the route's idle bound. It is now answered 503 at once.
+- The same failure ended the whole test run, by a double free and then a
+  hang, both in the test fixtures' order of destruction and neither in
+  Aonbharr or Dannan (1886d99). The uploads' fixture moved to a header of
+  its own (1792fde).
+- Gate: release build and suite, Dannan 0.14.1 and Dagda 0.8.2, 219 of 219
+  (neptune), on the last commit's tree and not on each of the three. The
+  download and the upload tests were seen to fail first; the third, a drain
+  with nothing in flight, passed the first time it ran, and that was on the
+  real drain. Not run: the sanitizers (hosted CI's), the libFuzzer binaries,
+  a real client.
+- Found by reading, Dannan's: an answer during the write of a 100 overlaps
+  it. Dannan confirms it by reading too, and plans its mend for 0.15.0.
+
 ## 2026-12-11: the spool in the root, and custody as a setting
 
 Handoff. Next is the root whole (ACTIVE.md, "In hand").

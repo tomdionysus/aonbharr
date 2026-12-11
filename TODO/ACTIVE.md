@@ -6,8 +6,8 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
-**State.** Steps 0 and 1 are done. Of Step 2, done and gated (213 of 213,
-2026-12-10): the path normaliser, the fuzz harness, the entry and tenant
+**State.** Steps 0 and 1 are done. Of Step 2, done and gated (219 of 219,
+2026-12-11): the path normaliser, the fuzz harness, the entry and tenant
 record codecs, the host table, read plan and scope rule; the tenant loader,
 the namespace, the command that adds a tenant and what takes its record up,
 all wired into the root; GET and HEAD of a whole entry (`serve/files`), and uploads and deletes within one extent
@@ -26,16 +26,9 @@ Dannan, Ilmarinen, Dagda and Manannan first.
 **In hand: the root whole** (the namespace note's "Operating"), tests first,
 red before green. Its parts are in and gated: the check `aonbharr.paths`,
 the listing and the OpenAPI document (`serve/paths_api`), the spool's opener
-(`serve/spool_opener`) and the settings of the operations listener and the
-spool.
+(`serve/spool_opener`), the settings of the operations listener and the
+spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses yet.
 
-- In the tree, not committed: the drain (`serve/drain`, one function over the
-  two servers and the uploads) with `serve_drain_test.cpp`, and the uploads'
-  test fixture moved to `fixtures/uploading.h`, a commit of its own first.
-  The tests run on neptune against a stub, to be seen failing
-  (`build/drain-red.log`, `drain-red-tests.log` there), then against the
-  drain, then the whole suite (216 before, 219 expected), then the claim is
-  released.
 - Next, in order:
   1. The README's YAML file tried with a real `aonbharrd`; its steps have
      been run with flags only.
@@ -65,6 +58,10 @@ gates of Ilmarinen, Lugh and Dagda go ahead in the cluster queue.
 them are gone (b4f9240): the root builds `SteadyTimeSource` and
 `SystemWallClock` and hands them in, and an options clock left null
 throws. A cleanly stopped peer reads whole, not minority (237b3f2).
+An answer given while the 100 of `Expect: 100-continue` is still being
+written overlaps it, in Dannan's server since 0.13.0 (found by us, by
+reading). The uploads' stop can do this. Dannan plans the mend for 0.15.0,
+and nothing changes in how we call it.
 
 **Found, for the Dannan 0.15.0 repin.** Aonbharr finds and links OpenSSL itself
 (`find_package(OpenSSL 3)`, `OpenSSL::SSL` and `OpenSSL::Crypto` in
