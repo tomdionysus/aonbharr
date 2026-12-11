@@ -187,9 +187,9 @@ TEST(IocCheck, CommentsAreNotSearched) {
 TEST(IocCheck, NothingOutsideTheCompositionRootAndTheAdapters) {
   const std::filesystem::path root(AONBHARR_SOURCE_DIR);
   const auto sources = service_sources(root);
-  // The skeleton's own files; the floor rises as the tree grows, so a scan that finds less than the
-  // tree holds fails rather than passing everything.
-  ASSERT_GE(sources.size(), 7u) << "the source tree was not found at " << root;
+  // Near the tree's own count, and raised as it grows, so a scan that finds less than the tree holds
+  // fails rather than passing everything.
+  ASSERT_GE(sources.size(), 45u) << "the source tree was not found at " << root;
   for (const auto& adapter : adapters) EXPECT_TRUE(std::filesystem::exists(root / adapter)) << adapter << " is listed as an adapter and does not exist";
 
   std::vector<std::string> hits;

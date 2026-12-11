@@ -110,15 +110,22 @@ case "$step" in
     ;;
   check)
     cd "$top"
+    # Listed once, into a variable, so that a git that cannot read the tree fails the step: in a
+    # loop's words or a pipe it would leave nothing to check, and the step would pass.
+    sources=$(git ls-files '*.h' '*.cpp' '*.h.in')
+    [ -n "$sources" ] || { echo "no sources listed under $top" >&2; exit 1; }
     missing=0
-    for f in $(git ls-files '*.h' '*.cpp' '*.h.in'); do
+    for f in $sources; do
       if ! head -3 "$f" | grep -qx '// Aonbharr - The File Server and Edge'; then
         echo "no header block: $f"
         missing=1
       fi
     done
     [ "$missing" = 0 ]
-    git ls-files '*.h' '*.cpp' | xargs clang-format --dry-run -Werror
+    formatted=$(git ls-files '*.h' '*.cpp')
+    [ -n "$formatted" ] || { echo "nothing to format under $top" >&2; exit 1; }
+    echo "$formatted" | xargs clang-format --dry-run -Werror
+    echo "checked $(echo "$sources" | wc -l | tr -d ' ') sources"
     ;;
   release)
     configure release -DCMAKE_BUILD_TYPE=Release
