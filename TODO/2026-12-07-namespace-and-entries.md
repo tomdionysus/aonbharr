@@ -551,9 +551,9 @@ run as root on a node writes a tenant and prints its upload key once.
 
 ## A single-page app: fallback, headers, caching
 
-Designed 2026-12-11, not built: the formats go to the coordinator before any
-code. The first user is an admin console of static files. Tom decided what
-each part does ("Decided by Tom (2026-12-11)"); the details are proposals.
+Designed 2026-12-11, not built. The first user is an admin console of static
+files. Tom decided what each part does ("Decided by Tom (2026-12-11)"); the
+coordinator accepted the formats with five changes, which are in the text.
 
 **The tenant record, format 2.** Format 1 with the fields below after `index`,
 before the upload keys; still at most 16 KiB, and one encoding for each
@@ -563,7 +563,7 @@ record. Format 1 is then refused: no tenant exists outside the tests.
 |---|---|---|
 | fallback | string, at most the longest path | The file that answers for a path with no entry: a path in normal form, not ending in `/`. Empty, the default: none. |
 | fallback except | u16 count, strings at most 1024 | Path prefixes the fallback leaves at 404, in normal form, ascending, without repeats; matched as a scope is. None unless there is a fallback. |
-| headers | u8 count; each: u8 name, string 1 to 4096 | Security headers, by code, ascending, without repeats. An unknown code is refused. |
+| headers | u8 count; each: u8 name, string 1 to 4096 | Security headers, by code, ascending, without repeats. An unknown code is refused, and so are names and values past 8 KiB together. |
 
 The entry stays at format 1.
 
@@ -590,6 +590,9 @@ The entry stays at format 1.
 - A value is printable ASCII with no space at either end, so it can carry no
   line end; X-Content-Type-Options is `nosniff` alone (its one value). What a
   policy says is not checked: the browser is its judge.
+- The bound of 8 KiB is on all of them together, as `name: value` and its
+  line end. A proxy in front holds a whole response head in one buffer
+  (HAProxy's is 16 KiB unless set), and answers 502 for one past it.
 - They go on every answer Aonbharr makes once the Host has named the tenant:
   the fallback, errors, redirects and uploads' answers included. The answers
   Dannan's core makes itself (408, 431) are before that and carry none.
@@ -617,15 +620,29 @@ keys still wait for Step 4.
   policy is one argument, and the rest need not be known.
 - The command cannot read the store, so it leaves a change and not a record:
   `tenants.d/<id>.change`, a name no tenant id can have. Format 1: u8 format;
-  u8 count; each a u8 field and its value in the record's encoding, ascending
-  by field, without repeats. At most 16 KiB, decoded strictly, fuzzed.
+  i64 when it was left, in seconds since the epoch; u8 count; each a u8 field
+  and its value in the record's encoding, ascending by field, without repeats.
+  At most 16 KiB, decoded strictly, fuzzed. The command refuses what it can
+  see alone to be past a bound.
+- One change waits for a tenant. The command refuses, naming the file, while
+  one is there, and makes the final name exclusively, never by a rename that
+  would replace one. The daemon removes the file only if it still holds what
+  was applied, so a second change is never removed unread.
+- The command says the change is left for the daemon and is applied at a
+  reload, never that the tenant is changed. The journal has the result.
 - The daemon takes it up where it takes up the new tenants: once the tenants
-  can be read and on a reload. It reads the register, applies the change and
-  writes the record, and removes the file only once that has committed. The
-  values are absolute, so applying one twice is harmless.
+  can be read and on a reload. The base is read once the space's converged
+  head is here, never from this node's last view: the whole record is written
+  back, so an old base would undo a peer's change, and later bring back a
+  withdrawn key. Without that read the file waits and is tried again. The
+  write is conditional on the version read; a conflict reads again. The file
+  goes only once the write has committed. The values are absolute, so
+  applying one twice is harmless.
 - No such tenant, a record that cannot be read, or a result past 16 KiB: the
   file is left and logged WARN, by name only. A change applied is logged with
-  the names of the fields and never their values.
+  the names of the fields, never their values, and how long it had waited: one
+  left on a node that was down can land over newer settings. The guide says to
+  remove a file that is no longer wanted.
 - Dagda's condition on a register is per node until G3, so changes to one
   tenant are made on one node at a time: of two at once on two nodes, the
   last wins whole.
@@ -635,11 +652,19 @@ is the uploader's: new assets, then the headers and configuration, then the
 fallback file; old assets go a day or more later. A browser's 304 waits for
 D3: until then `no-cache` fetches the file again, whole.
 
+**For the guide**: Strict-Transport-Security with `includeSubDomains` or
+`preload` binds every other site under the name, and browsers keep it; a proxy
+in front must not set the same headers again; `/.well-known/` is best left at
+404 beside `/assets/`.
+
 **Proofs**, each a test first: the fallback at a deep path, at one with a dot,
 with a query, at `/`; an excepted prefix; a fallback not there; the 301 before
 it; a fault not hidden; each header on each kind of answer; each refusal of
 each field; every Cache-Control directive, and its refusals; a change applied,
-repeated, refused, and one interrupted before its file is removed.
+repeated, refused, and one interrupted before its file is removed; headers
+past 8 KiB together refused by `encode()`, `decode_tenant()` and the command; a
+base that is behind its peers; a second change left while the first is
+applied; a change's age in the log.
 
 ## Decided by Tom (2026-12-07)
 
