@@ -30,12 +30,10 @@ the listing and the OpenAPI document (`serve/paths_api`), the spool's opener
 spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses yet.
 
 - Next, in order:
-  1. The README's YAML file tried with a real `aonbharrd`; its steps have
-     been run with flags only.
-  2. The root whole: Files, Uploads, PathsApi, the two servers and their
+  1. The root whole: Files, Uploads, PathsApi, the two servers and their
      listeners, `aonbharr.serve`, the drain. It waits on Dannan 0.15.0,
      whose crypto suite gives the listeners their TLS algorithms (Decisions).
-  3. The access log, on D13.
+  2. The access log, on D13.
 - The store starts with its data directory absent, offline and degraded. The
   README says the directory has to exist; nothing more is planned.
 - An upload's 201 can rest on an entry that one node alone holds (requests,
