@@ -63,6 +63,13 @@ written overlaps it, in Dannan's server since 0.13.0 (found by us, by
 reading). The uploads' stop can do this. Dannan plans the mend for 0.15.0,
 and nothing changes in how we call it.
 
+**Dagda's collector** (Dagda and the coordinator, 2026-12-11). Three faults
+can delete live data, the fixes going into 0.8.5. Two need an old object
+named again without a fresh write, which Aonbharr never does (the namespace
+note, "Upload"). The third is a store first written by Dagda 0.5.0, opened
+by 0.8.1 or later: Aonbharr is deployed nowhere and its stores have all been
+made fresh. Nothing here works round them.
+
 **Found, for the Dannan 0.15.0 repin.** Aonbharr finds and links OpenSSL itself
 (`find_package(OpenSSL 3)`, `OpenSSL::SSL` and `OpenSSL::Crypto` in
 `aonbharr/CMakeLists.txt`), though no Aonbharr source includes OpenSSL:
