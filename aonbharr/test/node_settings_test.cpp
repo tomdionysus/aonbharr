@@ -54,6 +54,7 @@ config::Settings read(const std::vector<std::string>& arguments) { return read(a
 dannan::NodeConfig a_node() {
   dannan::NodeConfig node;
   node.state_path = "/var/lib/aonbharr";
+  node.custody = dannan::identity::KeySource::systemd_credential("aonbharr");
   return node;
 }
 
@@ -174,6 +175,19 @@ TEST(NodeSettings, ANodeNeedsItsStateAndTheClusterKey) {
   EXPECT_THROW(require_node(read({}), a_node()), config::ConfigError);
   EXPECT_THROW(require_node(read(keyed), dannan::NodeConfig{}), config::ConfigError);
   EXPECT_NO_THROW(require_node(read(keyed), a_node()));
+}
+
+// The store's ledgers are kept under a key of the node's own, which only its custody gives.
+TEST(NodeSettings, ANodeWithoutKeyCustodyIsRefusedByName) {
+  auto node = a_node();
+  node.custody.reset();
+  try {
+    require_node(read(keyed), node);
+    FAIL() << "a node without custody was taken";
+  } catch (const config::ConfigError& refused) {
+    EXPECT_NE(std::string(refused.what()).find("cluster.custody.passphrase_env"), std::string::npos) << refused.what();
+    EXPECT_NE(std::string(refused.what()).find("cluster.custody.credential"), std::string::npos) << refused.what();
+  }
 }
 
 const std::vector<std::string> a_tenant{"--tenant-id",    "acme",     "--tenant-hosts",       "www.acme.org", "--tenant-hosts",      "acme.org",
