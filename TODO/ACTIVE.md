@@ -1,6 +1,6 @@
 # Aonbharr - Active Work
 
-Last updated: 2026-12-10. `COMPLETED.md` is the record. The specification
+Last updated: 2026-12-11. `COMPLETED.md` is the record. The specification
 is [`2026-12-06-spec.md`](2026-12-06-spec.md); the asks of the other
 projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
@@ -8,10 +8,9 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 **State.** Steps 0 and 1 are done. Of Step 2, done and gated (213 of 213,
 2026-12-10): the path normaliser, the fuzz harness, the entry and tenant
-record codecs, the host table, read plan and scope rule, the tenant loader
-and the namespace, both wired into the root; the command
-that adds a tenant and what takes its record up, wired too; GET and HEAD of a whole entry
-(`serve/files`), and uploads and deletes within one extent
+record codecs, the host table, read plan and scope rule; the tenant loader,
+the namespace, the command that adds a tenant and what takes its record up,
+all wired into the root; GET and HEAD of a whole entry (`serve/files`), and uploads and deletes within one extent
 (`serve/uploads`), which the root does not construct yet (Decisions, "No
 listener until the root is complete"). Dannan 0.14.1 and Dagda 0.8.2 are
 linked as installed packages. `build/remote.sh` exits 0 on a failed build:
@@ -28,19 +27,33 @@ Dannan, Ilmarinen, Dagda and Manannan first.
 red before green. Its parts are in and gated: the check `aonbharr.paths`,
 the listing and the OpenAPI document (`serve/paths_api`), the spool's opener
 (`serve/spool_opener`) and the settings of the operations listener and the
-spool. Only `aonbharr.paths` is wired into the root.
+spool.
 
-- Next: the root whole. It makes the spool and its opener, Files, Uploads,
-  PathsApi and the two servers, sets `aonbharr.uploads` and
-  `aonbharr.serve`, and drains in the note's order. Its listeners' TLS
+- In the tree, not committed, each its own commit once the whole suite has
+  passed with them (214 of 214 before the root changed, venus):
+  1. `NamesNamespace.AnEntryWhoseObjectNoNodeHoldsIsNotCommitted`: a commit
+     Dagda refuses changes no path and gives its place back. It passed at
+     first, as the code did this already. An unfinished commit still waits
+     for a fault in `SimStore`, which Dagda has noted with G9.
+  2. The spool, its opener and `aonbharr.uploads` in the root, its settings
+     read before a node is built: a bound under one upload exits 2 naming
+     it (the test seen red, then green).
+  3. Not written yet, test first: a node with no key custody exits 1 from
+     Dagda at its start. It needs one, so `node::require_node` is to refuse
+     it, exit 2, naming `cluster.custody.passphrase_env` and
+     `cluster.custody.credential`; `NodeConfig::custody` says whether one
+     was given. The README and `docs/` say nothing of custody or
+     `--init-custody` yet.
+- Next: the root whole: Files, Uploads, PathsApi and the two servers,
+  `aonbharr.serve`, and the drain in the note's order. Its listeners' TLS
   algorithms come from Dannan 0.15.0's crypto suite, not from strings of
   ours. The access log waits on D13.
-- Found by the tenant command's tests: an upload's 201 can rest on an entry that one node
-  alone holds (requests, G9). Dagda agrees and takes it to Tom; P3.3 waits
-  on it.
-- Beside the root: a test of a refused commit, by naming an object
-  no node holds (Dagda, from its code, not run). An unfinished one waits
-  for a fault in `SimStore`, which Dagda has noted with G9.
+- Run by hand on venus (2026-12-11): one real `aonbharrd` on loopback for
+  12 s made its custody, took up a tenant `add-tenant` had left, made the
+  spool and stopped with exit 0. Not shown: the checks' states, as
+  `node.status` gives one health for all, and nothing over HTTP.
+- An upload's 201 can rest on an entry that one node alone holds (requests,
+  G9). Dagda agrees and takes it to Tom; P3.3 waits on it.
 
 basemind stays at 0.26.0 (the coordinator, 2026-12-10); until this session
 is reopened only its command line works. If the session ends, so does any
@@ -79,8 +92,7 @@ all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5
 describes** (Tom, 2026-12-10, relayed by the coordinator). It is live on
 `develop` (d80ca19), for what that branch held then. It refers to documents
 and does not hold them; only what is built goes in; nothing private, and
-`x-` on a field of our own. It holds the tenant command since. Open in it: `manifest` links for Dannan,
-Dagda and Manannan once theirs are live, and `checked_against` and
+`x-` on a field of our own. Open in it: `manifest` links for Dannan, Dagda and Manannan once theirs are live, and `checked_against` and
 `distribution` with the first release. The order is
 `/Users/tom/devroot/lir-develop-cluster/build/llms-yaml-order.md`; the check
 is `checker/check.py` of the LLMS.yaml repository, from `build/llms-venv`.
