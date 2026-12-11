@@ -29,14 +29,22 @@ the listing and the OpenAPI document (`serve/paths_api`), the spool's opener
 (`serve/spool_opener`) and the settings of the operations listener and the
 spool.
 
-- Next: the root whole: Files, Uploads, PathsApi and the two servers,
-  `aonbharr.serve`, and the drain in the note's order. Its listeners' TLS
-  algorithms come from Dannan 0.15.0's crypto suite, not from strings of
-  ours. The access log waits on D13.
-- Run by hand on venus (2026-12-11): one real `aonbharrd` on loopback for
-  12 s made its custody, took up a tenant `add-tenant` had left, made the
-  spool and stopped with exit 0. Not shown: the checks' states, as
-  `node.status` gives one health for all, and nothing over HTTP.
+- In the tree, not committed: the drain (`serve/drain`, one function over the
+  two servers and the uploads) with `serve_drain_test.cpp`, and the uploads'
+  test fixture moved to `fixtures/uploading.h`, a commit of its own first.
+  The tests run on neptune against a stub, to be seen failing
+  (`build/drain-red.log`, `drain-red-tests.log` there), then against the
+  drain, then the whole suite (216 before, 219 expected), then the claim is
+  released.
+- Next, in order:
+  1. The README's YAML file tried with a real `aonbharrd`; its steps have
+     been run with flags only.
+  2. The root whole: Files, Uploads, PathsApi, the two servers and their
+     listeners, `aonbharr.serve`, the drain. It waits on Dannan 0.15.0,
+     whose crypto suite gives the listeners their TLS algorithms (Decisions).
+  3. The access log, on D13.
+- The store starts with its data directory absent, offline and degraded. The
+  README says the directory has to exist; nothing more is planned.
 - An upload's 201 can rest on an entry that one node alone holds (requests,
   G9). Dagda agrees and takes it to Tom; P3.3 waits on it.
 
