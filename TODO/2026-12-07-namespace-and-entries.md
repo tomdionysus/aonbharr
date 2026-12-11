@@ -453,7 +453,8 @@ spool is in the root; the servers, the drain and the log are not.
   downloads go on until they end or the drain deadline passes; then files,
   the namespace's loader, the namespace, the spool and the store, the
   reverse of their making. The operations server stops last of the two, so
-  `/health` says draining until the files server has finished.
+  `/health` says draining until the files server has finished. The order is
+  one function (`serve/drain`), so that it is proved without the root.
 - **The access log** is one record for each exchange once it has ended: the
   time, the client, the method, the path without its query, the status, the
   bytes sent, how long it took, the tenant and the principal. Only Dannan's
