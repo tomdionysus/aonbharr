@@ -33,8 +33,17 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses yet.
   1. The root whole: Files, Uploads, PathsApi, the two servers and their
      listeners, `aonbharr.serve`, the drain, on Dannan 0.14.x (Decisions,
      "The listeners' TLS").
-     In steps, each a test first:
-     - **in the working tree, not committed**: `node/listeners.{h,cpp}` with
+     All of it is written in the working tree, uncommitted, and none has run:
+     the first build, on saturn, was stopped part way (33 of 52) to yield the
+     cores. The tree holds first bodies of `node/listeners.cpp` and
+     `serve/drain.cpp`, for the new tests to fail against; the real ones are
+     in `build/green/`. So: the suite red (`build/remote.sh <address> 2
+     release red-listeners`), the two files copied in, the suite green, then
+     `build/try-node.sh <aonbharrd> <scratch directory>` on the node, which
+     drives one member with `curl`. The README and `LLMS.yaml` already say
+     what that run has to prove: correct them by it, and commit them with
+     the code. In steps, each a test first:
+     - `node/listeners.{h,cpp}` with
        `node_listeners_test.cpp` and `fixtures/tls_material.h`: a listener's
        configuration as a pure function, and handshakes over
        `StreamListener::inject` (the client with the group and ML-DSA-65
@@ -47,18 +56,18 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses yet.
        0.14.x's `Certificates` takes an ML-DSA-65 key, not yet known. An
        ECDSA certificate starts and then serves no one: it should be refused
        at the start, if Dannan gives a way to ask the key's kind;
-     - **written in the working tree, neither built nor run**: `serve::drain`
+     - `serve::drain`
        holding the operations server weakly (the note, "Drain"), with a test
        of a drain left behind by a stop. The test comes first against a body
        that still holds the server;
-     - **written in the working tree, neither built nor run**: the root: the
+     - the root: the
        two servers, `on_drain` calling `serve::drain`,
        `on_stop` in the note's order, `Certificates::reload()` on SIGHUP (the
        old pair kept and an ERROR logged when it fails), and `aonbharr.serve`
        ready once both listeners are up. `configure` refuses a missing
        certificate (exit 2), tested in `tools_aonbharrd_test.cpp`;
-     - `aonbharrd` run on a node with `curl` (OpenSSL 3.5), then the README,
-       `docs/` and `LLMS.yaml` in the same commit as what they describe.
+     - `aonbharrd` run on a node with `curl` (OpenSSL 3.5). The coordinator
+       is told the result: whether 0.14.x is enough for the listeners.
   2. The access log, on D13.
 - Law 2 (P3.6) in the suite: a slow reader and a large upload do not delay
   another client (`serve_fairness_test.cpp`). One address can hold all 256
@@ -279,6 +288,11 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   `<name>.tls.certificate` exits 2, naming it. `<name>.tls.ca` is refused
   too: nothing asks for a client's certificate, and a bundle passed over in
   silence would be taken for a check.
+- **A tenant is retired, and a key revoked, by a write, never by a remove**
+  (2026-12-11, the note's "Spaces"): what matters for access is stated by the
+  newest record, not by one being absent.
+- **No node is started on old state except as the operator's document says**
+  (2026-12-11): that document is to be written before the first deployment.
 - **A command of `aonbharrd` writes a tenant** (Tom, 2026-12-10): run as
   root on a node before Lugh's sign-in exists (Step 4), it writes the
   tenant's record and prints a new upload key once. Step 2 is then proved

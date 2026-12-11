@@ -32,6 +32,15 @@ component, and the two stored formats, versioned from 1. Decisions for Tom are a
   on the node, as Dagda closes no space. All spaces use Dagda's
   `defaults()` (HLC, 30-day tombstone window, every node): an upload to a
   path removed within 30 days is an ordinary newer write.
+- **No removal that matters for access is a remove** (2026-12-11). A newer
+  write says what is so now; a remove only leaves nothing.
+  - An upload key is revoked by writing the tenant's record without it.
+  - A tenant is retired by a record with no hosts and no keys, which format 1
+    allows, and never by a remove. Nothing retires one yet.
+  - A deleted file is a remove.
+  - A node is not started on old state, a restored backup or a disk long
+    unused, except as the operator's document says. That document is not
+    written yet, and is needed before the first deployment.
 - A tenant id is `[a-z0-9-]{1,63}`, not starting or ending with `-`:
   it appears in a space name and in logs, so it is never free text.
 
