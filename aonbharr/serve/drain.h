@@ -17,14 +17,16 @@
 // whole drain at its own.
 
 #include <functional>
+#include <memory>
 
 #include "aonbharr/serve/uploads.h"
 #include "dannan/http/server.h"
 
 namespace aonbharr::serve {
 
-// `done` is posted to `operations`'s executor once both servers' connections have finished. Both
-// servers outlive it. Any thread; it waits for nothing.
-void drain(dannan::http::Server& files, Uploads& uploads, dannan::http::Server& operations, std::function<void()> done);
+// `done` is posted to `operations`'s executor once both servers' connections have finished. A drain
+// left behind holds neither server: when `operations` is gone by the end of `files`, nothing more is
+// done and `done` is not told. Any thread; it waits for nothing.
+void drain(dannan::http::Server& files, Uploads& uploads, const std::shared_ptr<dannan::http::Server>& operations, std::function<void()> done);
 
 }  // namespace aonbharr::serve

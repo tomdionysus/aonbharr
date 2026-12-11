@@ -33,12 +33,13 @@ class Draining : public Uploading {
   Draining() : operations_listener(cluster.world.io, operations_config(), &cluster.time) {
     dannan::http::ServerOptions bounds;
     bounds.time = &cluster.time;
-    operations = std::make_unique<dannan::http::Server>(cluster.world.io.get_executor(), bounds, dannan::http::Router{}, &readiness,
+    operations = std::make_shared<dannan::http::Server>(cluster.world.io.get_executor(), bounds, dannan::http::Router{}, &readiness,
                                                         dannan::status::ScopedLogger(log, "http"));
     operations->serve(operations_listener);
   }
   ~Draining() {
     shut();  // first, as the files server's end is what stops the operations server in a drain
+    if (!operations) return;
     auto stopped = std::make_shared<bool>(false);
     operations->stop([stopped] { *stopped = true; });
     EXPECT_TRUE(cluster.until([&] { return *stopped; }));
@@ -50,7 +51,7 @@ class Draining : public Uploading {
   }
   void drain() {
     readiness.drain(true);
-    aonbharr::serve::drain(*server, *uploads, *operations, [this] { ++drained; });
+    aonbharr::serve::drain(*server, *uploads, operations, [this] { ++drained; });
   }
   Answer health() {
     auto made = operations_listener.inject(cluster.world.io.get_executor());
@@ -62,7 +63,7 @@ class Draining : public Uploading {
 
   dannan::status::Readiness readiness;
   dannan::listen::StreamListener operations_listener;
-  std::unique_ptr<dannan::http::Server> operations;
+  std::shared_ptr<dannan::http::Server> operations;
   int drained = 0;
 };
 
@@ -119,6 +120,35 @@ TEST(ServeDrain, AnUploadNotYetAcknowledgedIsAnsweredAndNotCutOff) {
   EXPECT_EQ(answer->result_int(), 503u);
   EXPECT_TRUE(serving.cluster.until([&] { return serving.drained == 1; }));
   EXPECT_TRUE(serving.spool_empties());
+}
+
+// What the root does with a drain its deadline has passed: the operations server goes, and the files
+// server's end comes after it.
+TEST(ServeDrain, ADrainLeftBehindDoesNotHoldTheOperationsServer) {
+  Draining serving;
+  ASSERT_SERVES(serving, "acme");
+  const std::string bytes(500'000, 'a');
+  ASSERT_EQ(serving.upload("/large", bytes).result_int(), 201u);
+  dannan::listen::MemoryOptions slow;
+  slow.capacity = 4096;
+  const auto client = serving.connect(slow);
+  const auto download = serving.begin(client, "GET /large HTTP/1.1\r\nHost: acme.org\r\n\r\n");
+  ASSERT_TRUE(serving.cluster.until([&] { return download.parser->is_header_done(); }));
+  client->link->stall();
+  serving.drain();
+  serving.cluster.run_for(milliseconds(200));
+  ASSERT_FALSE(download.ended->has_value());
+
+  const std::weak_ptr<dannan::http::Server> left = serving.operations;
+  serving.operations->stop();
+  serving.operations_listener.stop();
+  serving.operations.reset();
+  EXPECT_TRUE(left.expired()) << "the drain holds it";
+
+  client->link->resume();
+  EXPECT_TRUE(serving.finish(download));
+  serving.cluster.run_for(milliseconds(200));
+  EXPECT_EQ(serving.drained, 0);
 }
 
 TEST(ServeDrain, WithNothingInFlightItEndsAtOnce) {
