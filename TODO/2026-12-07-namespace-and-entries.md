@@ -463,8 +463,14 @@ and the spool is in the root; the servers and the log are not.
   reverse of their making. The operations server stops last of the two, so
   `/health` says draining until the files server has finished. The order is
   one function (`serve/drain`), so that it is proved without the root. A
-  drain left at its deadline still has its end to come, which stops the
-  operations server: the root destroys neither server while the loop runs.
+  drain left at its deadline still has its end to come, which would stop an
+  operations server by then destroyed. Dannan's helper owns the io context
+  and gives the root no step after its threads have ended, so the root has to
+  destroy both servers while the loop runs: `drain` therefore holds the
+  operations server weakly, and does nothing when it is gone. The root's stop
+  is, for each server, its `stop()`, its listener's `stop()` (which cuts what
+  the drain left), then the server and then the listener destroyed; after both
+  come the uploads, the files and the paths API, then the rest.
 - **The access log** is one record for each exchange once it has ended: the
   time, the client, the method, the path without its query, the status, the
   bytes sent, how long it took, the tenant and the principal. Only Dannan's

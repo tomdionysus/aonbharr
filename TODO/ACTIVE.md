@@ -33,17 +33,27 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses yet.
   1. The root whole: Files, Uploads, PathsApi, the two servers and their
      listeners, `aonbharr.serve`, the drain, on Dannan 0.14.x (Decisions,
      "The listeners' TLS").
-     In steps, each a test first, none written yet:
-     - the listeners' configuration from `NodeSettings`, as a pure function
-       beside the settings: the TLS of the Decisions, and a certificate and
-       key required for each listener (a `ConfigError` naming the setting);
-     - the handshake itself over `StreamListener::inject`: a client with the
-       group and an ML-DSA-65 certificate is served; one offering X25519
-       alone, TLS 1.2, or only ECDSA is not. This also shows whether Dannan
-       0.14.x's `Certificates` takes an ML-DSA-65 key, which is not known;
+     In steps, each a test first:
+     - **in the working tree, not committed**: `node/listeners.{h,cpp}` with
+       `node_listeners_test.cpp` and `fixtures/tls_material.h`: a listener's
+       configuration as a pure function, and handshakes over
+       `StreamListener::inject` (the client with the group and ML-DSA-65
+       served; X25519 alone, TLS 1.2, no ML-DSA, and an ECDSA certificate
+       not). The `.cpp` is a first body that states no policy, for the tests
+       to fail against on a node. Then the real one: TLS 1.3, the two names,
+       ALPN `http/1.1`, the address when given, and a `ConfigError` for no
+       certificate (`<name>.tls.certificate`) and for a client bundle
+       (`<name>.tls.ca`), which nothing would read. These show whether Dannan
+       0.14.x's `Certificates` takes an ML-DSA-65 key, not yet known. An
+       ECDSA certificate starts and then serves no one: it should be refused
+       at the start, if Dannan gives a way to ask the key's kind;
+     - `serve::drain` holding the operations server weakly (the note,
+       "Drain"), with a test of a drain left behind by a stop;
      - the root: the two servers, `on_drain` calling `serve::drain`,
-       `on_stop` in reverse order, `Certificates::reload()` on SIGHUP, and
-       `aonbharr.serve` ready once both listeners are up;
+       `on_stop` in the note's order, `Certificates::reload()` on SIGHUP (the
+       old pair kept and an ERROR logged when it fails), and `aonbharr.serve`
+       ready once both listeners are up. `configure` refuses a missing
+       certificate (exit 2), tested in `tools_aonbharrd_test.cpp`;
      - `aonbharrd` run on a node with `curl` (OpenSSL 3.5), then the README,
        `docs/` and `LLMS.yaml` in the same commit as what they describe.
   2. The access log, on D13.
