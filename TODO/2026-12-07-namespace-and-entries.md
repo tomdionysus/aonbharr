@@ -624,6 +624,9 @@ keys still wait for Step 4.
   `tenants.d/<id>.change`, a name no tenant id can have. Format 1: u8 format;
   i64 when it was left, in seconds since the epoch; u8 count; each a u8 field
   and its value in the record's encoding, ascending by field, without repeats.
+  Fields: 1 fallback, 2 its exceptions, 3 cache, and 16 plus the header's code
+  for a header, whose empty string takes it away. A change of nothing is
+  refused.
   At most 16 KiB, decoded strictly, fuzzed. The command refuses what it can
   see alone to be past a bound.
 - One change waits for a tenant. The command refuses, naming the file, while
