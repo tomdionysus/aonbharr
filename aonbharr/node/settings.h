@@ -17,11 +17,12 @@
 //   storage.data.path, storage.data.limit, storage.data.reserve_free: the node's Dagda store's
 //     DATA backend, where files' bytes live. Required until the edge (a member holding no stored
 //     copies) is built.
-//   https.listen.address, https.listen.port (default 443), https.tls.certificate, https.tls.key,
-//     https.tls.ca: the HTTPS listener, named as Dannan's helper names every listener.
+//   https.listen.address, https.listen.port (default 443), https.tls.certificate, https.tls.key:
+//     the HTTPS listener, named as Dannan's helper names every listener.
 //   operations.listen.address (default 127.0.0.1), operations.listen.port (default 8443), operations.tls.certificate,
-//     operations.tls.key, operations.tls.ca: the listener of /health and /api/v1/, apart from the
-//     tenants' files so that it takes no path from them.
+//     operations.tls.key: the listener of /health and /api/v1/, apart from the tenants' files so
+//     that it takes no path from them.
+//   https.tls.ca, operations.tls.ca: the helper's, and refused when given (aonbharr/node/listeners.h).
 //   spool.path (default "spool" under the node's state directory), spool.limit (default 1 GiB),
 //     spool.principal_limit (default 256 MiB, or the limit if that is less): where uploads wait, and
 //     the most they hold, in all and for one principal. Neither may be under one whole upload.

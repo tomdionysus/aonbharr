@@ -29,6 +29,7 @@
 
 #include "aonbharr/names/tenant.h"
 #include "aonbharr/serve/upload_key.h"
+#include "aonbharr/test/fixtures/tls_material.h"
 #include "aonbharr/version.h"
 #include "dannan/test/fixtures/temp_dir.h"
 
@@ -82,6 +83,23 @@ TEST(Aonbharrd, ASpoolThatCannotHoldAnUploadIsRefusedAsASetting) {
                                    " --storage-data-limit 1000000000 --spool-limit 4096");
   EXPECT_EQ(code, 2) << printed;
   EXPECT_NE(printed.find("spool.limit"), std::string::npos) << printed;
+}
+
+// Both listeners speak TLS and nothing else, so a node without a certificate for each does not start.
+TEST(Aonbharrd, AListenerWithoutItsCertificateIsRefusedAsASetting) {
+  const dannan::test::TempDir state;
+  const auto key = state.path() / "cluster.key";
+  std::ofstream(key) << "a test's cluster";
+  const auto node = "--node-seconds 1 --cluster-custody-passphrase-env UNSET --cluster-listen-address 127.0.0.1 --cluster-state " + state.path().string() +
+                    " --cluster-key " + key.string() + " --storage-data-path " + (state.path() / "data").string() + " --storage-data-limit 1000000000";
+  const auto [code, printed] = run(node);
+  EXPECT_EQ(code, 2) << printed;
+  EXPECT_NE(printed.find("https.tls.certificate"), std::string::npos) << printed;
+
+  const auto paths = aonbharr::test::write_self_signed(state.path(), "server", aonbharr::test::ml_dsa_key());
+  const auto [second, said] = run(node + " --https-tls-certificate " + paths.chain.string() + " --https-tls-key " + paths.key.string());
+  EXPECT_EQ(second, 2) << said;
+  EXPECT_NE(said.find("operations.tls.certificate"), std::string::npos) << said;
 }
 
 TEST(Aonbharrd, AMissingConfigFileIsRefusedAsASetting) {
