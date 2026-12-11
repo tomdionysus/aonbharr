@@ -13,8 +13,9 @@
 //
 // The skeleton serves nothing yet: its readiness check `aonbharr.serve` says so, and the node joins
 // its cluster, opens its store, loads the tenants (`aonbharr.tenants`), follows their paths
-// (`aonbharr.paths`) and empties the directory uploads wait in (`aonbharr.uploads`). It refuses to
-// start when a linked library is not the version its headers say (aonbharr/node/versions.h).
+// (`aonbharr.paths`) and empties the directory uploads wait in (`aonbharr.uploads`), and says how
+// each stands on the node's Status (aonbharr/node/status.h). It refuses to start when a linked
+// library is not the version its headers say (aonbharr/node/versions.h).
 //
 // `aonbharrd add-tenant` leaves a new tenant for the daemon to write, and prints its upload key once
 // (aonbharr/serve/new_tenant.h). The daemon takes up what is left when it starts and when it is told
@@ -37,6 +38,7 @@
 #include "aonbharr/names/tenant_intake.h"
 #include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/node/settings.h"
+#include "aonbharr/node/status.h"
 #include "aonbharr/node/versions.h"
 #include "aonbharr/serve/new_tenant.h"
 #include "aonbharr/serve/spool.h"
@@ -167,6 +169,7 @@ int main(int argc, char** argv) {
                                            spool_options);
     spool_opener = std::make_unique<serve::SpoolOpener>(
         *spool, context.time().executor(), context.time().source(), program.logger("aonbharr.spool"), [&context](const serve::Spool::Emptied& emptied) {
+          node::publish_uploads(context.status(), emptied);
           const bool done = emptied.end == serve::SpoolEnd::done;
           context.readiness().set(uploads_check, done ? dannan::status::Health::ready : dannan::status::Health::degraded,
                                   done ? std::string() : "no upload is taken: " + emptied.why);
@@ -179,6 +182,7 @@ int main(int argc, char** argv) {
     paths = std::make_shared<names::Namespace>(store->context(), context.time().executor(), context.time().source(), program.logger("aonbharr.names"),
                                                names::NamespaceOptions{},
                                                [&context, health = names::PathsHealth{}](const std::map<std::string, names::SpaceState>& states) mutable {
+                                                 node::publish_paths(context.status(), states);
                                                  const auto verdict = health.judge(states);
                                                  context.readiness().set(paths_check, verdict.health, verdict.reason);
                                                });
@@ -189,6 +193,7 @@ int main(int argc, char** argv) {
     tenants = std::make_unique<names::TenantLoader>(store->context(), context.time().executor(), context.time().source(), program.logger("aonbharr.tenants"),
                                                     names::TenantLoaderOptions{},
                                                     [&context, paths](const names::LoaderState& state, std::shared_ptr<const names::Tenants> snapshot) {
+                                                      node::publish_tenants(context.status(), state, snapshot.get());
                                                       if (snapshot) paths->follow(snapshot);
                                                       if (state.phase == names::LoaderPhase::over_bound)
                                                         context.readiness().set(tenants_check, dannan::status::Health::not_ready, state.why);
