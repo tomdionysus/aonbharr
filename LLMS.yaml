@@ -110,7 +110,7 @@ interfaces:
     direction: provides
     description: >-
       A node's settings, from a YAML file, the environment or the command
-      line. The settings of the listeners and of uploads are read and not used yet.
+      line. The settings of the listeners are read and not used yet.
     specification:
       path: aonbharr/node/settings.h
       authority: reference

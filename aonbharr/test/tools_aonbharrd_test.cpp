@@ -71,6 +71,19 @@ TEST(Aonbharrd, ANodeWithoutItsStateIsRefusedAsASetting) {
   EXPECT_EQ(printed.rfind("aonbharrd: ", 0), 0u) << printed;
 }
 
+// A spool bound under one whole upload would refuse it for ever, so the node does not start with one.
+// Were it to start, node.seconds ends it.
+TEST(Aonbharrd, ASpoolThatCannotHoldAnUploadIsRefusedAsASetting) {
+  const dannan::test::TempDir state;
+  const auto key = state.path() / "cluster.key";
+  std::ofstream(key) << "a test's cluster";
+  const auto [code, printed] = run("--node-seconds 1 --cluster-custody-passphrase-env UNSET --cluster-listen-address 127.0.0.1 --cluster-state " +
+                                   state.path().string() + " --cluster-key " + key.string() + " --storage-data-path " + (state.path() / "data").string() +
+                                   " --storage-data-limit 1000000000 --spool-limit 4096");
+  EXPECT_EQ(code, 2) << printed;
+  EXPECT_NE(printed.find("spool.limit"), std::string::npos) << printed;
+}
+
 TEST(Aonbharrd, AMissingConfigFileIsRefusedAsASetting) {
   const auto [code, printed] = run("--config /nonexistent/aonbharr.yaml");
   EXPECT_EQ(code, 2) << printed;

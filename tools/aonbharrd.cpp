@@ -12,9 +12,9 @@
 // collaborators, and each is stopped here, in reverse order of its making.
 //
 // The skeleton serves nothing yet: its readiness check `aonbharr.serve` says so, and the node joins
-// its cluster, opens its store, loads the tenants (`aonbharr.tenants`) and follows their paths
-// (`aonbharr.paths`). It refuses to start when a linked library is not the version its headers say
-// (aonbharr/node/versions.h).
+// its cluster, opens its store, loads the tenants (`aonbharr.tenants`), follows their paths
+// (`aonbharr.paths`) and empties the directory uploads wait in (`aonbharr.uploads`). It refuses to
+// start when a linked library is not the version its headers say (aonbharr/node/versions.h).
 //
 // `aonbharrd add-tenant` leaves a new tenant for the daemon to write, and prints its upload key once
 // (aonbharr/serve/new_tenant.h). The daemon takes up what is left when it starts and when it is told
@@ -39,6 +39,8 @@
 #include "aonbharr/node/settings.h"
 #include "aonbharr/node/versions.h"
 #include "aonbharr/serve/new_tenant.h"
+#include "aonbharr/serve/spool.h"
+#include "aonbharr/serve/spool_opener.h"
 #include "aonbharr/serve/upload_key.h"
 #include "aonbharr/version.h"
 #include "dagda/context.h"
@@ -52,6 +54,7 @@ namespace {
 constexpr const char* readiness_check = "aonbharr.serve";
 constexpr const char* tenants_check = "aonbharr.tenants";
 constexpr const char* paths_check = "aonbharr.paths";
+constexpr const char* uploads_check = "aonbharr.uploads";
 
 // Why this process may not leave a file in `state` for the daemon, empty when it may: the daemon
 // runs as the directory's owner, and could not read a file of anyone else's.
@@ -116,18 +119,22 @@ int main(int argc, char** argv) {
   // (exit 2), naming it.
   node::NodeSettings settings;
   dagda::NodeOptions store_options;
+  serve::SpoolOptions spool_options;
   dannan::storage::Path state_path;
   spec.configure = [&](const dannan::config::Settings& read, dannan::NodeConfig& config) {
     node::require_node(read, config);
     settings = node::node_settings(read);
     state_path = config.state_path;
     store_options = node::store_options(read, config);
+    spool_options = node::spool_options(read, config, store_options.store.extent_size);
   };
   // The store is made on the Dannan node before it starts, registering Dagda's message types before
   // the routes freeze.
   std::unique_ptr<dagda::Node> store;
   spec.prepare = [&](dannan::Node& built) { store = std::make_unique<dagda::Node>(built.context(), std::move(store_options)); };
 
+  std::unique_ptr<serve::Spool> spool;
+  std::unique_ptr<serve::SpoolOpener> spool_opener;
   // Shared with the loader's observer, which may be running on another thread as the program stops.
   std::shared_ptr<names::Namespace> paths;
   std::unique_ptr<names::TenantLoader> tenants;
@@ -136,8 +143,8 @@ int main(int argc, char** argv) {
   return dannan::supervise::run_node_program(argc, argv, spec, [&](dannan::supervise::Program& program) {
     auto& context = program.context();
     auto log = program.logger("aonbharr.node");
-    // Reverse order of making: the intake, the loader, the namespace it tells, then the store they
-    // all use.
+    // Reverse order of making: the intake, the loader, the namespace it tells, the spool's opener,
+    // the spool, then the store.
     program.on_stop([&] {
       if (intake) intake->stop();
       intake.reset();
@@ -145,11 +152,26 @@ int main(int argc, char** argv) {
       tenants.reset();
       if (paths) paths->stop();
       paths.reset();
+      if (spool_opener) spool_opener->stop();
+      spool_opener.reset();
+      spool.reset();
       if (store) store->stop();
       store.reset();
     });
     store->context().require_version(dagda::context_version);
     context.readiness().set(readiness_check, dannan::status::Health::not_ready, "nothing is served yet");
+
+    // Degraded, not not-ready, while no upload can be taken: the node still serves files.
+    context.readiness().set(uploads_check, dannan::status::Health::degraded, "the spool is not emptied yet");
+    spool = std::make_unique<serve::Spool>(dannan::storage::posix_file_system(), context.workers(), context.time().source(), program.logger("aonbharr.spool"),
+                                           spool_options);
+    spool_opener = std::make_unique<serve::SpoolOpener>(
+        *spool, context.time().executor(), context.time().source(), program.logger("aonbharr.spool"), [&context](const serve::Spool::Emptied& emptied) {
+          const bool done = emptied.end == serve::SpoolEnd::done;
+          context.readiness().set(uploads_check, done ? dannan::status::Health::ready : dannan::status::Health::degraded,
+                                  done ? std::string() : "no upload is taken: " + emptied.why);
+        });
+    spool_opener->start();
 
     // Not ready until the tenants are loaded and each can be read here. The verdict's state is the
     // observer's alone, on the namespace's strand.
