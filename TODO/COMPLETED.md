@@ -2,6 +2,14 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-11: Dannan's in-flight leak, seen from here
+
+- `BrokenOffDownloadsDoNotUseUpTheServer`, on `feature/broken-off-downloads`:
+  on Dannan 0.14.1 the first 256 downloads broken off are each a 200, and the
+  next is a 503 (neptune, release build). It waits for 0.14.2 or 0.15.0.
+- Run: the two `ServeFairness` tests there, one passed and this one failed as
+  expected. Not run on that branch: the whole suite.
+
 ## 2026-12-11: law 2 in the suite
 
 - `serve_fairness_test.cpp`: with a reader that has stopped reading and a

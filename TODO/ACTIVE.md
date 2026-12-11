@@ -47,8 +47,8 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses yet.
   2026-12-11). An unexplained 503 in a test is this first, and is not worked
   round. 0.14.2 has the fix, and the 100 Continue overlap's: take it when
   the coordinator says it is staged, if still on 0.14, with the test on
-  `feature/broken-off-downloads` (more than 256 broken off, and the server
-  still answers).
+  `feature/broken-off-downloads`, which fails on 0.14.1 as the fault says: a
+  503 after 256 broken off.
 - The store starts with its data directory absent, offline and degraded. The
   README says the directory has to exist; nothing more is planned.
 - An upload's 201 can rest on an entry that one node alone holds (requests,
