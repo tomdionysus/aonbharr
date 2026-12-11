@@ -48,7 +48,11 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
        drives one member with `curl` (OpenSSL 3.5). The README and `LLMS.yaml`
        on the branch already say what that run has to prove: correct them by
        it before the branch is merged.
-  2. The access log, on D13.
+  2. **In hand, needing neither the listeners nor a release: Status** (the
+     note's "Operating", "Status"). Nothing is written yet. `node/status.{h,cpp}`
+     and `node_status_test.cpp`, the test first and watched failing; then the
+     root's three observers (loader, namespace, spool opener) call it.
+  3. The access log, on D13.
 - Law 2 (P3.6) in the suite: a slow reader and a large upload do not delay
   another client (`serve_fairness_test.cpp`). One address can hold all 256
   exchanges of the files server, and the next client is refused: proven, and
@@ -120,7 +124,11 @@ describes** (Tom, 2026-12-10, relayed by the coordinator). It is live on
 and does not hold them; only what is built goes in; nothing private, and
 `x-` on a field of our own. Open in it: `manifest` links for Dannan, Dagda and Manannan once theirs are live, and `checked_against`,
 `distribution` and `project.version` (a quoted string, after `status`) with
-the first release. The order is
+the first release. With its next change: the fuzz targets' kind is
+`fuzzing`, if the schema has it, not `tests`. With the listeners, in their
+commit: the post-quantum line and "no listener serves files" under
+constraints, the settings interface's "not used yet", and "does not start
+yet" in the standards and components. The order is
 `/Users/tom/devroot/lir-develop-cluster/build/llms-yaml-order.md`; the check
 is `checker/check.py` of the LLMS.yaml repository, from `build/llms-venv`.
 Its path goes to the coordinator before a tag, schema ideas to the
