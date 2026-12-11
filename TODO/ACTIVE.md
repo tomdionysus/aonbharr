@@ -47,9 +47,12 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses yet.
        0.14.x's `Certificates` takes an ML-DSA-65 key, not yet known. An
        ECDSA certificate starts and then serves no one: it should be refused
        at the start, if Dannan gives a way to ask the key's kind;
-     - `serve::drain` holding the operations server weakly (the note,
-       "Drain"), with a test of a drain left behind by a stop;
-     - the root: the two servers, `on_drain` calling `serve::drain`,
+     - **written in the working tree, neither built nor run**: `serve::drain`
+       holding the operations server weakly (the note, "Drain"), with a test
+       of a drain left behind by a stop. The test comes first against a body
+       that still holds the server;
+     - **written in the working tree, neither built nor run**: the root: the
+       two servers, `on_drain` calling `serve::drain`,
        `on_stop` in the note's order, `Certificates::reload()` on SIGHUP (the
        old pair kept and an ERROR logged when it fails), and `aonbharr.serve`
        ready once both listeners are up. `configure` refuses a missing
@@ -271,6 +274,11 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   X25519MLKEM768 and ML-DSA-65 and nothing else, and that place goes when
   the suite's `TlsAlgorithms` can be linked. The two relaxations are Step 3's,
   so until then a browser is refused, and a client with OpenSSL 3.5 is not.
+- **Each listener needs its own certificate, and refuses a client bundle**
+  (2026-12-11). Both speak TLS and nothing else, so a node without
+  `<name>.tls.certificate` exits 2, naming it. `<name>.tls.ca` is refused
+  too: nothing asks for a client's certificate, and a bundle passed over in
+  silence would be taken for a check.
 - **A command of `aonbharrd` writes a tenant** (Tom, 2026-12-10): run as
   root on a node before Lugh's sign-in exists (Step 4), it writes the
   tenant's record and prints a new upload key once. Step 2 is then proved
