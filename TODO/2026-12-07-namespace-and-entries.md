@@ -595,7 +595,8 @@ The entry stays at format 1.
   (HAProxy's is 16 KiB unless set), and answers 502 for one past it.
 - They go on every answer Aonbharr makes once the Host has named the tenant:
   the fallback, errors, redirects and uploads' answers included. The answers
-  Dannan's core makes itself (408, 431) are before that and carry none.
+  Dannan's core makes itself (408, 431) are before that and carry none,
+  nor do the API's, whose routes name the tenant in the path.
 - CORS is not here: it comes from Dannan's HTTP core.
 
 **Cache-Control on an upload** fills the entry's policy, which has the room:
@@ -616,7 +617,8 @@ optional ones: `tenant.fallback`, `tenant.fallback_except`, `tenant.cache` (in
 Cache-Control's syntax) and one setting for each header. Hosts, bounds and
 keys still wait for Step 4.
 
-- Only what is named changes; an empty value clears it. So a new content
+- Only what is named changes; an empty value clears it. Clearing the
+  fallback clears its exceptions, which a record may not have alone. So a new content
   policy is one argument, and the rest need not be known.
 - The command cannot read the store, so it leaves a change and not a record:
   `tenants.d/<id>.change`, a name no tenant id can have. Format 1: u8 format;
