@@ -2,6 +2,18 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-11: the lock the hosted clang job could not see
+
+- `serve/uploads.cpp`: `receive()` and `whole()` take the upload's lock in
+  plain sight. Inside the lambda given to `unless_stopped` clang's
+  thread-safety analysis could not see it; there was no race.
+- The hosted clang job had been red at least since `18811e9`, unnoticed, as
+  g++ has no such check. The clang step now runs beside the release build
+  before a push that changes code, and the hosted result is read once after
+  it (CONTRIBUTING.md, "Building and testing").
+- Gate: clang build and suite, Dannan 0.14.2 and Dagda 0.8.2, no diagnostics,
+  228 of 228 (neptune). The release build was not run again for it.
+
 ## 2026-12-11: Dannan 0.14.2
 
 Handoff. What is left of Step 2 still waits on other projects' releases

@@ -83,11 +83,8 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
   deployment. Its test fails until then, so it is on the branch
   `feature/one-client-bound`, not on `develop`. Many ranges wait on D1.
 - A download holds its whole object, up to 16 MiB, until G2 (Decisions).
-- **In hand: the hosted clang job**, red at least since `18811e9`. Its
-  thread-safety check cannot see the lock held inside `unless_stopped`, in two
-  places of `serve/uploads.cpp`; there is no race. The mend takes the lock in
-  plain sight there. `tools/ci.sh clang` against 0.14.2 runs on neptune
-  (`clang-0142.log`); when it passes, commit, release the claim, push.
+- The hosted clang job was red at least since `18811e9`; the mend is in and
+  passes on neptune. Read the hosted run of its push once, when it has ended.
 - The nodes have 0.14.1 installed, shared by every session. Until they are
   moved, a gate builds against 0.14.2 unpacked in our own directory:
   `build/stack-prefix.sh <host-address> 0.14.2` under a claim, then
