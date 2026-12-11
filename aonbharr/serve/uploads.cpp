@@ -117,7 +117,8 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
   // on with it; the other leaves it alone.
   std::set<UploadPtr> receiving DANNAN_GUARDED_BY(mutex);
 
-  // Runs `call` unless stopped; says whether it ran.
+  // Runs `call` unless stopped; says whether it ran. Clang's thread-safety analysis does not see the
+  // lock inside `call`, so what touches a guarded member takes the lock in plain sight instead.
   template <class Call>
   bool unless_stopped(Call&& call) {
     dannan::contract::Lock lock(mutex);
@@ -240,13 +241,17 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
   }
 
   void receive(const UploadPtr& upload) {
-    const bool asking = unless_stopped([&] {
-      receiving.insert(upload);
-      upload->exchange->read_body(options.piece_bytes, [self = shared_from_this(), upload](std::optional<std::string> piece, std::string why) {
-        self->received(upload, std::move(piece), why);
-      });
-    });
-    if (!asking) fail(upload, Status::service_unavailable, stopping);
+    {
+      dannan::contract::Lock lock(mutex);
+      if (!stopped) {
+        receiving.insert(upload);
+        upload->exchange->read_body(options.piece_bytes, [self = shared_from_this(), upload](std::optional<std::string> piece, std::string why) {
+          self->received(upload, std::move(piece), why);
+        });
+        return;
+      }
+    }
+    fail(upload, Status::service_unavailable, stopping);
   }
   void received(const UploadPtr& upload, std::optional<std::string> piece, const std::string& why) {
     {
@@ -280,7 +285,13 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
     entry.content.sha256 = upload->sha256.bytes;
     entry.modified = static_cast<int64_t>(wall.unix_ms() / 1000);
     upload->until = time.now() + options.write_deadline;
-    if (!unless_stopped([&] { waiting.push_back(upload); })) return fail(upload, Status::service_unavailable, stopping);
+    bool taken = false;
+    {
+      dannan::contract::Lock lock(mutex);
+      taken = !stopped;
+      if (taken) waiting.push_back(upload);
+    }
+    if (!taken) return fail(upload, Status::service_unavailable, stopping);
     next();
   }
 
