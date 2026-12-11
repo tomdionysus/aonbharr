@@ -37,16 +37,18 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses yet.
 - Law 2 (P3.6) in the suite: a slow reader and a large upload do not delay
   another client (`serve_fairness_test.cpp`). One address can hold all 256
   exchanges of the files server, and the next client is refused: proven, and
-  asked of Dannan (requests, D14). Its test waits in
-  `build/d14-one-address_test.cpp`, untracked, and goes in with the release
-  that has the bound. Many ranges wait on D1.
+  placed in Dannan 0.16.0 (requests, D14). Needed before the first
+  deployment. Its test fails until then, so it is on the branch
+  `feature/one-client-bound`, not on `develop`. Many ranges wait on D1.
 - A download holds its whole object, up to 16 MiB, until G2 (Decisions).
 - Dannan's server, 0.13.0 to 0.14.1, never gives back the place of an
   exchange ended by a deadline, by its client going, or by being dropped once
   begun; after 256, every request is a 503 until a restart (the coordinator,
   2026-12-11). An unexplained 503 in a test is this first, and is not worked
-  round. 0.14.2 has the fix: take it when the coordinator says it is staged,
-  if still on 0.14.
+  round. 0.14.2 has the fix, and the 100 Continue overlap's: take it when
+  the coordinator says it is staged, if still on 0.14, with the test on
+  `feature/broken-off-downloads` (more than 256 broken off, and the server
+  still answers).
 - The store starts with its data directory absent, offline and degraded. The
   README says the directory has to exist; nothing more is planned.
 - An upload's 201 can rest on an entry that one node alone holds (requests,
@@ -149,7 +151,7 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 
 | Owner | Items | Waits on |
 |---|---|---|
-| Dannan | D14 (asked 2026-12-11, no answer yet); D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order; D12 beside D1 to D3, subject to Tom's word there; D13 (a record of each exchange) recorded behind the D-list, subject to Tom's word there | 0.15.0 (crypto ports), first in the cluster queue. 0.16.0 does packaging first, then the D-list in order, each with a design note first (Dannan, 2026-12-07). D11 (a MemoryOwner range beside Dagda's 257-271 and Ilmarinen's from 272, and message types from 512) rides in 0.15.0 if ready, otherwise 0.16.0. D6 covers the pull-through's streamed client. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
+| Dannan | D14 in 0.16.0 (the coordinator, 2026-12-11); D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order; D12 beside D1 to D3, subject to Tom's word there; D13 (a record of each exchange) recorded behind the D-list, subject to Tom's word there | 0.15.0 (crypto ports), first in the cluster queue. 0.16.0 does packaging first, then the D-list in order, each with a design note first (Dannan, 2026-12-07). D11 (a MemoryOwner range beside Dagda's 257-271 and Ilmarinen's from 272, and message types from 512) rides in 0.15.0 if ready, otherwise 0.16.0. D6 covers the pull-through's streamed client. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
 | Dagda | The staged hold's shape (G7), a typed reason for an unfinished commit (G8) and a commit that waits for a number of holders (G9, which P3.3 waits on; Dagda puts it to Tom with 0.8.4's report), none with a release yet; G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); sanitized `libdagda-asan-dev` and `libdagda-tsan-dev` (`/opt/dagda/{asan,tsan}`, arm64) with Dagda's first release on Dannan 0.16.0, which carries Dannan's sanitized debs (Dagda, 2026-12-07) | The G items come after 0.9.0, the v20 cut, retirement, the lease secret and 0.11.0 (the durable AcceptorStore); their release number is set when cut, and Dagda says then (Dagda, 2026-12-07). |
 | Manannan | M1 (design first), then M3, then M2 (Tom's order, relayed 2026-12-07) | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
 | Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 landed on Lugh's develop (e6e22d0); it ships in Lugh 0.8.0's `lugh-dev` (Lugh, through the coordinator); `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
