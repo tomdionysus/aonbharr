@@ -31,8 +31,21 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses yet.
 
 - Next, in order:
   1. The root whole: Files, Uploads, PathsApi, the two servers and their
-     listeners, `aonbharr.serve`, the drain. It waits on Dannan 0.15.0,
-     whose crypto suite gives the listeners their TLS algorithms (Decisions).
+     listeners, `aonbharr.serve`, the drain, on Dannan 0.14.x (Decisions,
+     "The listeners' TLS").
+     In steps, each a test first, none written yet:
+     - the listeners' configuration from `NodeSettings`, as a pure function
+       beside the settings: the TLS of the Decisions, and a certificate and
+       key required for each listener (a `ConfigError` naming the setting);
+     - the handshake itself over `StreamListener::inject`: a client with the
+       group and an ML-DSA-65 certificate is served; one offering X25519
+       alone, TLS 1.2, or only ECDSA is not. This also shows whether Dannan
+       0.14.x's `Certificates` takes an ML-DSA-65 key, which is not known;
+     - the root: the two servers, `on_drain` calling `serve::drain`,
+       `on_stop` in reverse order, `Certificates::reload()` on SIGHUP, and
+       `aonbharr.serve` ready once both listeners are up;
+     - `aonbharrd` run on a node with `curl` (OpenSSL 3.5), then the README,
+       `docs/` and `LLMS.yaml` in the same commit as what they describe.
   2. The access log, on D13.
 - Law 2 (P3.6) in the suite: a slow reader and a large upload do not delay
   another client (`serve_fairness_test.cpp`). One address can hold all 256
@@ -59,12 +72,13 @@ is reopened only its command line works. If the session ends, so does any
 wait for cores: check `claims_list`, then queue again in the background,
 naming all four Pis.
 
-**The crypto update, and Step 2 between repins** (Tom, 2026-12-08).
-Step 2 builds on Dannan 0.14.1 and Dagda 0.8.2 until Dannan 0.15.0 is
-tagged and on apt; then that repin comes first, fixing only what it
-breaks, then each following Dagda release as it lands. Any node will do:
-neptune has Dagda 0.8.2 and Dannan 0.14.1 too (2026-12-10). The release
-gates of Ilmarinen, Lugh and Dagda go ahead in the cluster queue.
+**Step 2 stays on Dannan 0.14.x** (the coordinator, 2026-12-11, correcting
+the order of 2026-12-08). `libdagda-dev` 0.8.2 and `lugh-dev` 0.8.0 both
+refuse Dannan 0.15, and Dagda's first release on it is 0.9.0, with no date
+(Dagda, 2026-12-11). So the order is Dannan 0.15.0, Dagda 0.9.0, the Lugh
+release on both, then our repin, fixing only what it breaks. Until then each
+Dagda 0.8.x is taken as it lands, and Dannan 0.14.2 when it is live. The
+release gates of Ilmarinen, Lugh and Dagda go ahead in the cluster queue.
 
 **Known of the Dannan 0.15.0 repin** (the coordinator, 2026-12-10).
 `steady_time_source()`, `system_wall_clock()` and the defaults that used
@@ -102,8 +116,9 @@ all crypto goes through Dannan's ports (P0). Dannan's floor is now 3.5
 describes** (Tom, 2026-12-10, relayed by the coordinator). It is live on
 `develop` (d80ca19), for what that branch held then. It refers to documents
 and does not hold them; only what is built goes in; nothing private, and
-`x-` on a field of our own. Open in it: `manifest` links for Dannan, Dagda and Manannan once theirs are live, and `checked_against` and
-`distribution` with the first release. The order is
+`x-` on a field of our own. Open in it: `manifest` links for Dannan, Dagda and Manannan once theirs are live, and `checked_against`,
+`distribution` and `project.version` (a quoted string, after `status`) with
+the first release. The order is
 `/Users/tom/devroot/lir-develop-cluster/build/llms-yaml-order.md`; the check
 is `checker/check.py` of the LLMS.yaml repository, from `build/llms-venv`.
 Its path goes to the coordinator before a tag, schema ideas to the
@@ -128,11 +143,26 @@ Dannan's and Dagda's sanitized packages reach apt.
 (0.8.1 was never packaged), which carries the register-space collector, a claim
 taken before its commit surviving a pass included. Dagda's staged
 hold has no release and no settled shape yet; the upload does not wait
-for it, and wants it only to free what an abandoned upload wrote (G7). L1 reaches Aonbharr only in `lugh-dev`, which comes with
-Lugh's next release, after Lugh's P0. Lugh confirmed (through the coordinator)
-that `client/scopes.h` ships in 0.8.0's `lugh-dev`. D1's default bound is
+for it, and wants it only to free what an abandoned upload wrote (G7). D1's default bound is
 64 where 16 was asked: Aonbharr passes 16 itself and raises it at
 D1's design note.
+
+**CORS on every API** (Tom, 2026-12-11, through the coordinator: "It's not
+just Lugh. Every API needs to do CORS"). Ours are `/api/v1/` and the uploads
+on the files server. It is Dannan's HTTP core's, in 0.16.0; nothing is
+written here. Each API requires its own scope in the token: the path scopes
+cover uploads and the listing, and Step 4's management of tenants needs one
+of its own, asked of Lugh with that step's design.
+
+**The dashboard is a Tir Admin plugin** (Tom, the same day: "All agents with
+suitable projects need to add plugin split and refactoring to their plan").
+Step 4 builds it from the start as a plugin that also runs standalone, on
+`tir-admin-ui` in place of `@lugh/admin-ui`: `../tir-admin/docs/plugins.md`
+and `../tir-admin-ui/docs/using.md`. `CLAUDE.md` and the specification still
+name `@lugh/admin-ui`; `CLAUDE.md` is Tom's to change.
+
+**L1 is out**: `lugh-dev` 0.8.0 is on apt for arm64, with `PathGrants`. It is
+Step 4's, with sign-in; the upload keys stay until then.
 
 **Open with Tom**: nothing.
 
@@ -154,7 +184,7 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 | Dannan | D14 in 0.16.0 (the coordinator, 2026-12-11); D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order; D12 beside D1 to D3, subject to Tom's word there; D13 (a record of each exchange) recorded behind the D-list, subject to Tom's word there | 0.15.0 (crypto ports), first in the cluster queue. 0.16.0 does packaging first, then the D-list in order, each with a design note first (Dannan, 2026-12-07). D11 (a MemoryOwner range beside Dagda's 257-271 and Ilmarinen's from 272, and message types from 512) rides in 0.15.0 if ready, otherwise 0.16.0. D6 covers the pull-through's streamed client. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
 | Dagda | The staged hold's shape (G7), a typed reason for an unfinished commit (G8) and a commit that waits for a number of holders (G9, which P3.3 waits on; Dagda puts it to Tom with 0.8.4's report), none with a release yet; G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); sanitized `libdagda-asan-dev` and `libdagda-tsan-dev` (`/opt/dagda/{asan,tsan}`, arm64) with Dagda's first release on Dannan 0.16.0, which carries Dannan's sanitized debs (Dagda, 2026-12-07) | The G items come after 0.9.0, the v20 cut, retirement, the lease secret and 0.11.0 (the durable AcceptorStore); their release number is set when cut, and Dagda says then (Dagda, 2026-12-07). |
 | Manannan | M1 (design first), then M3, then M2 (Tom's order, relayed 2026-12-07) | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
-| Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 landed on Lugh's develop (e6e22d0); it ships in Lugh 0.8.0's `lugh-dev` (Lugh, through the coordinator); `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
+| Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 is out, in `lugh-dev` 0.8.0 (Dannan 0.14.1 only); `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
 | Macha | Range parser and extent cutting move down | Its first minor after D1, D7 or G1 is tagged. |
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
@@ -224,9 +254,13 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   need no restart. The node is degraded meanwhile, and still serves files.
 - **No spool bound may be under one extent** (2026-12-10): an upload of one
   would never be admitted. The extent is the store's figure, handed in.
-- **The listeners' TLS algorithms come from Dannan's crypto suite**
-  (2026-12-10), so they wait for 0.15.0: names of our own would be a second
-  statement of P0's policy.
+- **The listeners' TLS is stated here until Dannan's suite states it**
+  (2026-12-11, replacing a decision of 2026-12-10 to wait for 0.15.0): the
+  wait is now for Dagda 0.9.0 as well, and 0.14.x's `TlsTuning` takes the
+  group and the signature algorithm. They are named in one place, TLS 1.3,
+  X25519MLKEM768 and ML-DSA-65 and nothing else, and that place goes when
+  the suite's `TlsAlgorithms` can be linked. The two relaxations are Step 3's,
+  so until then a browser is refused, and a client with OpenSSL 3.5 is not.
 - **A command of `aonbharrd` writes a tenant** (Tom, 2026-12-10): run as
   root on a node before Lugh's sign-in exists (Step 4), it writes the
   tenant's record and prints a new upload key once. Step 2 is then proved
