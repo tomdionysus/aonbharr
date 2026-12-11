@@ -2,6 +2,16 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-11: law 2 in the suite
+
+- `serve_fairness_test.cpp`: with a reader that has stopped reading and a
+  large upload half sent, another client's first byte comes within 1 s of
+  stepped time. It passed the first time it ran, on the code as it was.
+- A second test failed: one address took every exchange the server has. Asked
+  of Dannan (D14); the test is kept out of the suite until it can pass.
+- Gate: release build and suite, Dannan 0.14.1 and Dagda 0.8.2, 220 of 220
+  (venus). Not run: the nodes' half of P3.6, sanitizers.
+
 ## 2026-12-11: the README's steps, from its YAML file
 
 Handoff. Next is the root whole, on Dannan 0.15.0 (ACTIVE.md, "In hand").
