@@ -34,6 +34,15 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses yet.
      listeners, `aonbharr.serve`, the drain. It waits on Dannan 0.15.0,
      whose crypto suite gives the listeners their TLS algorithms (Decisions).
   2. The access log, on D13.
+- Being proven, the suite's half of P3.6 (law 2): `serve_fairness_test.cpp`,
+  not committed until it has run. By reading, one address can hold all 256
+  exchanges of the files server, and every other client is then refused;
+  Dannan's limits are rates at accept, and nothing bounds what one client
+  holds (`http/server.h`, `listen/limits.h`, 0.14.1). If the test shows it,
+  the bound by `Exchange::client()` is asked of Dannan (a new D item), as
+  HTTP's mechanics are its own. Aonbharr's own part: a download holds its
+  whole object, up to 16 MiB, until G2, with no bound on them together, where
+  the specification's 5.3 says one piece.
 - The store starts with its data directory absent, offline and degraded. The
   README says the directory has to exist; nothing more is planned.
 - An upload's 201 can rest on an entry that one node alone holds (requests,
