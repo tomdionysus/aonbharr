@@ -38,7 +38,7 @@ from the Tir stack's apt repository. `libdannan-dev` brings the stack's Boost,
 sudo curl -fsSLo /etc/apt/sources.list.d/tomcully.sources https://tomcully.com/apt/tomcully.sources
 sudo apt update
 sudo apt install g++ cmake ninja-build git libssl-dev zlib1g-dev libyaml-cpp-dev libgtest-dev \
-  libdannan-dev=0.14.1 libdagda-dev=0.8.2
+  libdannan0.14=0.14.1 libdannan-dev=0.14.1 libdagda0.8.2=0.8.2 libdagda-dev=0.8.2
 cmake -S . -B build -G Ninja -DAONBHARR_BUILD_TESTING=ON
 cmake --build build
 ./build/aonbharr_tests
