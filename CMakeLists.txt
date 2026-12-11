@@ -53,7 +53,7 @@ endif()
 # until sanitized packages exist). Pins move only at a minor release of theirs, or for a fix
 # Aonbharr needs. Dannan is found by minor, at least the pinned patch (its SameMinorVersion);
 # Dagda's package matches its release exactly, as no release promises another's ABI yet.
-set(AONBHARR_DANNAN_VERSION "0.14.1")
+set(AONBHARR_DANNAN_VERSION "0.14.2")
 set(AONBHARR_DAGDA_VERSION "0.8.2")
 find_package(dannan ${AONBHARR_DANNAN_VERSION} CONFIG REQUIRED)
 find_package(dagda ${AONBHARR_DAGDA_VERSION} EXACT CONFIG REQUIRED)
