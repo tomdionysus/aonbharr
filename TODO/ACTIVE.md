@@ -40,10 +40,7 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses yet.
   asked of Dannan (requests, D14). Its test waits in
   `build/d14-one-address_test.cpp`, untracked, and goes in with the release
   that has the bound. Many ranges wait on D1.
-- A download holds its whole object, up to 16 MiB, until G2, and nothing
-  bounds them together; the specification's 5.3 says one piece. Next here:
-  a bound in `serve/files` on the bytes held, per client and overall, as the
-  spool has, a 503 past either.
+- A download holds its whole object, up to 16 MiB, until G2 (Decisions).
 - Dannan's server, 0.13.0 to 0.14.1, never gives back the place of an
   exchange ended by a deadline, by its client going, or by being dropped once
   begun; after 256, every request is a 503 until a restart (the coordinator,
@@ -242,6 +239,12 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   edited until Step 4.
 - **The operations server listens on loopback unless told otherwise** (Tom,
   2026-12-10), so that it is never exposed by accident.
+- **No bound of our own on the bytes downloads hold** (2026-12-11): up to
+  256 exchanges may hold 16 MiB each, where the specification's 5.3 says one
+  piece. G2's ranged reads make it one piece, and Step 4, before which
+  nothing is released or deployed, needs G2. A bound until then would be a
+  stopgap, and would refuse the readers of one popular file. If anything is
+  to be deployed before G2, this is settled first.
 - **A DELETE of nothing is a 200** (2026-12-10), so that a client repeating
   one whose answer it lost is not told 404.
 - **An upload past the tenant's entry bound is a 507** (2026-12-10),
