@@ -49,7 +49,14 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
        drives one member with `curl` (OpenSSL 3.5). The README and `LLMS.yaml`
        on the branch already say what that run has to prove: correct them by
        it before the branch is merged.
-  2. The access log, on D13.
+  2. What a single-page app needs (the namespace note, "A single-page app"):
+     the fallback, the tenant's headers, Cache-Control on an upload, and
+     `aonbharrd set-tenant`. Tom decided each; the formats are with the
+     coordinator, and no code is written before its answer. Its first user is
+     the Tir Admin console: a trial on a throwaway cluster, then live on
+     Tom's further word, which also needs Step 3's certificate for browsers,
+     D14 and a Debian package.
+  3. The access log, on D13.
 - Law 2 (P3.6) in the suite: a slow reader and a large upload do not delay
   another client (`serve_fairness_test.cpp`). One address can hold all 256
   exchanges of the files server, and the next client is refused: proven, and
@@ -261,6 +268,11 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   nothing else, and no other certificate is served meanwhile (P0). The two
   relaxations are Step 3's, so until then a browser is refused, and a client
   with OpenSSL 3.5 is not.
+- **A single-page app is served by four settings, and a set is switched
+  later** (Tom, 2026-12-11): a fallback file per tenant, which may be none,
+  with prefixes left at 404; security headers per tenant; Cache-Control given
+  with an upload; a tenant changed by `aonbharrd set-tenant`, as an upload
+  key that leaks must not be able to turn the headers off.
 - **The install names each library beside its `-dev` package** (2026-12-11,
   the coordinator's warning): a `-dev` package needs exactly its own
   library, and apt left to choose takes the newest patch, so the install

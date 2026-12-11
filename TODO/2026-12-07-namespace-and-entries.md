@@ -549,6 +549,98 @@ run as root on a node writes a tenant and prints its upload key once.
   The two bounds have no default: a bound of nothing refuses every upload,
   and no record can be edited until Step 4.
 
+## A single-page app: fallback, headers, caching
+
+Designed 2026-12-11, not built: the formats go to the coordinator before any
+code. The first user is an admin console of static files. Tom decided what
+each part does ("Decided by Tom (2026-12-11)"); the details are proposals.
+
+**The tenant record, format 2.** Format 1 with the fields below after `index`,
+before the upload keys; still at most 16 KiB, and one encoding for each
+record. Format 1 is then refused: no tenant exists outside the tests.
+
+| Field | Encoding | Meaning |
+|---|---|---|
+| fallback | string, at most the longest path | The file that answers for a path with no entry: a path in normal form, not ending in `/`. Empty, the default: none. |
+| fallback except | u16 count, strings at most 1024 | Path prefixes the fallback leaves at 404, in normal form, ascending, without repeats; matched as a scope is. None unless there is a fallback. |
+| headers | u8 count; each: u8 name, string 1 to 4096 | Security headers, by code, ascending, without repeats. An unknown code is refused. |
+
+The entry stays at format 1.
+
+**The fallback** comes last in a lookup:
+
+- The path itself, then the index rule (its 301 included), then, if neither
+  found anything and no excepted prefix covers the path, the fallback. It is
+  answered with 200 at the address asked for, with the fallback entry's own
+  type, ETag, caching and access. All of it is within the lookup's one
+  deadline of 10 s.
+- The fallback's own path holding nothing is a 404: a tenant may name a file
+  before it is uploaded. No fallback is taken for a register that cannot be
+  read (500) or a lookup not answered (503), which would hide a fault behind
+  a page.
+- GET and HEAD only. `/assets/` as an exception covers all beneath it, so a
+  missing script is a 404 and not a page of HTML.
+
+**The headers** are a fixed list: 1 Content-Security-Policy,
+2 Content-Security-Policy-Report-Only, 3 X-Content-Type-Options,
+4 Referrer-Policy, 5 Permissions-Policy, 6 X-Frame-Options,
+7 Strict-Transport-Security, 8 Cross-Origin-Opener-Policy,
+9 Cross-Origin-Embedder-Policy, 10 Cross-Origin-Resource-Policy.
+
+- A value is printable ASCII with no space at either end, so it can carry no
+  line end; X-Content-Type-Options is `nosniff` alone (its one value). What a
+  policy says is not checked: the browser is its judge.
+- They go on every answer Aonbharr makes once the Host has named the tenant:
+  the fallback, errors, redirects and uploads' answers included. The answers
+  Dannan's core makes itself (408, 431) are before that and carry none.
+- CORS is not here: it comes from Dannan's HTTP core.
+
+**Cache-Control on an upload** fills the entry's policy, which has the room:
+
+- `no-store`, `no-cache`, `immutable` and `max-age` in seconds, read as RFC
+  9111 5.2 has it: names in any case, the fields of several lines joined,
+  `max-age` as a token or quoted. Without the field, or with nothing in it,
+  the entry inherits the tenant's policy as now.
+- Any other directive, one given twice, or a set the entry cannot hold is a
+  400 that names it: nothing is dropped in silence. `public` is refused too.
+  It matters only to a request with Authorization, so
+  `max-age=31536000, immutable` says the same for a file open to everyone.
+- A parser of untrusted bytes, so bounded and with a fuzz target.
+
+**Changing a tenant: `aonbharrd set-tenant`.** It is run, and refuses, as
+`add-tenant` does, and takes the same settings, which `add-tenant` gains as
+optional ones: `tenant.fallback`, `tenant.fallback_except`, `tenant.cache` (in
+Cache-Control's syntax) and one setting for each header. Hosts, bounds and
+keys still wait for Step 4.
+
+- Only what is named changes; an empty value clears it. So a new content
+  policy is one argument, and the rest need not be known.
+- The command cannot read the store, so it leaves a change and not a record:
+  `tenants.d/<id>.change`, a name no tenant id can have. Format 1: u8 format;
+  u8 count; each a u8 field and its value in the record's encoding, ascending
+  by field, without repeats. At most 16 KiB, decoded strictly, fuzzed.
+- The daemon takes it up where it takes up the new tenants: once the tenants
+  can be read and on a reload. It reads the register, applies the change and
+  writes the record, and removes the file only once that has committed. The
+  values are absolute, so applying one twice is harmless.
+- No such tenant, a record that cannot be read, or a result past 16 KiB: the
+  file is left and logged WARN, by name only. A change applied is logged with
+  the names of the fields and never their values.
+- Dagda's condition on a register is per node until G3, so changes to one
+  tenant are made on one node at a time: of two at once on two nodes, the
+  last wins whole.
+
+**Not in this**: switching a whole set of files at once. Until then the order
+is the uploader's: new assets, then the headers and configuration, then the
+fallback file; old assets go a day or more later. A browser's 304 waits for
+D3: until then `no-cache` fetches the file again, whole.
+
+**Proofs**, each a test first: the fallback at a deep path, at one with a dot,
+with a query, at `/`; an excepted prefix; a fallback not there; the 301 before
+it; a fault not hidden; each header on each kind of answer; each refusal of
+each field; every Cache-Control directive, and its refusals; a change applied,
+repeated, refused, and one interrupted before its file is removed.
+
 ## Decided by Tom (2026-12-07)
 
 1. **Index documents as the common servers do**: the per-tenant index
@@ -563,3 +655,14 @@ run as root on a node writes a tenant and prints its upload key once.
    or app id; Lugh's path scopes `aonbharr:<action>:<tenant>/<prefix>`
    carry it as text Aonbharr checks (Lugh's recommendation, 2026-12-07,
    matching this note).
+
+## Decided by Tom (2026-12-11)
+
+1. **A fallback file for each tenant, with prefixes it leaves at 404**. It is
+   configurable: a tenant may have none.
+2. **Security headers are configured per tenant**, not per file.
+3. **An upload sets its file's caching with Cache-Control**; without it the
+   file takes the tenant's.
+4. **Switching a whole set of files comes later**, once the console is live.
+5. **A tenant is changed by an `aonbharrd` command**, as it is added, until
+   Step 4; never by an upload key.
