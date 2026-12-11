@@ -21,9 +21,11 @@ which holds the files, the namespace and Aonbharr's configuration alike.
 
 ## Status
 
-**Aonbharr does not serve files yet.** `aonbharrd` starts as a node of a
-Dannan cluster with its Dagda store open, reports itself not ready, and
-serves nothing. Progress is tracked in [`TODO/ACTIVE.md`](TODO/ACTIVE.md);
+**In development, with no release.** `aonbharrd` joins its cluster, opens its
+store, and serves, takes and deletes whole files of up to 16 MiB over HTTPS.
+Its listeners speak post-quantum TLS only, so `curl` with OpenSSL 3.5 can use
+them and **a browser cannot yet**. Ranges, conditional requests and larger
+files are not built. Progress is tracked in [`TODO/ACTIVE.md`](TODO/ACTIVE.md);
 the specification is [`TODO/2026-12-06-spec.md`](TODO/2026-12-06-spec.md).
 
 ## Building from source
@@ -75,9 +77,30 @@ storage:
   data:
     path: /srv/aonbharr
     limit: 1000000000
+https:
+  tls:
+    certificate: /etc/aonbharr/files.pem
+    key: /etc/aonbharr/files.key
+operations:
+  tls:
+    certificate: /etc/aonbharr/operations.pem
+    key: /etc/aonbharr/operations.key
 ```
 
-The data directory has to exist. Make the node's custody once, then start it,
+Files are served on port 443 (`https.listen.port`). `/health` and the API
+under `/api/v1/` are on a listener of their own, 127.0.0.1 port 8443 unless
+`operations.listen.address` and `operations.listen.port` say otherwise. Both
+take TLS 1.3 with the group X25519MLKEM768 and an ML-DSA-65 certificate, and
+nothing else; a certificate of any other kind serves no client. OpenSSL 3.5
+makes one:
+
+```sh
+openssl req -x509 -newkey mldsa65 -nodes -keyout files.key -out files.pem -days 90 \
+  -subj /CN=www.example.org -addext subjectAltName=DNS:www.example.org
+```
+
+`SIGHUP` reads both certificates again; one that cannot be used leaves the
+old one in place, and is logged. The data directory has to exist. Make the node's custody once, then start it,
 the passphrase in the variable named:
 
 ```sh
@@ -86,7 +109,7 @@ aonbharrd
 ```
 
 `aonbharrd --help` lists every setting; one that is missing or cannot be used
-stops the start, naming it. A member serves no files yet.
+stops the start, naming it.
 
 ## Adding a tenant
 
@@ -102,6 +125,13 @@ It prints the tenant's upload key to stdout, once: only a verifier of it is
 kept. The running daemon writes the tenant to the cluster when it is sent
 `SIGHUP`, and otherwise when it next starts. The command only adds a tenant;
 one that exists is left as it is, and the daemon logs that it was.
+
+With that key, files are put, read and deleted at their own URLs:
+
+```sh
+curl --cacert files.pem -T report.pdf -H "Authorization: Bearer <the upload key>" https://www.example.org/docs/report.pdf
+curl --cacert files.pem -O https://www.example.org/docs/report.pdf
+```
 
 ## For other projects and agents
 

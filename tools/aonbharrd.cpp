@@ -11,10 +11,12 @@
 // signals and the drain. This is the composition root: every component is made here and given its
 // collaborators, and each is stopped here, in reverse order of its making.
 //
-// The skeleton serves nothing yet: its readiness check `aonbharr.serve` says so, and the node joins
-// its cluster, opens its store, loads the tenants (`aonbharr.tenants`), follows their paths
-// (`aonbharr.paths`) and empties the directory uploads wait in (`aonbharr.uploads`). It refuses to
-// start when a linked library is not the version its headers say (aonbharr/node/versions.h).
+// The node joins its cluster, opens its store, loads the tenants (`aonbharr.tenants`), follows their
+// paths (`aonbharr.paths`) and empties the directory uploads wait in (`aonbharr.uploads`). It then
+// listens twice (`aonbharr.serve`; aonbharr/node/listeners.h): the HTTPS listener serves the tenants'
+// files and takes their uploads, and the operations listener answers /health and /api/v1/. A reload
+// reads both certificates again. It refuses to start when a linked library is not the version its
+// headers say (aonbharr/node/versions.h).
 //
 // `aonbharrd add-tenant` leaves a new tenant for the daemon to write, and prints its upload key once
 // (aonbharr/serve/new_tenant.h). The daemon takes up what is left when it starts and when it is told
@@ -24,9 +26,12 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <exception>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -36,16 +41,25 @@
 #include "aonbharr/names/paths_health.h"
 #include "aonbharr/names/tenant_intake.h"
 #include "aonbharr/names/tenant_loader.h"
+#include "aonbharr/node/listeners.h"
 #include "aonbharr/node/settings.h"
 #include "aonbharr/node/versions.h"
+#include "aonbharr/serve/drain.h"
+#include "aonbharr/serve/files.h"
 #include "aonbharr/serve/new_tenant.h"
+#include "aonbharr/serve/paths_api.h"
 #include "aonbharr/serve/spool.h"
 #include "aonbharr/serve/spool_opener.h"
 #include "aonbharr/serve/upload_key.h"
+#include "aonbharr/serve/uploads.h"
 #include "aonbharr/version.h"
 #include "dagda/context.h"
 #include "dagda/node.h"
+#include "dannan/http/server.h"
 #include "dannan/identity/secure_memory.h"
+#include "dannan/listen/certificates.h"
+#include "dannan/listen/listener.h"
+#include "dannan/sched/worker_pool.h"
 #include "dannan/storage/file_system.h"
 #include "dannan/supervise/node_program.h"
 
@@ -55,6 +69,9 @@ constexpr const char* readiness_check = "aonbharr.serve";
 constexpr const char* tenants_check = "aonbharr.tenants";
 constexpr const char* paths_check = "aonbharr.paths";
 constexpr const char* uploads_check = "aonbharr.uploads";
+// The listeners' names are their settings' too.
+constexpr const char* https_listener = "https";
+constexpr const char* operations_listener = "operations";
 
 // Why this process may not leave a file in `state` for the daemon, empty when it may: the daemon
 // runs as the directory's owner, and could not read a file of anyone else's.
@@ -95,6 +112,22 @@ int add_tenant(const dannan::config::Settings& read) {
   }
 }
 
+// Reads a listener's certificate again on a worker, which waits on the device. The task holds all it
+// uses, so it may end after the program's stop has begun.
+void read_again(dannan::Context& context, const std::string& name, std::shared_ptr<dannan::listen::Certificates> certificates,
+                const dannan::status::ScopedLogger& log) {
+  const dannan::sched::WorkContext work(dannan::sched::FrameType::loader, context.time().source().now() + std::chrono::seconds(30), nullptr, "certificate");
+  const auto submitted = context.workers().submit(work, [name, certificates = std::move(certificates), log](dannan::sched::WorkerPool::Turn&) {
+    try {
+      certificates->reload();
+      log.info("the certificate of " + name + " was read again");
+    } catch (const std::exception& error) {
+      log.error("the certificate of " + name + " stays as it was: " + error.what());
+    }
+  });
+  if (!submitted.accepted) log.error("the certificate of " + name + " stays as it was: the workers took no more");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -121,12 +154,18 @@ int main(int argc, char** argv) {
   dagda::NodeOptions store_options;
   serve::SpoolOptions spool_options;
   dannan::storage::Path state_path;
+  std::uint64_t extent_bytes = 0;
+  std::shared_ptr<dannan::listen::Certificates> files_certificates;
+  std::shared_ptr<dannan::listen::Certificates> operations_certificates;
   spec.configure = [&](const dannan::config::Settings& read, dannan::NodeConfig& config) {
     node::require_node(read, config);
     settings = node::node_settings(read);
     state_path = config.state_path;
     store_options = node::store_options(read, config);
-    spool_options = node::spool_options(read, config, store_options.store.extent_size);
+    extent_bytes = store_options.store.extent_size;
+    spool_options = node::spool_options(read, config, extent_bytes);
+    files_certificates = std::make_shared<dannan::listen::Certificates>(node::listener_certificate(https_listener, settings.https));
+    operations_certificates = std::make_shared<dannan::listen::Certificates>(node::listener_certificate(operations_listener, settings.operations));
   };
   // The store is made on the Dannan node before it starts, registering Dagda's message types before
   // the routes freeze.
@@ -139,13 +178,36 @@ int main(int argc, char** argv) {
   std::shared_ptr<names::Namespace> paths;
   std::unique_ptr<names::TenantLoader> tenants;
   std::unique_ptr<names::TenantIntake> intake;
+  std::unique_ptr<serve::Files> files;
+  std::unique_ptr<serve::Uploads> uploads;
+  std::unique_ptr<serve::PathsApi> paths_api;
+  std::unique_ptr<dannan::listen::StreamListener> files_accepting;
+  std::unique_ptr<dannan::listen::StreamListener> operations_accepting;
+  std::unique_ptr<dannan::http::Server> files_server;
+  // Shared so that a drain may hold it weakly (aonbharr/serve/drain.h); this is its one owner.
+  std::shared_ptr<dannan::http::Server> operations_server;
 
   return dannan::supervise::run_node_program(argc, argv, spec, [&](dannan::supervise::Program& program) {
     auto& context = program.context();
     auto log = program.logger("aonbharr.node");
-    // Reverse order of making: the intake, the loader, the namespace it tells, the spool's opener,
-    // the spool, then the store.
+    // Reverse order of making: the servers, each stopped with its listener, which cuts what a drain
+    // left; what answers on them; then the intake, the loader, the namespace it tells, the spool's
+    // opener, the spool and the store.
     program.on_stop([&] {
+      if (files_server) files_server->stop();
+      if (files_accepting) files_accepting->stop();
+      if (operations_server) operations_server->stop();
+      if (operations_accepting) operations_accepting->stop();
+      files_server.reset();
+      operations_server.reset();
+      files_accepting.reset();
+      operations_accepting.reset();
+      if (paths_api) paths_api->stop();
+      paths_api.reset();
+      if (uploads) uploads->stop();
+      uploads.reset();
+      if (files) files->stop();
+      files.reset();
       if (intake) intake->stop();
       intake.reset();
       if (tenants) tenants->stop();
@@ -159,7 +221,7 @@ int main(int argc, char** argv) {
       store.reset();
     });
     store->context().require_version(dagda::context_version);
-    context.readiness().set(readiness_check, dannan::status::Health::not_ready, "nothing is served yet");
+    context.readiness().set(readiness_check, dannan::status::Health::not_ready, "not listening yet");
 
     // Degraded, not not-ready, while no upload can be taken: the node still serves files.
     context.readiness().set(uploads_check, dannan::status::Health::degraded, "the spool is not emptied yet");
@@ -201,9 +263,46 @@ int main(int argc, char** argv) {
     intake = std::make_unique<names::TenantIntake>(store->context(), dannan::storage::posix_file_system(), state_path / names::waiting_tenants_directory,
                                                    context.workers(), context.time().executor(), context.time().source(), program.logger("aonbharr.intake"));
     intake->take_up();
-    program.on_reload([&] {
+
+    const auto current = [&loader = *tenants] { return loader.current(); };
+    files =
+        std::make_unique<serve::Files>(store->context(), *paths, current, context.time().executor(), program.logger("aonbharr.files"), serve::FilesOptions{});
+    serve::UploadsOptions uploads_options;
+    uploads_options.extent_bytes = extent_bytes;
+    uploads = std::make_unique<serve::Uploads>(store->context(), *paths, *spool, current, context.time().executor(), context.time().source(),
+                                               dannan::contract::system_wall_clock(), program.logger("aonbharr.uploads"), uploads_options);
+    paths_api = std::make_unique<serve::PathsApi>(*paths, current, context.time().executor(), program.logger("aonbharr.api"));
+
+    // Two servers, as the operations server's own paths would be taken from every tenant: the files
+    // server is given no readiness, so /health there is a tenant's.
+    const auto executor = program.io().get_executor();
+    dannan::http::ServerOptions bounds;
+    bounds.time = &context.time().source();
+    dannan::http::Router files_routes;
+    files->add_routes(files_routes);
+    uploads->add_routes(files_routes);
+    files_server = std::make_unique<dannan::http::Server>(executor, bounds, std::move(files_routes), nullptr, program.logger("aonbharr.http"));
+    dannan::http::Router operations_routes;
+    paths_api->add_routes(operations_routes);
+    operations_server =
+        std::make_shared<dannan::http::Server>(executor, bounds, std::move(operations_routes), &context.readiness(), program.logger("aonbharr.http"));
+    program.on_drain(
+        [&](dannan::contract::Deadline, std::function<void()> done) { serve::drain(*files_server, *uploads, operations_server, std::move(done)); });
+
+    operations_accepting = std::make_unique<dannan::listen::StreamListener>(
+        program.io(), node::listener_config(operations_listener, settings.operations, operations_certificates), &context.time().source());
+    files_accepting = std::make_unique<dannan::listen::StreamListener>(program.io(), node::listener_config(https_listener, settings.https, files_certificates),
+                                                                       &context.time().source());
+    operations_server->serve(*operations_accepting);
+    files_server->serve(*files_accepting);
+
+    program.on_reload([&, log] {
       if (intake) intake->take_up();
+      read_again(context, https_listener, files_certificates, log);
+      read_again(context, operations_listener, operations_certificates, log);
     });
-    log.info(std::string("aonbharrd ") + aonbharr::version + " is up; nothing is served yet");
+    context.readiness().set(readiness_check, dannan::status::Health::ready, "");
+    log.info(std::string("aonbharrd ") + aonbharr::version + " is up: files on port " + std::to_string(files_accepting->port()) + ", operations on port " +
+             std::to_string(operations_accepting->port()));
   });
 }

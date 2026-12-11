@@ -17,6 +17,7 @@ add_executable(aonbharr_tests
   names_tenant_loader_test.cpp
   names_tenant_test.cpp
   node_ioc_check_test.cpp
+  node_listeners_test.cpp
   node_settings_test.cpp
   node_versions_test.cpp
   rfc9110_tables_test.cpp
