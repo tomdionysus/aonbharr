@@ -52,31 +52,21 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
   2. **In hand, ahead of the listeners, on Dannan 0.14.2** (the coordinator,
      2026-12-11): what a single-page app needs (the namespace note, "A
      single-page app"). Tests first, in this order:
-     - written on `feature/single-page-app`, neither compiled nor run, and not
-       committed: the tenant record's format 2 with its fuzz seeds
-       (`names/tenant`); the fallback (`names/route`, `names/namespace`); the
-       headers on every answer (`serve/request`'s `Reply`); Cache-Control on
-       an upload (`serve/cache_control`, fuzz target `cache_control`), with the
-       token and list helpers shared in `serve/field_text.h`; and their tests.
-       A claim is queued for the first release build and suite. Commit once
-       it passes, the four apart;
-     - written beside it, in the same state: the change
-       (`names/tenant_change`, its test, and the fuzz target `tenant_change`;
-       field codes 1 fallback, 2 its exceptions, 3 cache, 16 plus the header's
-       code); `leave_tenant_change` in `serve/new_tenant`, which makes the name
-       exclusively; the settings and `tenant_change` in `node/settings`, where
-       each field is refused by its own key and `set-tenant` refuses the
-       settings it does not change; `aonbharrd set-tenant`. The root already
-       gives `TenantIntake` the wall clock, after the time source;
-     - next, `names/tenant_intake`, tests first: names sorted, so that a tenant
-       is added before it is changed; after the converged head,
-       `registers().get`, then `RegisterExpect::at` the version read; a
-       conflict is tried again by the retry policy, which reads the head
-       again. A space with no head yet is no such tenant and not a failure. A
-       file is removed only if it still holds the bytes applied (a test swaps
-       it through a `FileSystem` that wraps the simulated disk); one that
-       differs is looked at again. Its header says format 1 and must say 2;
-     - the README, `LLMS.yaml`, and what the note lists for the guide.
+     - built on `feature/single-page-app`, not committed: all of it, the
+       README and `LLMS.yaml` (RFC 9111 added) included. Release build and
+       suite on Dannan 0.14.2 and Dagda 0.8.2 (neptune, `spa-release`): 271 of
+       272;
+     - the one that fails, `AChangeIsMadeToWhatThePeersHold`, is right and the
+       intake is not (Decisions, "A change is made on a caught-up node").
+       Before a change, `names/tenant_intake` asks `Heads::caught_up` with
+       `Freshness::fresh`, then reads the head; not caught up is a failure and
+       is tried again. The log says how many peers were compared;
+     - then the release and clang steps, the commits (tenant record, fallback,
+       headers, Cache-Control, the change, the documents), the merge into
+       `develop`, the push.
+     - Not proven: a conflict on the write, which no test can force on one
+       node; the tests of the parts written together with their code were not
+       each watched failing.
      Dannan puts no bound of its own on a response head (0.14.2, read), so
      ours is the only one. Clearing the fallback clears its exceptions too, as a
      record may not have them alone.
@@ -228,6 +218,15 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 
 ## Decisions
 
+- **A change is made on a caught-up node** (2026-12-11). Dagda's `converged`
+  read is the newest generation this node knows of and asks no peer (its
+  `heads/space.h`); just after a partition a change made to it undid a peer's
+  write. `caught_up(fresh)` asks every active holder. It cannot see a member
+  that is not in the roster: a node that is cut off, or has just started and
+  met nobody, compares none and goes on, as a cluster of one must. So the log
+  gives the count, and the README says to change a tenant on a member that has
+  joined. Adding a tenant does not ask, as a cut-off node may add one (its
+  test); of two added under one id on two such nodes the later stands.
 - **Home and name** (Tom, 2026-12-06): the file server and CDN edge is
   Aonbharr, its own project; Macha keeps media serving and moves its
   range and extent code down.
