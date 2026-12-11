@@ -75,7 +75,7 @@ its headers were.
 
 Run the test binary rather than `ctest`. `tools/ci.sh <step>` is one CI step
 on Debian 13, as the nodes have it: `stack` (the pinned
-`libdannan-dev` and `libdagda-dev`, with the stack's Boost), `check` (the header block and the format),
+Dannan and Dagda, each library named beside its `-dev` package, with the stack's Boost), `check` (the header block and the format),
 `release`, `clang`, `asan`, `tsan` (both linking Dannan and Dagda built at
 their pinned tags under the same `DANNAN_SANITIZE` and installed into
 `build-ci/<step>-stack`, until sanitized packages exist) and `coverage`. Aonbharr exports no library, so

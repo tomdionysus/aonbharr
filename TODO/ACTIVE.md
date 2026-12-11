@@ -6,13 +6,14 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
-**State.** Steps 0 and 1 are done. Of Step 2, done and gated (221 of 221,
+**State.** Steps 0 and 1 are done. Of Step 2, done and gated (228 of 228,
 2026-12-11): the path normaliser, the fuzz harness, the entry and tenant
 record codecs, the host table, read plan and scope rule; the tenant loader,
 the namespace, the command that adds a tenant and what takes its record up,
-all wired into the root; GET and HEAD of a whole entry (`serve/files`), and uploads and deletes within one extent
-(`serve/uploads`), which the root does not construct yet (Decisions, "No
-listener until the root is complete"). Dannan 0.14.1 and Dagda 0.8.2 are
+all wired into the root, with what they say on the node's Status; GET and
+HEAD of a whole entry (`serve/files`), and uploads and deletes within one
+extent (`serve/uploads`), which the root does not construct yet (Decisions,
+"No listener until the root is complete"). Dannan 0.14.2 and Dagda 0.8.2 are
 linked as installed packages. `build/remote.sh` exits 0 on a failed build:
 read the log's `PASSED` line.
 
@@ -56,14 +57,12 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
   deployment. Its test fails until then, so it is on the branch
   `feature/one-client-bound`, not on `develop`. Many ranges wait on D1.
 - A download holds its whole object, up to 16 MiB, until G2 (Decisions).
-- Dannan's server, 0.13.0 to 0.14.1, never gives back the place of an
-  exchange ended by a deadline, by its client going, or by being dropped once
-  begun; after 256, every request is a 503 until a restart (the coordinator,
-  2026-12-11). An unexplained 503 in a test is this first, and is not worked
-  round. 0.14.2 has the fix, and the 100 Continue overlap's: take it when
-  the coordinator says it is staged, if still on 0.14, with the test on
-  `feature/broken-off-downloads`, which fails on 0.14.1 as the fault says: a
-  503 after 256 broken off.
+- The nodes have 0.14.1 installed, shared by every session. Until they are
+  moved, a gate builds against 0.14.2 unpacked in our own directory:
+  `build/stack-prefix.sh <host-address> 0.14.2` under a claim, then
+  `AONBHARR_PREFIX=/home/tom/aonbharr/aonbharr/build/stack/usr
+  build/remote.sh ...`, with `build-ci/release` removed first on a node last
+  built without it.
 - The store starts with its data directory absent, offline and degraded. The
   README says the directory has to exist; nothing more is planned.
 - An upload's 201 can rest on an entry that one node alone holds (requests,
@@ -79,7 +78,7 @@ the order of 2026-12-08). `libdagda-dev` 0.8.2 and `lugh-dev` 0.8.0 both
 refuse Dannan 0.15, and Dagda's first release on it is 0.9.0, with no date
 (Dagda, 2026-12-11). So the order is Dannan 0.15.0, Dagda 0.9.0, the Lugh
 release on both, then our repin, fixing only what it breaks. Until then each
-Dagda 0.8.x is taken as it lands, and Dannan 0.14.2 when it is live. The
+Dagda 0.8.x is taken as the coordinator says it is live. The
 release gates of Ilmarinen, Lugh and Dagda go ahead in the cluster queue.
 
 **Known of the Dannan 0.15.0 repin** (the coordinator, 2026-12-10).
@@ -87,10 +86,6 @@ release gates of Ilmarinen, Lugh and Dagda go ahead in the cluster queue.
 them are gone (b4f9240): the root builds `SteadyTimeSource` and
 `SystemWallClock` and hands them in, and an options clock left null
 throws. A cleanly stopped peer reads whole, not minority (237b3f2).
-An answer given while the 100 of `Expect: 100-continue` is still being
-written overlaps it, in Dannan's server since 0.13.0 (found by us, by
-reading). The uploads' stop can do this. Dannan plans the mend for 0.15.0,
-and nothing changes in how we call it.
 
 **Dagda's collector** (Dagda and the coordinator, 2026-12-11). Three faults
 can delete live data, the fixes going into 0.8.5. Two need an old object
@@ -266,6 +261,10 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   nothing else, and no other certificate is served meanwhile (P0). The two
   relaxations are Step 3's, so until then a browser is refused, and a client
   with OpenSSL 3.5 is not.
+- **The install names each library beside its `-dev` package** (2026-12-11,
+  the coordinator's warning): a `-dev` package needs exactly its own
+  library, and apt left to choose takes the newest patch, so the install
+  would break whenever one is published.
 - **Each listener needs its own certificate, and refuses a client bundle**
   (2026-12-11). Both speak TLS and nothing else, so a node without
   `<name>.tls.certificate` exits 2, naming it. `<name>.tls.ca` is refused
