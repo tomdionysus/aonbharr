@@ -12,6 +12,7 @@
 #include <charconv>
 #include <deque>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -112,6 +113,9 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
   // Whole on disk and waiting for a place. In order, so each in front began its deadline earlier and
   // has ended by this one's, its last commit aside: nothing here need watch the time.
   std::deque<UploadPtr> waiting DANNAN_GUARDED_BY(mutex);
+  // Waiting for the client's next piece. Whoever takes an upload out, the read's end or stop(), goes
+  // on with it; the other leaves it alone.
+  std::set<UploadPtr> receiving DANNAN_GUARDED_BY(mutex);
 
   // Runs `call` unless stopped; says whether it ran.
   template <class Call>
@@ -236,11 +240,22 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
   }
 
   void receive(const UploadPtr& upload) {
-    upload->exchange->read_body(options.piece_bytes, [self = shared_from_this(), upload](std::optional<std::string> piece, std::string why) {
-      if (!piece) return self->log.info(upload->path + ": the upload ended before its body did: " + why);  // the connection is done
-      if (piece->empty()) return self->whole(upload);
-      self->append(upload, std::move(*piece));
+    const bool asking = unless_stopped([&] {
+      receiving.insert(upload);
+      upload->exchange->read_body(options.piece_bytes, [self = shared_from_this(), upload](std::optional<std::string> piece, std::string why) {
+        self->received(upload, std::move(piece), why);
+      });
     });
+    if (!asking) fail(upload, Status::service_unavailable, stopping);
+  }
+  void received(const UploadPtr& upload, std::optional<std::string> piece, const std::string& why) {
+    {
+      dannan::contract::Lock lock(mutex);
+      if (receiving.erase(upload) == 0) return;  // stop() has answered it
+    }
+    if (!piece) return log.info(upload->path + ": the upload ended before its body did: " + why);  // the connection is done
+    if (piece->empty()) return whole(upload);
+    append(upload, std::move(*piece));
   }
 
   void append(const UploadPtr& upload, std::string piece) {
@@ -414,13 +429,16 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
 
   void stop() {
     std::deque<UploadPtr> dropped;
+    std::set<UploadPtr> unread;
     {
       dannan::contract::Lock lock(mutex);
       stopped = true;
       dropped.swap(waiting);
+      unread.swap(receiving);
     }
     cancelled->store(true);
     for (const auto& upload : dropped) fail(upload, Status::service_unavailable, stopping);
+    for (const auto& upload : unread) fail(upload, Status::service_unavailable, stopping);
   }
 };
 

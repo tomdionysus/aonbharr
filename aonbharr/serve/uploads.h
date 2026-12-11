@@ -71,8 +71,8 @@ class Uploads {
 
   // Adds PUT and DELETE of every path; a route that should come first is added before.
   void add_routes(dannan::http::Router& router);
-  // Cancels the writes in flight; every upload not yet committed is answered 503. Any thread; one
-  // lock, held for no wait.
+  // Cancels the writes in flight; every upload not yet committed is answered 503, one whose client has
+  // still to send the rest of its body at once. Any thread; one lock, held for no wait.
   void stop();
 
  private:
