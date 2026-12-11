@@ -2,6 +2,19 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-11: what Aonbharr says on the node's Status
+
+Handoff. What is left of Step 2 waits on other projects' releases
+(ACTIVE.md, "Next, in order").
+
+- `node/status.{h,cpp}`: the tenants, their paths and the uploads, published
+  from the root's three observers at each change. A host two tenants claim is
+  named with both. The keys are fixed, and the text under each bounded.
+- 6 tests, which failed first against a body that published nothing. Gate:
+  release build and suite, Dannan 0.14.1 and Dagda 0.8.2, 227 of 227
+  (jupiter).
+- Not run: the root's calls, which no test reaches, on a node; sanitizers.
+
 ## 2026-12-11: the drain's hold on a server, and the listeners tried
 
 Handoff. The listeners wait for Dannan 0.15.0 (ACTIVE.md, "Next, in order").
