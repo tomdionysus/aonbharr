@@ -2,6 +2,21 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-11: the drain's hold on a server, and the listeners tried
+
+Handoff. The listeners wait for Dannan 0.15.0 (ACTIVE.md, "Next, in order").
+
+- A drain left behind by a stop no longer holds the operations server, with
+  a test that failed first. Gate on `develop`: release build and suite,
+  Dannan 0.14.1 and Dagda 0.8.2, 221 of 221 (saturn).
+- The listeners and the whole root, on `feature/listeners`: 10 new tests
+  failed against first bodies, then 225 of 230 passed with the real ones. The
+  5 left need an ML-DSA-65 certificate, which needs Dannan 0.15.0.
+- `tools/ci.sh check` passed with nothing read, on a tree git could not list;
+  it now fails there. The IoC check's floor is 45 files of the 48 there are.
+  Run after the gate: the check step (89 sources) and the 4 `IocCheck` tests.
+- Not run: `aonbharrd` serving on a node, sanitizers.
+
 ## 2026-12-11: Dannan's in-flight leak, seen from here
 
 - `BrokenOffDownloadsDoNotUseUpTheServer`, on `feature/broken-off-downloads`:

@@ -6,7 +6,7 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
-**State.** Steps 0 and 1 are done. Of Step 2, done and gated (220 of 220,
+**State.** Steps 0 and 1 are done. Of Step 2, done and gated (221 of 221,
 2026-12-11): the path normaliser, the fuzz harness, the entry and tenant
 record codecs, the host table, read plan and scope rule; the tenant loader,
 the namespace, the command that adds a tenant and what takes its record up,
@@ -27,47 +27,27 @@ Dannan, Ilmarinen, Dagda and Manannan first.
 red before green. Its parts are in and gated: the check `aonbharr.paths`,
 the listing and the OpenAPI document (`serve/paths_api`), the spool's opener
 (`serve/spool_opener`), the settings of the operations listener and the
-spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses yet.
+spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
+`develop` yet.
 
 - Next, in order:
   1. The root whole: Files, Uploads, PathsApi, the two servers and their
-     listeners, `aonbharr.serve`, the drain, on Dannan 0.14.x (Decisions,
-     "The listeners' TLS").
-     All of it is written in the working tree, uncommitted, and none has run:
-     the first build, on saturn, was stopped part way (33 of 52) to yield the
-     cores. The tree holds first bodies of `node/listeners.cpp` and
-     `serve/drain.cpp`, for the new tests to fail against; the real ones are
-     in `build/green/`. So: the suite red (`build/remote.sh <address> 2
-     release red-listeners`), the two files copied in, the suite green, then
-     `build/try-node.sh <aonbharrd> <scratch directory>` on the node, which
-     drives one member with `curl`. The README and `LLMS.yaml` already say
-     what that run has to prove: correct them by it, and commit them with
-     the code. In steps, each a test first:
-     - `node/listeners.{h,cpp}` with
-       `node_listeners_test.cpp` and `fixtures/tls_material.h`: a listener's
-       configuration as a pure function, and handshakes over
-       `StreamListener::inject` (the client with the group and ML-DSA-65
-       served; X25519 alone, TLS 1.2, no ML-DSA, and an ECDSA certificate
-       not). The `.cpp` is a first body that states no policy, for the tests
-       to fail against on a node. Then the real one: TLS 1.3, the two names,
-       ALPN `http/1.1`, the address when given, and a `ConfigError` for no
-       certificate (`<name>.tls.certificate`) and for a client bundle
-       (`<name>.tls.ca`), which nothing would read. These show whether Dannan
-       0.14.x's `Certificates` takes an ML-DSA-65 key, not yet known. An
-       ECDSA certificate starts and then serves no one: it should be refused
-       at the start, if Dannan gives a way to ask the key's kind;
-     - `serve::drain`
-       holding the operations server weakly (the note, "Drain"), with a test
-       of a drain left behind by a stop. The test comes first against a body
-       that still holds the server;
-     - the root: the
-       two servers, `on_drain` calling `serve::drain`,
-       `on_stop` in the note's order, `Certificates::reload()` on SIGHUP (the
-       old pair kept and an ERROR logged when it fails), and `aonbharr.serve`
-       ready once both listeners are up. `configure` refuses a missing
-       certificate (exit 2), tested in `tools_aonbharrd_test.cpp`;
-     - `aonbharrd` run on a node with `curl` (OpenSSL 3.5). The coordinator
-       is told the result: whether 0.14.x is enough for the listeners.
+     listeners, `aonbharr.serve`, the drain. **Waits for Dannan 0.15.0**
+     (Decisions, "The listeners wait"). It is written, on the branch
+     `feature/listeners`, where 5 tests of 230 fail on 0.14.1 (its commit
+     names them); it is merged only once they pass, and none is switched off.
+     The drain it needs is on `develop`. Once 0.15.0 is linked:
+     - bring the branch to 0.15.0's `TlsTuning`, whose lists are required and
+       come from the suite;
+     - the handshake tests pass (`node_listeners_test.cpp`: the client with
+       the group and ML-DSA-65 served; X25519 alone, TLS 1.2 and no ML-DSA
+       not), and the root's test of a missing operations certificate;
+     - an ECDSA certificate starts and then serves no one: refuse it at the
+       start, if 0.15.0's rule for classical certificates does not already;
+     - `build/try-node.sh <aonbharrd> <scratch directory>` on a node, which
+       drives one member with `curl` (OpenSSL 3.5). The README and `LLMS.yaml`
+       on the branch already say what that run has to prove: correct them by
+       it before the branch is merged.
   2. The access log, on D13.
 - Law 2 (P3.6) in the suite: a slow reader and a large upload do not delay
   another client (`serve_fairness_test.cpp`). One address can hold all 256
@@ -94,7 +74,7 @@ is reopened only its command line works. If the session ends, so does any
 wait for cores: check `claims_list`, then queue again in the background,
 naming all four Pis.
 
-**Step 2 stays on Dannan 0.14.x** (the coordinator, 2026-12-11, correcting
+**Step 2, but for the listeners, stays on Dannan 0.14.x** (the coordinator, 2026-12-11, correcting
 the order of 2026-12-08). `libdagda-dev` 0.8.2 and `lugh-dev` 0.8.0 both
 refuse Dannan 0.15, and Dagda's first release on it is 0.9.0, with no date
 (Dagda, 2026-12-11). So the order is Dannan 0.15.0, Dagda 0.9.0, the Lugh
@@ -276,13 +256,12 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   need no restart. The node is degraded meanwhile, and still serves files.
 - **No spool bound may be under one extent** (2026-12-10): an upload of one
   would never be admitted. The extent is the store's figure, handed in.
-- **The listeners' TLS is stated here until Dannan's suite states it**
-  (2026-12-11, replacing a decision of 2026-12-10 to wait for 0.15.0): the
-  wait is now for Dagda 0.9.0 as well, and 0.14.x's `TlsTuning` takes the
-  group and the signature algorithm. They are named in one place, TLS 1.3,
-  X25519MLKEM768 and ML-DSA-65 and nothing else, and that place goes when
-  the suite's `TlsAlgorithms` can be linked. The two relaxations are Step 3's,
-  so until then a browser is refused, and a client with OpenSSL 3.5 is not.
+- **The listeners wait for Dannan 0.15.0, and its suite states their TLS**
+  (2026-12-11, as first decided on 2026-12-10; doing them on 0.14.x was tried
+  and does not serve: ML-DSA-65 certificates need Dannan 0.15.0). They offer TLS 1.3, X25519MLKEM768 and ML-DSA-65 and
+  nothing else, and no other certificate is served meanwhile (P0). The two
+  relaxations are Step 3's, so until then a browser is refused, and a client
+  with OpenSSL 3.5 is not.
 - **Each listener needs its own certificate, and refuses a client bundle**
   (2026-12-11). Both speak TLS and nothing else, so a node without
   `<name>.tls.certificate` exits 2, naming it. `<name>.tls.ca` is refused
