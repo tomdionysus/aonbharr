@@ -158,9 +158,11 @@ checks it.
     again from the spool or fails.
   - So no entry is ever committed for an object not written just before,
     and Aonbharr never sets `garbage_grace`. Dagda's known gap (its
-    reading, not seen; 0.8.4's changelog, to be closed in the release
-    after) is a sweep already running on a peer when the head arrives
-    there, deleting a copy unused for longer than the grace. Every try of
+    reading; every release up to 0.8.4, its fix not yet gated for 0.8.5) is
+    a sweep that began before the head arrived there, or that took its
+    list as current beside another head of the same generation, deleting
+    a copy unused for longer than the grace. What no release closes is a
+    head that has not reached the sweeping node at all. Every try of
     an upload writes the bytes again, which makes each copy it reaches
     young, so it does not meet that. A copy or rename of a path, if one is
     ever added, would name bytes without writing them, and would.
@@ -402,8 +404,8 @@ and handed each `Tenants` snapshot by the root. Class of work: control
 ## Operating: the two servers, readiness, drain, logs
 
 Designed 2026-12-10. It is what the root needs before it may have a
-listener. The checks, the listing and the settings are written, and the
-spool is in the root; the servers, the drain and the log are not.
+listener. The checks, the listing, the settings and the drain are written,
+and the spool is in the root; the servers and the log are not.
 
 - **Two servers, two sets of listeners.** The files server carries GET,
   HEAD, PUT and DELETE of a tenant's paths and nothing else. The operations
@@ -449,12 +451,16 @@ spool is in the root; the servers, the drain and the log are not.
   holds the node not ready today.
 - **Drain**, in order: Dannan's program helper marks the node draining; the
   files server stops accepting; the uploads stop at once after it, so each
-  upload not yet acknowledged is answered 503 (spec 5.9) and not cut off;
+  upload not yet acknowledged is answered 503 (spec 5.9) and not cut off,
+  one whose client has still to send the rest of its body included, which
+  would otherwise hold the node to the routes' idle bound;
   downloads go on until they end or the drain deadline passes; then files,
   the namespace's loader, the namespace, the spool and the store, the
   reverse of their making. The operations server stops last of the two, so
   `/health` says draining until the files server has finished. The order is
-  one function (`serve/drain`), so that it is proved without the root.
+  one function (`serve/drain`), so that it is proved without the root. A
+  drain left at its deadline still has its end to come, which stops the
+  operations server: the root destroys neither server while the loop runs.
 - **The access log** is one record for each exchange once it has ended: the
   time, the client, the method, the path without its query, the status, the
   bytes sent, how long it took, the tenant and the principal. Only Dannan's
