@@ -16,6 +16,7 @@
 #include <boost/asio/write.hpp>
 #include <boost/beast/core/flat_buffer.hpp>
 #include <boost/beast/http.hpp>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
@@ -58,6 +59,9 @@ class HttpServing {
     auto stopped = std::make_shared<bool>(false);
     server->stop([stopped] { *stopped = true; });
     EXPECT_TRUE(cluster.until([&] { return *stopped; })) << "the server never stopped";
+    // Past every route's idle bound, so that a test that has failed leaves no connection to outlive it.
+    if (!*stopped) cluster.time.advance(std::chrono::minutes(5));
+    cluster.until([&] { return *stopped; });
   }
 
   static dannan::listen::ListenerConfig config() {

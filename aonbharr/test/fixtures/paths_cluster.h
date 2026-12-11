@@ -181,10 +181,10 @@ class PathsCluster {
     ASSERT_TRUE(written->mutation.finished) << written->mutation.why;
   }
 
+  dannan::test::SteppedTime time;  // first, as the stores' end runs the world, and what is left there may still wait on it
   World world;
   SimNodes nodes;
   dagda::test::SimStore stores;
-  dannan::test::SteppedTime time;
   std::vector<std::map<std::string, SpaceState>> told;  // what the namespace's observer was told, in order
   std::unique_ptr<Namespace> names;
 };
