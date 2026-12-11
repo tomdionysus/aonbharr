@@ -2,6 +2,19 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-11: the README's steps, from its YAML file
+
+Handoff. Next is the root whole, on Dannan 0.15.0 (ACTIVE.md, "In hand").
+
+- The README's file, taken from the README as it stands, at the paths it
+  names, with a real `aonbharrd` on one node (venus): custody made, the
+  daemon up, a tenant added and taken up on SIGHUP, and exit 0 on SIGTERM.
+  Nothing in the README needed changing. It ran in a mount and network
+  namespace of its own, so the node kept nothing of it.
+- The binary was venus's build of 00:02Z, older than the drain's commits,
+  which `aonbharrd` does not use yet. Not tried: more than one node, and the
+  packaged daemon under systemd, as neither exists yet.
+
 ## 2026-12-11: the drain
 
 Handoff. Next is the root whole (ACTIVE.md, "In hand").
