@@ -57,11 +57,12 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
        (`names/route`'s `ReadRules` and `plan_read`, `names/namespace`); the
        headers on every answer (`serve/request`'s `Reply`, through which
        `files` and `uploads` now answer); and the tests of all three;
-     - next, the item below. The parser and the field's writer, now in
-       `files.cpp`, go together in `serve/cache_control`; the token and list
-       helpers `digest.cpp` and `media_type.cpp` each have go to one header,
-       `serve/field_text.h`, rather than a third copy;
-     - Cache-Control on an upload: a parser in `serve/`, with a fuzz target;
+     - written the same way, after those: Cache-Control on an upload
+       (`serve/cache_control`, the reader and the field's writer together, with
+       its fuzz target `cache_control`), and `serve/field_text.h`, the token and
+       list helpers that `digest.cpp` and `media_type.cpp` each had;
+     - next: compile and run all of this once on a node, then commit it on
+       `feature/single-page-app`, off `develop`;
      - the change's format and `aonbharrd set-tenant`, beside
        `serve/new_tenant`; the same settings on `add-tenant`; applied by
        `names/tenant_intake`, which already reads the converged head;
