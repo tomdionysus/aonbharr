@@ -52,24 +52,39 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
   2. **In hand, ahead of the listeners, on Dannan 0.14.2** (the coordinator,
      2026-12-11): what a single-page app needs (the namespace note, "A
      single-page app"). Tests first, in this order:
-     - written, neither compiled nor run, and not committed: the tenant
-       record's format 2 with its fuzz seeds (`names/tenant`); the fallback
-       (`names/route`'s `ReadRules` and `plan_read`, `names/namespace`); the
-       headers on every answer (`serve/request`'s `Reply`, through which
-       `files` and `uploads` now answer); and the tests of all three;
-     - written the same way, after those: Cache-Control on an upload
-       (`serve/cache_control`, the reader and the field's writer together, with
-       its fuzz target `cache_control`), and `serve/field_text.h`, the token and
-       list helpers that `digest.cpp` and `media_type.cpp` each had;
-     - next: compile and run all of this once on a node, then commit it on
-       `feature/single-page-app`, off `develop`;
-     - the change's format and `aonbharrd set-tenant`, beside
-       `serve/new_tenant`; the same settings on `add-tenant`; applied by
-       `names/tenant_intake`, which already reads the converged head;
+     - written on `feature/single-page-app`, neither compiled nor run, and not
+       committed: the tenant record's format 2 with its fuzz seeds
+       (`names/tenant`); the fallback (`names/route`, `names/namespace`); the
+       headers on every answer (`serve/request`'s `Reply`); Cache-Control on
+       an upload (`serve/cache_control`, fuzz target `cache_control`), with the
+       token and list helpers shared in `serve/field_text.h`; and their tests.
+       A claim is queued for the first release build and suite. Commit once
+       it passes, the four apart;
+     - next, the change, tests first:
+       - `names/tenant_change.{h,cpp}` and a fuzz target `tenant_change`:
+         `TenantChange` (when it was left, each field optional, headers with
+         an empty value to clear one), `encode`, `decode_tenant_change`,
+         `applied(change, tenant)`, the names of its fields for the log, and
+         the tenant a file name is a change for. Field codes: 1 fallback,
+         2 its exceptions, 3 cache, 16 plus the header's code. `encode` finds
+         what is past a bound by applying the change to a stand-in tenant; a
+         change of nothing is refused;
+       - `aonbharrd set-tenant`: `serve/new_tenant` leaves the file with
+         `durable_create_file`, which refuses a name already there; settings
+         named after the headers (`tenant.content_security_policy`), an empty
+         one known from one not given by `Settings::find`; it refuses the
+         settings it does not change (hosts, bounds, key) by name;
+       - `names/tenant_intake`: names sorted, so that a tenant is added before
+         it is changed; after the converged head, `registers().get`, then
+         `RegisterExpect::at` the version read; a conflict reads the head
+         again. A space with no head yet answers `get` unfinished, which is no
+         such tenant and not a failure. A file is removed only if it still
+         holds the bytes applied (a test swaps it through a `FileSystem` that
+         wraps the simulated disk); a file that differs is looked at again.
+         It is given the wall clock, for the change's age;
      - the README, `LLMS.yaml`, and what the note lists for the guide.
      Dannan puts no bound of its own on a response head (0.14.2, read), so
-     ours is the only one. To find out: whether its `FileSystem` can make a
-     name exclusively. Clearing the fallback clears its exceptions too, as a
+     ours is the only one. Clearing the fallback clears its exceptions too, as a
      record may not have them alone.
      When built, the coordinator gets the test counts and the list of files.
      Its first user is the Tir Admin console: a trial on a throwaway cluster,
