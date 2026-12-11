@@ -402,8 +402,8 @@ and handed each `Tenants` snapshot by the root. Class of work: control
 ## Operating: the two servers, readiness, drain, logs
 
 Designed 2026-12-10. It is what the root needs before it may have a
-listener. The checks, the listing and the settings are written; the servers,
-the drain and the log are not.
+listener. The checks, the listing and the settings are written, and the
+spool is in the root; the servers, the drain and the log are not.
 
 - **Two servers, two sets of listeners.** The files server carries GET,
   HEAD, PUT and DELETE of a tenant's paths and nothing else. The operations
