@@ -52,17 +52,25 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
   2. **In hand, ahead of the listeners, on Dannan 0.14.2** (the coordinator,
      2026-12-11): what a single-page app needs (the namespace note, "A
      single-page app"). Tests first, in this order:
-     - the tenant record's format 2 (`names/tenant`): fallback, its
-       exceptions, the headers with their 8 KiB; the fuzz target;
-     - the fallback, last in a lookup (`names/route`, `names/namespace`), and
-       the headers on every answer (`serve/request`, `files`, `uploads`);
+     - written, neither compiled nor run, and not committed: the tenant
+       record's format 2 (`names/tenant`), the fallback (`names/route`'s
+       `ReadRules` and `plan_read`, `names/namespace`), and their tests. Still
+       to do there: the tenant fuzz target's seeds;
+     - next: the headers on every answer. One small value in `serve/request`
+       holds the exchange and the tenant's record, and answers for both
+       (respond, refuse, try again, begin), in place of the bare exchange in
+       `files` and `uploads`: no answer can then forget them.
+       The API's routes name their tenant in the path and not by the Host,
+       and carry none;
      - Cache-Control on an upload: a parser in `serve/`, with a fuzz target;
      - the change's format and `aonbharrd set-tenant`, beside
        `serve/new_tenant`; the same settings on `add-tenant`; applied by
        `names/tenant_intake`, which already reads the converged head;
      - the README, `LLMS.yaml`, and what the note lists for the guide.
-     To find out: Dannan's own bound on a response head, and whether its
-     `FileSystem` can make a name exclusively.
+     Dannan puts no bound of its own on a response head (0.14.2, read), so
+     ours is the only one. To find out: whether its `FileSystem` can make a
+     name exclusively. Clearing the fallback clears its exceptions too, as a
+     record may not have them alone.
      When built, the coordinator gets the test counts and the list of files.
      Its first user is the Tir Admin console: a trial on a throwaway cluster,
      then live on Tom's further word, which also needs Step 3's certificate
