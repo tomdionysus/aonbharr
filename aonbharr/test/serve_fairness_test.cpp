@@ -6,14 +6,16 @@
 //
 
 // Law 2's second clause (docs/principles-and-laws.md) and the specification's P3.6, over connections
-// held in memory on a stepped clock: a slow reader and a large upload leave another client's first
-// byte within its bound.
+// held in memory on a stepped clock: no client makes another wait. A slow reader and a large upload
+// leave another client's first byte within its bound, and one address cannot take every place the
+// server has.
 
 #include <gtest/gtest.h>
 
 #include <boost/asio/ip/address.hpp>
 #include <chrono>
 #include <string>
+#include <vector>
 
 #include "aonbharr/test/fixtures/uploading.h"
 
@@ -60,4 +62,27 @@ TEST(ServeFairness, ASlowReaderAndALargeUploadDoNotDelayAnotherClientsFirstByte)
   EXPECT_FALSE(upload.ended->has_value());
   slow->link->sever();
   sender->link->sever();
+}
+
+TEST(ServeFairness, OneAddressCannotTakeEveryPlace) {
+  Uploading serving;
+  ASSERT_SERVES(serving, "acme");
+  ASSERT_EQ(serving.upload("/large", std::string(40'000, 'a')).result_int(), 201u);
+  ASSERT_EQ(serving.upload("/small", "small").result_int(), 201u);
+
+  std::vector<std::shared_ptr<Client>> held;
+  std::vector<HttpServing::Reading> readings;
+  for (size_t i = 0; i < dannan::http::ServerOptions{}.in_flight; ++i) {
+    held.push_back(serving.connect(from("192.0.2.1", 300)));
+    readings.push_back(serving.begin(held.back(), get_large));
+    ASSERT_TRUE(serving.cluster.until([&] { return readings.back().parser->is_header_done(); })) << i;
+    held.back()->link->stall();
+  }
+  RecordProperty("in_flight", static_cast<int>(serving.server->in_flight()));
+  EXPECT_LT(serving.server->in_flight(), held.size()) << "one address holds every place";
+
+  const auto got = serving.exchange(serving.connect(from("192.0.2.3")), get_small);
+  ASSERT_TRUE(got);
+  EXPECT_EQ(got->result_int(), 200u);
+  for (const auto& client : held) client->link->sever();
 }
