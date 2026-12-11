@@ -8,8 +8,8 @@
 # One CI step on Debian 13, as the nodes have it, in GitHub's runner, a local
 # container or a build node; .github/workflows/ci.yml runs each as its own job.
 #
-#   tools/ci.sh stack      installs libdannan-dev and libdagda-dev at the pins in CMakeLists.txt
-#                          from the stack's apt repository (Debian 13, as root)
+#   tools/ci.sh stack      installs Dannan and Dagda, libraries and -dev packages, at the pins in
+#                          CMakeLists.txt from the stack's apt repository (Debian 13, as root)
 #   tools/ci.sh check      the header block on every source, and clang-format
 #   tools/ci.sh release    g++ release build, warnings as errors, the stack's Boost
 #                          only (pinned-boost), and the tests
@@ -103,7 +103,10 @@ case "$step" in
     apt-get install -y --no-install-recommends curl ca-certificates
     curl -fsSLo /etc/apt/sources.list.d/tomcully.sources https://tomcully.com/apt/tomcully.sources
     apt-get update
-    apt-get install -y --no-install-recommends "libdannan-dev=$dannan_version" "libdagda-dev=$dagda_version"
+    # A -dev package needs exactly its own library, and apt alone would choose the newest patch: each
+    # library is named too. Dannan's carries its minor in its name, Dagda's its whole version.
+    apt-get install -y --no-install-recommends "libdannan${dannan_version%.*}=$dannan_version" "libdannan-dev=$dannan_version" \
+      "libdagda$dagda_version=$dagda_version" "libdagda-dev=$dagda_version"
     ;;
   pinned-boost)
     pinned_boost "${2:?the build directory under build-ci/}"
