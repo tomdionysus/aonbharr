@@ -462,6 +462,20 @@ and the spool is in the root; the servers and the log are not.
   degraded; its uploads are answered by the bounds.
 - **`aonbharr.serve`** goes ready when the listeners are up, and is what
   holds the node not ready today.
+- **Status**: what each part's observer is told is also published on the
+  node's `status::Surface`, by three functions that keep nothing
+  (`node/status`), at each change; nothing polls. Reading it is Step 4's.
+  - `aonbharr.tenants.*`: the loader's phase, its failures in a row and why;
+    of the snapshot in force, its generation, how many tenants are loaded,
+    refused and in conflict over a host, with the first few refused and the
+    first few conflicts named (the host and both tenants).
+  - `aonbharr.paths.*`: how many tenants are followed, readable, writable and
+    retrying, their live paths in all, and the first that cannot be read and
+    why.
+  - `aonbharr.uploads.*`: whether uploads are taken, and why not.
+  - No key is made from a tenant's id, so that the surface stays bounded
+    whatever the tenants (law 4). How full the spool is has no event to
+    publish it at, and waits for Step 4, which can ask for it when read.
 - **Drain**, in order: Dannan's program helper marks the node draining; the
   files server stops accepting; the uploads stop at once after it, so each
   upload not yet acknowledged is answered 503 (spec 5.9) and not cut off,
