@@ -416,6 +416,10 @@ and the spool is in the root; the servers and the log are not.
   beside `https.*`; `spool.path` (`spool` under the node's state),
   `spool.limit` (1 GiB) and `spool.principal_limit` (256 MiB), neither under
   one extent, as an upload of one would then never be admitted.
+- **TLS on both**: 1.3, the group X25519MLKEM768 and the signature
+  ML-DSA-65, nothing else and no setting to widen it until Step 3's two
+  relaxations. The names are in one place here, until Dannan's suite can be
+  linked and states them (the plan, Decisions).
 - **`/api/v1/` in Step 2** is the listing of a tenant's paths, under one of
   its keys and within that key's scope, and the OpenAPI document that
   describes it (`/api/v1/openapi.json`). Editing tenants and reading Status
