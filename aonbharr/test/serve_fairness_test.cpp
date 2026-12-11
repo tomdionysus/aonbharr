@@ -61,3 +61,26 @@ TEST(ServeFairness, ASlowReaderAndALargeUploadDoNotDelayAnotherClientsFirstByte)
   slow->link->sever();
   sender->link->sever();
 }
+
+// A download broken off gives its place back, so that no number of them takes the server from the
+// clients that come after.
+TEST(ServeFairness, BrokenOffDownloadsDoNotUseUpTheServer) {
+  Uploading serving;
+  ASSERT_SERVES(serving, "acme");
+  ASSERT_EQ(serving.upload("/large", std::string(40'000, 'a')).result_int(), 201u);
+  ASSERT_EQ(serving.upload("/small", "small").result_int(), 201u);
+
+  for (size_t i = 0; i < dannan::http::ServerOptions{}.in_flight + 10; ++i) {
+    const auto client = serving.connect(from("192.0.2.1", 300));
+    const auto download = serving.begin(client, get_large);
+    ASSERT_TRUE(serving.cluster.until([&] { return download.parser->is_header_done(); })) << i;
+    ASSERT_EQ(download.parser->get().result_int(), 200u) << "after " << i << " broken off";
+    client->link->sever();
+    ASSERT_TRUE(serving.cluster.until([&] { return download.ended->has_value(); })) << i;
+    ASSERT_TRUE(**download.ended) << "it ended before it was broken off";
+  }
+  EXPECT_TRUE(serving.cluster.until([&] { return serving.server->in_flight() == 0; })) << serving.server->in_flight() << " still counted";
+  const auto got = serving.exchange(serving.connect(from("192.0.2.3")), get_small);
+  ASSERT_TRUE(got);
+  EXPECT_EQ(got->result_int(), 200u);
+}
