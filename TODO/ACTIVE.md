@@ -53,15 +53,14 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
      2026-12-11): what a single-page app needs (the namespace note, "A
      single-page app"). Tests first, in this order:
      - written, neither compiled nor run, and not committed: the tenant
-       record's format 2 (`names/tenant`), the fallback (`names/route`'s
-       `ReadRules` and `plan_read`, `names/namespace`), and their tests. Still
-       to do there: the tenant fuzz target's seeds;
-     - next: the headers on every answer. One small value in `serve/request`
-       holds the exchange and the tenant's record, and answers for both
-       (respond, refuse, try again, begin), in place of the bare exchange in
-       `files` and `uploads`: no answer can then forget them.
-       The API's routes name their tenant in the path and not by the Host,
-       and carry none;
+       record's format 2 with its fuzz seeds (`names/tenant`); the fallback
+       (`names/route`'s `ReadRules` and `plan_read`, `names/namespace`); the
+       headers on every answer (`serve/request`'s `Reply`, through which
+       `files` and `uploads` now answer); and the tests of all three;
+     - next, the item below. The parser and the field's writer, now in
+       `files.cpp`, go together in `serve/cache_control`; the token and list
+       helpers `digest.cpp` and `media_type.cpp` each have go to one header,
+       `serve/field_text.h`, rather than a third copy;
      - Cache-Control on an upload: a parser in `serve/`, with a fuzz target;
      - the change's format and `aonbharrd set-tenant`, beside
        `serve/new_tenant`; the same settings on `add-tenant`; applied by
