@@ -27,9 +27,45 @@ In progress, in order:
    2026-12-13). Both wait for the listeners, as nothing wires the uploads
    yet. LLMS.yaml is brought current and rationalised before any release
    (Tom's standing order, relayed 2026-12-13).
-2. **The dashboard's tests** against a stand-in from its OpenAPI. The shared
-   Overview replaces ours when tir-admin-ui tags it: ask the coordinator its
-   version then.
+2. **The dashboard's tests** against a stand-in checked by the contract
+   (`../tir-admin/docs/admin-api.md`, normative) and by our OpenAPI. The
+   shared Overview replaces ours when tir-admin-ui tags it: ask the
+   coordinator its version then. Design (from Lugh's `dashboard/` and Tir
+   Admin's `spike/e2e/apiShape.test.ts`, the stack's models):
+   - Vitest in browser mode, Chromium through Playwright, at tir-admin-ui's
+     versions (vitest and `@vitest/browser-playwright` 5.1.2,
+     `@testing-library/react` 16.3.3, Playwright 1.63.0, whose Chromium 1255
+     is already on saturn and neptune); our vite 7.3.8 and TypeScript 5.9
+     move to tir-admin-ui's (8.4.2, 7.0.2) only if vitest 5 needs it.
+     `npm install` and the runs happen on saturn or neptune, never the Mac;
+     the lock file comes back.
+   - The stand-in becomes a pure handler, `StandIn` (request in, answer
+     out, its own state, `uptime` and its tokens handed in), with no Node
+     types; the Vite plugin adapts Node's request to it for `npm run dev`
+     (where a request without a credential is the page's session), and
+     each test makes a fresh one and hands `AonbharrApi` a fetch that calls
+     it. No module state (the IoC rule).
+   - The stand-in is brought to the contract: bearer tokens with scopes
+     (401 `unauthorized` with `WWW-Authenticate: Bearer realm="aonbharr"`,
+     403 `forbidden`; read needs `aonbharr:read`, changes `aonbharr:admin`),
+     `/health`, `/ready`, `/api/v1/openapi.json`, and lists sorted, filtered
+     and searched whole (`sort`, `filter[f]`, `filter[f][gt..]`, `q`), the
+     cursor carrying them, refused when sent with others. CORS is Dannan's
+     kit's, and not in the stand-in.
+   - The contract file is `aonbharr/admin/openapi.json` (Manannan's
+     layout): the whole operations API in the common shape. The daemon
+     serves it once the admin routes are wired; until then `paths_api.cpp`
+     serves its own partial document. Found: the daemon's listing is the
+     older shape (`after`, `{tenant, under, paths, next}`, upload keys); it
+     moves to `cursor`, `limit` and `{items, next}` with the error table, a
+     daemon change, red first, after these tests.
+   - Tests: `standin.test.ts` (Node project), the stand-in by admin-api.md
+     and each answer by the OpenAPI's schema (a small validator written
+     here: type, required, properties, additionalProperties, items, enum,
+     `$ref`), and every route `AonbharrApi` calls named in the document;
+     `app/screens.test.tsx` (browser project): the Overview, the tenants,
+     adding one, a change refused as `changed` after another's, the Change
+     button only with `aonbharr:admin`, and the paths a directory at a time.
 3. **The tenant change's guards**, once the add's cases pass: each forced
    order once with its guard out (`build/scratch/guard.py <guard> out|in`),
    seen red: the lease (`AChangeWaitsForOneThatHasReadAndNotWritten`), the
@@ -91,6 +127,10 @@ once they pass, none switched off), on the development Dagda:
   `curl`; the README and `LLMS.yaml` (the post-quantum line, "no listener
   serves files", "not used yet", "does not start yet") are corrected by it
   in the listeners' commit.
+
+Dannan 0.16.0 also carries a public helper that logs an exception escaping
+an `io.run()` thread before terminate: take it up with the move to 0.16.0
+(the coordinator, 2026-12-13).
 
 **Waits on Dannan 0.16.0, outside 0.1.0** (settled 2026-12-13): browsers
 (the dual listener, dannan-ca certificates), the admin kit's credential
@@ -262,6 +302,13 @@ Lugh deploy. Until Dannan 0.16.0's kit, the root wires only a check that
 refuses every request; the scope-granting fake is in tests; nothing with these
 routes is packaged or deployed before the kit.
 
+- **The dashboard is tested against a pure stand-in, checked by the
+  contract and by `aonbharr/admin/openapi.json`** (2026-12-13, mine, on the
+  coordinator's "go on with the dashboard tests"). Why: the stand-in is what
+  every screen test runs on, so it must answer as the daemon will; a pure
+  handler gives each test fresh state with no server, and one OpenAPI file
+  is the contract the daemon later serves. The tools are Lugh's and
+  tir-admin-ui's (Vitest's browser mode), so no new kind of dependency.
 - **The Tir Admin plugin now, read and write** (Tom, directly, 2026-12-13).
   Built while cores are awaited, the tenant change first. Scopes
   `aonbharr:read` and `aonbharr:admin` (read-only screens need the first,
