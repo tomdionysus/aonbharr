@@ -332,7 +332,10 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   new functionality or something needs it." Fixes alone wait for the next
   release that qualifies; staged or tagged is no reason to ship. Asking the
   coordinator for a version names the functionality or the need. Aonbharr's
-  next, the listeners on Dannan 0.15.0, is new functionality.
+  next, the listeners on Dannan 0.15.0, is new functionality. Amended the same
+  day: "Or, if there's software in the wild and it's a bug fix - but not 10
+  patch versions for ten bugs - one patch version for 10 bugs." So a patch
+  release may carry fixes to a version in use, batched, never one per bug.
 
 - **Serve on Dannan 0.15.0; 0.16.0 only for what needs it** (Tom,
   2026-12-13). He overruled the coordinator's one-repin rule ("They should
