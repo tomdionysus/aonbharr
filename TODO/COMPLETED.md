@@ -3,6 +3,17 @@
 The record, newest first. `ACTIVE.md` is the plan.
 
 
+## 2026-12-13: the add committed, the guards proved
+
+On `feature/single-page-app`: `e874360` (the x86-64 release job), `c9de9f1`
+(single-page apps, the tenant change and the add, every member answering),
+`2b711ea` (Dagda 0.8.5), with plan records after. `NamesTenantIntake*` once on
+jupiter: 29 of 33; the four failures wait on a Dagda change, and went to
+dagda-ee as their reproductions. Each of the six guards taken out once
+turns its case red, and the tree was restored. The post-quantum inventory went
+to the coordinator and was accepted. Tom: `develop` waits for Dagda's mend.
+Handoff: next is the free header names, tests first.
+
 ## 2026-12-13 handoff: the add, the 0.8.5 tree, the dashboard built
 
 - Moved to jupiter at the coordinator's word (no node preferred); the cold

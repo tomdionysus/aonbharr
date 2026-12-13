@@ -8,9 +8,9 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 **Resumed** (Tom, directly, 2026-12-13: carry on autonomously, commit and
 push as required; serving today waits for Dannan 0.15.0). On
-`feature/single-page-app`: the dashboard is committed (`d09ab02`); the tenant
-pieces, the add and the Dagda 0.8.5 repin are not. Nothing is pushed since
-`develop` at `134c430`; the forge hold stands.
+`feature/single-page-app`: the dashboard, the tenant pieces, the add and the
+Dagda 0.8.5 repin are committed. `develop` is at `134c430`; the branch goes
+to GitHub as a backup, and the forge hold stands.
 
 In progress, in order:
 
@@ -29,21 +29,31 @@ In progress, in order:
    through `SimStoreOptions::configure`: 661 s became 61.5 s).
    - Committed locally: `e874360` (x86-64 CI job), `c9de9f1` (the
      single-page app, the change and the add), `2b711ea` (Dagda 0.8.5).
-   - Next: each guard out once (`build/scratch/guard.py`) and back in; our
-     witness to name behind and unheard (`tenant_witness.cpp:104`) once Dagda
-     answers. The merge into `develop` waits for the four, so for Dagda's
-     mend, unless Tom rules otherwise.
+   - Guards (jupiter, 2026-12-13, each out once and back in): all six
+     turn their case red (lease, condition, second, rosters, add-condition,
+     add-second); the tree is restored and rebuilt.
+   - The coordinator accepts both fixture mends as setup, not masks: the
+     round's end is a signal (the confirmed release), never a sleep, and the
+     lease case still asserts the absence's effect at 60 s. The four stay red,
+     never retried, never relaxed.
+   - Tom (2026-12-13): `develop` waits for Dagda's mend; the branch alone is
+     pushed to GitHub meanwhile, and work goes on on top of it. dagda-ee: the
+     mend follows their restore guard, itself waiting on a ruling, so it is
+     not close. When it lands: repin, the four once, the full gate, merge.
+   - Our witness to name behind and unheard (`tenant_witness.cpp:104`) once
+     Dagda answers.
 2. **Dagda 0.8.5 repin** (`2b711ea`): CMake's EXACT pin and the README's apt
    line; hosted CI follows through `ci.sh stack`, each library beside its
    `-dev`. Dannan stays 0.14.2. The large-tenant count waits for a later Dagda.
 3. **The dashboard**: Tir Admin mounted it in the console (headless Chromium,
    its content policy): right routes, bearer token, no errors. React Router is
    aliased to its production module in both builds (`vite.shared.ts`,
-   uncommitted, to rebuild once). The shared Overview replaces ours when
+   `2870006`). The shared Overview replaces ours when
    tir-admin-ui tags it. Its tests, against a stand-in from its OpenAPI, are
    to come.
-4. Path put and the upload's second try, its own commit; gates; merge into
-   `develop`; held-word check; push to origin; ask for a forge slot.
+4. Free header names per tenant (Tom's answer below), designed and tested
+   first, its own commit; then path put and the upload's second try, its own
+   commit. Both on the branch until the merge.
 5. Dannan 0.15.0, then our repin, the listeners, the loopback plain-HTTP
    relaxation and the admin API behind a refuse-all credential check
    (Decisions, "The admin API is the common shape"). Then one Macha node by
@@ -57,9 +67,13 @@ Tom, by interactive answers (2026-12-13):
   their gate, without asking again; tell him the node and how to reach it.
 - The slow lease test: mended (see item 1).
 - Pushing: merge into `develop` and push to GitHub once the full suite
-  passes, then ask the coordinator for a forge slot.
+  passes, then ask the coordinator for a forge slot. Until Dagda's mend, the
+  branch alone goes to GitHub.
+- The browser fallbacks (coordinator, 2026-12-13): word them as Tir Admin's
+  `admin-api.md` does when it lands, and the listener follows that text.
 
-Waiting on Dagda: the four cases' mend. On the coordinator: the forge slot.
+Waiting on Dagda: the four cases' mend. On Dannan: 0.15.0. On the coordinator:
+the forge slot.
 
 **State.** Steps 0 and 1 are done. Of Step 2, done and gated (228 of 228,
 2026-12-11): the path normaliser, the fuzz harness, the entry and tenant
@@ -69,7 +83,7 @@ all wired into the root, with what they say on the node's Status; GET and
 HEAD of a whole entry (`serve/files`), and uploads and deletes within one
 extent (`serve/uploads`), which the root does not construct yet (Decisions,
 "No listener until the root is complete"). Dannan 0.14.2 and Dagda 0.8.5 (on
-`feature/single-page-app`, not yet committed; 0.8.2 on `develop`) are linked
+`feature/single-page-app`; 0.8.2 on `develop`) are linked
 as installed packages. `build/remote.sh` exits 0 on a failed build:
 read the log's `PASSED` line.
 
