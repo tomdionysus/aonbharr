@@ -7,9 +7,12 @@
 
 // The question a tenant's change puts to every member, and the answer (names/tenant_holding.h): one
 // encoding each, refused when it is anything else, and a roster's digest that tells two rosters apart.
+// A member that has not caught up names the peers it lags and those it did not hear from, in Dagda's
+// meanings (dagda::CaughtUp): behind is a holder alive and ahead, unheard one that did not answer.
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <set>
 #include <string>
 
@@ -47,6 +50,59 @@ TEST(NamesTenantHolding, AnAnswerReadsBackAsGiven) {
   EXPECT_EQ(decode_tenant_holding(encode(given)), given);
   given.current = false;
   EXPECT_EQ(decode_tenant_holding(encode(given)), given);
+}
+
+TenantHolding lagging() {
+  TenantHolding out;
+  out.roster = roster_digest({node(1), node(2), node(3)});
+  out.lags = {node(2), node(3)};
+  out.unheard = {node(1)};
+  return out;
+}
+
+TEST(NamesTenantHolding, AMemberBehindSaysWhomItLagsAndWhomItDidNotHear) {
+  const auto given = lagging();
+  EXPECT_EQ(decode_tenant_holding(encode(given)), given);
+  auto only = given;
+  only.lags.clear();
+  EXPECT_EQ(decode_tenant_holding(encode(only)), only);
+}
+
+// Only a member that has not caught up lags anyone.
+TEST(NamesTenantHolding, AMemberThatIsCurrentLagsNobody) {
+  auto given = holding();
+  given.lags = {node(2)};
+  EXPECT_THROW((void)encode(given), BadTenant);
+  given = holding();
+  given.unheard = {node(2)};
+  EXPECT_THROW((void)encode(given), BadTenant);
+}
+
+// Each peer once, in order: one encoding for each answer.
+TEST(NamesTenantHolding, APeerNamedTwiceOrOutOfOrderIsRefused) {
+  TenantHolding one;
+  one.lags = {node(2)};
+  const auto whole = encode(one);  // format, roster, state, then a count and an id
+  auto twice = whole;
+  twice[34 + 3] = 2;  // the count of lags, big-endian, says two
+  twice.insert(twice.begin() + 38 + 16, whole.begin() + 38, whole.begin() + 38 + 16);
+  EXPECT_THROW((void)decode_tenant_holding(twice), BadTenant);
+  TenantHolding two;
+  two.lags = {node(2), node(3)};
+  auto swapped = encode(two);
+  std::swap_ranges(swapped.begin() + 38, swapped.begin() + 54, swapped.begin() + 54);
+  EXPECT_THROW((void)decode_tenant_holding(swapped), BadTenant);
+}
+
+// What Dagda says of a node's catching up, as a member's answer: each peer once, however many of its
+// heads this node lacks.
+TEST(NamesTenantHolding, WhatDagdaSaysOfCatchingUpIsAnAnswer) {
+  dagda::CaughtUp with;
+  with.finished = true;
+  with.behind = {{node(2), {1, {}}}, {node(2), {2, {}}}, {node(3), {2, {}}}};
+  with.unheard = {node(1)};
+  const auto roster = roster_digest({node(1), node(2), node(3)});
+  EXPECT_EQ(behind(roster, with), lagging());
 }
 
 TEST(NamesTenantHolding, AMemberThatIsBehindNamesNoRecord) {
@@ -133,6 +189,29 @@ TEST(NamesTenantHolding, ANodeThatIsBehindSaysSoOfItself) {
   answers.own.current = false;
   answers.own.held.reset();
   EXPECT_EQ(disagreement(answers), "this node is behind its peers");
+}
+
+// Lagging a peer is a member that repair brings level; not hearing one says nothing of the data.
+TEST(NamesTenantHolding, ANodeBehindNamesThePeersItLagsOrDidNotHear) {
+  TenantAnswers answers{holding(), {{node(2), holding()}, {node(3), holding()}}, {}};
+  answers.own.current = false;
+  answers.own.held.reset();
+  answers.own.lags = {node(2)};
+  answers.own.unheard = {node(3)};
+  EXPECT_EQ(disagreement(answers), "this node lags its peers: " + name(2));
+  answers.own.lags.clear();
+  EXPECT_EQ(disagreement(answers), "this node is not known to be caught up, as it did not hear from " + name(3));
+}
+
+TEST(NamesTenantHolding, APeerBehindIsNamedWithThoseItLags) {
+  TenantAnswers answers{holding(), {{node(2), holding()}, {node(3), holding()}}, {}};
+  answers.peers[node(3)] = lagging();
+  answers.peers[node(3)].roster = answers.own.roster;
+  answers.peers[node(3)].lags = {node(1)};
+  answers.peers[node(3)].unheard = {node(2)};
+  EXPECT_EQ(disagreement(answers), "behind its peers: " + name(3) + ", which lags " + name(1));
+  answers.peers[node(3)].lags.clear();
+  EXPECT_EQ(disagreement(answers), "behind its peers: " + name(3) + ", which did not hear from " + name(2));
 }
 
 }  // namespace

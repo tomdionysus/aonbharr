@@ -19,6 +19,36 @@ constexpr uint8_t state_record = 2;
 
 constexpr std::size_t question_max_bytes = 256;
 
+std::string listed(const std::set<dannan::identity::NodeId>& ids) {
+  std::string out;
+  for (const auto& id : ids) out += (out.empty() ? "" : ", ") + dannan::identity::to_string(id);
+  return out;
+}
+
+// Whom a member behind lags, or else did not hear from.
+std::string lagging(const TenantHolding& holding) {
+  if (!holding.lags.empty()) return ", which lags " + listed(holding.lags);
+  if (!holding.unheard.empty()) return ", which did not hear from " + listed(holding.unheard);
+  return {};
+}
+
+void write_ids(dannan::net::Writer& out, const std::set<dannan::identity::NodeId>& ids) {
+  out.u32(static_cast<uint32_t>(ids.size()));
+  for (const auto& id : ids) out.fixed(id.bytes);
+}
+
+// Ascending, each once: one encoding for each set.
+std::set<dannan::identity::NodeId> read_ids(dannan::net::Reader& in) {
+  std::set<dannan::identity::NodeId> ids;
+  for (uint32_t count = in.u32(); count > 0; --count) {
+    dannan::identity::NodeId id;
+    id.bytes = in.fixed<16>();
+    if (!ids.empty() && !(*ids.rbegin() < id)) throw BadTenant("tenant holding: a peer named twice or out of order");
+    ids.insert(ids.end(), id);
+  }
+  return ids;
+}
+
 // The peers for which `is` holds, by id.
 template <class Is>
 std::string named(const TenantAnswers& answers, Is is) {
@@ -39,11 +69,27 @@ std::string disagreement(const TenantAnswers& answers) {
   }
   if (const auto other = named(answers, [&](const TenantHolding& peer) { return peer.roster != answers.own.roster; }); !other.empty())
     return "the agreed roster here is not that of " + other;
-  if (!answers.own.current) return "this node is behind its peers";
-  if (const auto behind = named(answers, [](const TenantHolding& peer) { return !peer.current; }); !behind.empty()) return "behind its peers: " + behind;
+  if (!answers.own.current) {
+    if (!answers.own.lags.empty()) return "this node lags its peers: " + listed(answers.own.lags);
+    if (!answers.own.unheard.empty()) return "this node is not known to be caught up, as it did not hear from " + listed(answers.own.unheard);
+    return "this node is behind its peers";
+  }
+  std::string behind;
+  for (const auto& [id, holding] : answers.peers) {
+    if (!holding.current) behind += (behind.empty() ? "" : "; ") + dannan::identity::to_string(id) + lagging(holding);
+  }
+  if (!behind.empty()) return "behind its peers: " + behind;
   if (const auto other = named(answers, [&](const TenantHolding& peer) { return peer.held != answers.own.held; }); !other.empty())
     return "another record is held by " + other;
   return {};
+}
+
+TenantHolding behind(const dannan::identity::Hash256& roster, const dagda::CaughtUp& with) {
+  TenantHolding out;
+  out.roster = roster;
+  for (const auto& one : with.behind) out.lags.insert(one.peer);
+  out.unheard.insert(with.unheard.begin(), with.unheard.end());
+  return out;
 }
 
 dannan::identity::Hash256 roster_digest(const std::set<dannan::identity::NodeId>& members) {
@@ -76,11 +122,14 @@ std::string decode_tenant_question(std::span<const uint8_t> bytes) {
 
 dannan::net::Bytes encode(const TenantHolding& holding) {
   if (holding.held && !holding.current) throw BadTenant("tenant holding: a record from a member that is behind");
+  if (holding.current && (!holding.lags.empty() || !holding.unheard.empty())) throw BadTenant("tenant holding: peers lagged by a member that is current");
   dannan::net::Writer out;
   out.u8(tenant_holding_format);
   out.fixed(holding.roster.bytes);
   if (!holding.current) {
     out.u8(state_behind);
+    write_ids(out, holding.lags);
+    write_ids(out, holding.unheard);
   } else if (!holding.held) {
     out.u8(state_no_record);
   } else {
@@ -101,6 +150,10 @@ TenantHolding decode_tenant_holding(std::span<const uint8_t> bytes) {
     const uint8_t state = in.u8();
     if (state > state_record) throw BadTenant("tenant holding: an unknown state");
     holding.current = state != state_behind;
+    if (!holding.current) {
+      holding.lags = read_ids(in);
+      holding.unheard = read_ids(in);
+    }
     if (state == state_record) {
       auto& held = holding.held.emplace();
       held.version.stamp = in.u64();
