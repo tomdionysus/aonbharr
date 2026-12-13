@@ -110,11 +110,25 @@ from a cut reads the current record before serving the tenant again; while
 off nothing of the tenant's is answered or cached); an upload's 201 resting
 on one node (G9; P3.3 waits on it); the access log (D13).
 
-**Known limits, each to be judged under the capability principle**: a
-download holds its whole object, up to 16 MiB, until G2; an upload is at
-most one extent until G1; a new tenant's first count of its paths can
-restart while it is written to steadily (a later Dagda's mend); the store
-needs its data directory to exist.
+**Capability gaps** (the audit, sent to the coordinator 2026-12-13; the
+reference is a static origin and cache as capable as nginx, RFC 9110 and
+9111; none fixed until the coordinator answers):
+
+- Dagda's: the largest file is one extent, upload and serving (G1); a
+  download holds its whole object in memory (G2, with Dannan's D3); at most
+  4 uploads written at once per node, as a put takes the whole object; a
+  tenant added or changed only with every member up (G3, G9); a new tenant's
+  first count can restart under steady writes (a hold on a head); the tenant
+  record bounded by the 64 KiB register value.
+- Dannan's: whole entries only, with no ranges or conditionals (D1 to D3); no
+  HTTP/2 (D8) or content coding; no access log (D13); browsers and D14 on
+  0.16.0.
+- Ours, closable now: fixed constants that are not settings (the tenant
+  record's 16 KiB, headers' 8 KiB together, a value's 4096 and a name's 64,
+  the path's 4096, a scope's 1024, `writing_max`); at most 1000 tenants
+  (`tenants_max`); uploads without `Content-Length` refused (411), where
+  chunked bodies could be spooled.
+- The store needs its data directory to exist.
 
 **Not proven**: a file replaced between the intake's last look and its
 removal; the tests written with their code were not each watched failing.
@@ -146,7 +160,8 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
   removed from both after a check that their content is in `develop`.
   `github-pull/2` is on the forge only; the dependabot branch is kept.
 
-**Open with Tom**: whether the capability principle goes into `CLAUDE.md`.
+**Open with Tom**: whether the capability principle goes into `CLAUDE.md`
+(asked 2026-12-13).
 
 ## Open items
 
