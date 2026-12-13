@@ -56,6 +56,14 @@ dagda::Durability level_of(names::Durability asked) {
   return asked == names::Durability::replicated ? dagda::Durability::replicated : dagda::Durability::durable;
 }
 
+// RFC 9112 7: the coding's name in any case, with the list's whitespace around it.
+bool is_chunked(std::string_view value) {
+  while (!value.empty() && (value.front() == ' ' || value.front() == '\t')) value.remove_prefix(1);
+  while (!value.empty() && (value.back() == ' ' || value.back() == '\t')) value.remove_suffix(1);
+  constexpr std::string_view name = "chunked";
+  return value.size() == name.size() && std::equal(value.begin(), value.end(), name.begin(), [](char a, char b) { return (a | 0x20) == b; });
+}
+
 struct Upload {
   explicit Upload(Reply to) : reply(std::move(to)) {}
 
@@ -66,7 +74,8 @@ struct Upload {
   names::Entry entry;
   std::optional<dannan::identity::Hash256> asked;  // the digest the client sent
   dagda::Durability level = dagda::Durability::durable;
-  uint64_t length = 0;
+  uint64_t length = 0;  // sent in chunks, the most it may be until it is whole
+  bool chunked = false;
   uint64_t received = 0;
   std::unique_ptr<Spool::Body> body;
   dannan::identity::Hash256 sha256;
@@ -172,15 +181,26 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
     if (head.count(Field::content_range) != 0) return reply.refuse(Status::bad_request, "a PUT is of the whole file, with no Content-Range");
     if (head.count(Field::content_encoding) != 0) return reply.refuse(Status::unsupported_media_type, "a file is stored without a Content-Encoding");
 
+    // RFC 9112 6.1 to 6.3: a length given ahead, or a body sent in chunks whose length is what
+    // arrives, up to the most an upload may be; with neither there is no body to store.
     const auto lengths = lines(head, Field::content_length);
-    if (lengths.empty() || head.count(Field::transfer_encoding) != 0) return reply.refuse(Status::length_required, "an upload gives its Content-Length");
+    const auto codings = lines(head, Field::transfer_encoding);
+    const auto most = std::min(tenant.upload_max, options.extent_bytes);
     auto upload = std::make_shared<Upload>(reply);
-    const auto text = lengths.front();
-    const auto read = std::from_chars(text.data(), text.data() + text.size(), upload->length);
-    const bool number = read.ec != std::errc::invalid_argument && read.ptr == text.data() + text.size();
-    if (lengths.size() != 1 || !number) return reply.refuse(Status::bad_request, "the Content-Length is not one number");
-    if (read.ec == std::errc::result_out_of_range || upload->length > std::min(tenant.upload_max, options.extent_bytes))
-      return reply.refuse(Status::payload_too_large, "the file is larger than is taken here");
+    if (!codings.empty()) {
+      if (!lengths.empty()) return reply.refuse(Status::bad_request, "an upload gives a Content-Length or a Transfer-Encoding, not both");
+      if (codings.size() != 1 || !is_chunked(codings.front())) return reply.refuse(Status::not_implemented, "the only transfer coding taken is chunked");
+      upload->chunked = true;
+      upload->length = most;
+    } else {
+      if (lengths.empty()) return reply.refuse(Status::length_required, "an upload gives its Content-Length or is sent in chunks");
+      const auto text = lengths.front();
+      const auto read = std::from_chars(text.data(), text.data() + text.size(), upload->length);
+      const bool number = read.ec != std::errc::invalid_argument && read.ptr == text.data() + text.size();
+      if (lengths.size() != 1 || !number) return reply.refuse(Status::bad_request, "the Content-Length is not one number");
+      if (read.ec == std::errc::result_out_of_range || upload->length > most)
+        return reply.refuse(Status::payload_too_large, "the file is larger than is taken here");
+    }
 
     auto digest = read_digest(lines(head, "Content-Digest"), lines(head, "Digest"));
     if (!digest.refused.empty()) return reply.refuse(Status::bad_request, digest.refused);
@@ -232,7 +252,8 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
 
   void admit(const UploadPtr& upload) {
     Spool::Admission admission;
-    if (!unless_stopped([&] { admission = spool.admit(upload->principal, upload->length); })) return upload->reply.try_again(stopping);
+    if (!unless_stopped([&] { admission = spool.admit(upload->principal, upload->length, upload->chunked ? Spool::Length::at_most : Spool::Length::exact); }))
+      return upload->reply.try_again(stopping);
     switch (admission.why) {
       case Spool::Refused::none:
         upload->body = std::move(admission.body);
@@ -274,7 +295,10 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
   }
 
   void append(const UploadPtr& upload, std::string piece) {
-    if (piece.size() > upload->length - upload->received) return fail(upload, Status::bad_request, "the body is not the length it was said to be");
+    if (piece.size() > upload->length - upload->received) {
+      if (upload->chunked) return fail(upload, Status::payload_too_large, "the file is larger than is taken here");
+      return fail(upload, Status::bad_request, "the body is not the length it was said to be");
+    }
     upload->received += piece.size();
     const bool appending = unless_stopped([&] {
       upload->body->append(std::move(piece), executor, [self = shared_from_this(), upload](Spool::Ended ended) {
@@ -287,8 +311,10 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
   }
 
   void whole(const UploadPtr& upload) {
-    if (upload->received != upload->length) return fail(upload, Status::bad_request, "the body is not the length it was said to be");
+    if (!upload->chunked && upload->received != upload->length) return fail(upload, Status::bad_request, "the body is not the length it was said to be");
     upload->sha256 = upload->body->finish();
+    upload->length = upload->received;
+    upload->entry.content.length = upload->received;
     if (upload->asked && *upload->asked != upload->sha256) return fail(upload, Status::bad_request, "the body is not what its digest says");
     auto& entry = upload->entry;
     entry.content.id.assign(upload->sha256.bytes.begin(), upload->sha256.bytes.end());
