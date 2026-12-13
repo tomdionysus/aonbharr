@@ -83,9 +83,10 @@ TEST(NamesTenantHolding, APeerNamedTwiceOrOutOfOrderIsRefused) {
   TenantHolding one;
   one.lags = {node(2)};
   const auto whole = encode(one);  // format, roster, state, then a count and an id
-  auto twice = whole;
+  // The id twice: everything to its end, then the id and the rest again.
+  dannan::net::Bytes twice(whole.begin(), whole.begin() + 38 + 16);
+  twice.insert(twice.end(), whole.begin() + 38, whole.end());
   twice[34 + 3] = 2;  // the count of lags, big-endian, says two
-  twice.insert(twice.begin() + 38 + 16, whole.begin() + 38, whole.begin() + 38 + 16);
   EXPECT_THROW((void)decode_tenant_holding(twice), BadTenant);
   TenantHolding two;
   two.lags = {node(2), node(3)};
