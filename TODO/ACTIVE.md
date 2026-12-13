@@ -57,6 +57,14 @@ part 1. Behind and unheard is answered between steps. The shared Overview's
 tir-admin-ui version is cut when a release takes it: ask the coordinator then.
 `admin-api.md` is settled with Tir Admin directly.
 
+Dagda 0.9.0's scope grew (dagda-ee, 2026-12-13, Tom's "Keep both"): the v20
+layout prepare and the remaining post-quantum work, still pinned exactly to
+Dannan 0.15.0, so our final pin is later; the develop commit for our build and
+the caught_up mend still come first. The prepare brings
+`register_migration_consumer(name)` and `migration_done(name)`, for a hosted
+system with its own data in a space (the namespace and tenant spaces are
+ours): what it asks of us comes with its design, before it lands.
+
 Waiting: Dagda (the four cases' mend; 0.9.0 on Dannan 0.15.x); Dannan
 (0.16.0, for browsers); the coordinator (a yes for any version step); Tir
 Admin (told when the listeners are merged and packaged; its `admin-api.md`
