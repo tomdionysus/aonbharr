@@ -23,17 +23,19 @@ In progress, in order:
    dagda-ee says when their mend is on develop; then they run once.
 3. **Our witness** to name behind and unheard (`tenant_witness.cpp:104`) once
    Dagda answers.
-4. **One repin, onto Dannan 0.16.0 and Dagda 0.9.0** (the coordinator; Tom,
-   "Wait for 0.16.0"): no listener code against 0.15 and no development Dagda.
-   Then, in order: the listeners, loopback plain HTTP, the admin API behind a
-   refuse-all check, `stand_down`, the full gate (release and one
-   `-fsigned-char` run), the merge into `develop`, and one Macha node by hand
-   (Tom's yes is given; tell him the node and how to reach it).
+4. **Serve on Dannan 0.15.0** (Tom, 2026-12-13, "Serve on 0.15"): repin to
+   Dannan 0.15.0 with the Dagda released on it (asked the coordinator which),
+   then, in order: the listeners (`feature/listeners`, brought to 0.15.0's
+   `TlsTuning`), loopback plain HTTP, the admin API behind a refuse-all check,
+   `stand_down`, the full gate (release and one `-fsigned-char` run), the
+   merge into `develop`, and one Macha node by hand (tell Tom the node and how
+   to reach it). Curl and post-quantum clients first; browsers (the dual
+   listener, dannan-ca certificates) and the admin kit follow on 0.16.0.
 5. **The dashboard's** tests against a stand-in from its OpenAPI; the shared
    Overview replaces ours when tir-admin-ui tags it.
 
-Waiting: Dagda (the four cases' mend; 0.9.0 on Dannan 0.16.0); Dannan
-(0.16.0); the coordinator (a yes for any version step); Tir
+Waiting: Dagda (the four cases' mend; a release on Dannan 0.15.0); Dannan
+(0.16.0, for browsers); the coordinator (a yes for any version step); Tir
 Admin (told when the listeners are merged and packaged; its `admin-api.md`
 wording for the browser fallbacks).
 
@@ -65,9 +67,8 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
 
 - Next, in order:
   1. The root whole: Files, Uploads, PathsApi, the two servers and their
-     listeners, `aonbharr.serve`, the drain. **Waits for Dannan 0.16.0**
-     (Tom, 2026-12-13, by the coordinator's one repin; the 0.15.0 notes
-     below stand for 0.16.0)
+     listeners, `aonbharr.serve`, the drain. **Waits for Dannan 0.15.0**
+     and a Dagda released on it (Tom, 2026-12-13, "Serve on 0.15")
      (Decisions, "The listeners wait"). It is written, on the branch
      `feature/listeners`, where 5 tests of 230 fail on 0.14.1 (its commit
      names them); it is merged only once they pass, and none is switched off.
@@ -190,9 +191,8 @@ wait for cores: check `claims_list`, then queue again in the background,
 naming all four Pis.
 
 **Step 2, but for the listeners, stays on Dannan 0.14.2 and Dagda 0.8.5**
-until the one repin onto Dannan 0.16.0 and Dagda 0.9.0 (the coordinator,
-2026-12-13: each Dannan minor has its own SONAME and nobody releases on 0.15).
-What follows of "the 0.15.0 repin" is that repin's.
+until a Dagda is released on Dannan 0.15.0; then the repin (Tom, 2026-12-13,
+"Serve on 0.15"), fixing only what it breaks.
 
 **Known of the Dannan 0.15.0 repin** (the coordinator, 2026-12-10).
 `steady_time_source()`, `system_wall_clock()` and the defaults that used
@@ -304,11 +304,12 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 
 ## Decisions
 
-- **Serving waits for Dannan 0.16.0 and Dagda 0.9.0** (Tom, 2026-12-13,
-  choosing it over a development Dagda on 0.15): one repin, as the
-  coordinator plans, and no listener written against a Dannan nobody
-  releases on.
-
+- **Serve on Dannan 0.15.0; 0.16.0 only for what needs it** (Tom,
+  2026-12-13). He overruled the coordinator's one-repin rule ("They should
+  release on 0.15 now because it exists. They wait for 0.16 if they need 0.16
+  features."), and replaced his earlier "Wait for 0.16.0", which had been
+  asked on that rule. The listener and `stand_down` are in 0.15.0; the browser
+  fallbacks, dannan-ca certificates and the admin kit wait for 0.16.0.
 - **No version step without the coordinator's fresh yes** (the maintainer,
   through the coordinator, 2026-12-13): no tag, bump, release, package or
   announcement without asking first and a yes given when the work is done,
@@ -321,7 +322,7 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 
 Tom, through the coordinator: "move all encryption that we control both ends
 of, and all certs we run, to PQE ASAP with minimal fallbacks, then retire the
-fallbacks." For Aonbharr this is the listeners' minor on Dannan 0.16.0: our
+fallbacks." For Aonbharr this is the listeners' minor on Dannan 0.15.0: our
 listeners offer only X25519MLKEM768 and ML-DSA-65. Each fallback is a named
 relaxation with a refusing setting, a WARN on each use and a retirement step:
 the browsers' WebPKI ECDSA certificate (retired when a WebPKI CA issues ML-DSA
@@ -338,7 +339,7 @@ keyed hash. Outside origins and S3 clients (SigV4, HMAC) are external.
   and caching fields the server owns). Why: "configurable per tenant" meant
   more than values. Designed and tested first, its own commit, after the add.
 - **One Macha node, by hand, without asking again**, as soon as the
-  listeners pass their gate on Dannan 0.16.0; Tom is told the node and how
+  listeners pass their gate on Dannan 0.15.0; Tom is told the node and how
   to reach it. Nothing packaged; the admin API refuses every request until
   the 0.16.0 kit.
 - **The slow lease test is mended before the add is committed.** Done:
@@ -370,8 +371,8 @@ routes is packaged or deployed before the kit.
   one live Macha node rather than a trial on the build Pis first; no
   loopback listener ahead of the repin ("The listeners wait" stands);
   and the tenant change finished and committed before the serving work. So
-  serving comes after the one repin (Dannan 0.16.0 and Dagda 0.9.0; Tom,
-  2026-12-13, "Wait for 0.16.0") and the listeners. Until
+  serving comes after the repin to Dannan 0.15.0 (Tom, 2026-12-13, "Serve
+  on 0.15") and the listeners. Until
   there is a package it is a hand install on that node, with his yes in the
   installing session and the coordinator's rules (one node, a way back,
   nothing that restarts Mimir).
@@ -380,7 +381,7 @@ routes is packaged or deployed before the kit.
   (HAProxy, which holds 443) may serve plain HTTP. Like every relaxation it is
   logged WARN on each start, and a setting refuses it. A listener on any other
   address stays post-quantum TLS only. It is built with the listeners on Dannan
-  0.16.0, not before. Until then the console's files are returned by HAProxy
+  0.15.0, not before. Until then the console's files are returned by HAProxy
   itself (Tom, in Tir Admin's session), and Tir Admin is told when the
   listeners are merged and packaged.
 - **Adding a tenant needs every member, as a change does** (the coordinator,
@@ -406,7 +407,7 @@ routes is packaged or deployed before the kit.
   roster and it is not gossiped, so the members must also agree on the roster,
   or a node with a shorter one would ask too few. No `retire` command: it is
   local to a node and undone by the machine's return; the operator's command
-  is built on Dannan's `stand_down`, which comes with the repin, and until then the member is
+  is built on Dannan 0.15.0's `stand_down`, and until then the member is
   brought back. A failed round's wait is shortened by up to half by an injected
   draw, so that two nodes that failed together do not retry together. A check of the clock before the
   write was turned down: it narrows the window and does not close it.
@@ -474,7 +475,7 @@ routes is packaged or deployed before the kit.
   need no restart. The node is degraded meanwhile, and still serves files.
 - **No spool bound may be under one extent** (2026-12-10): an upload of one
   would never be admitted. The extent is the store's figure, handed in.
-- **The listeners wait for the repin onto Dannan 0.16.0, and its suite states their TLS**
+- **The listeners wait for Dannan 0.15.0, and its suite states their TLS**
   (2026-12-11, as first decided on 2026-12-10; doing them on 0.14.x was tried
   and does not serve: ML-DSA-65 certificates need Dannan 0.15.0). They offer TLS 1.3, X25519MLKEM768 and ML-DSA-65 and
   nothing else, and no other certificate is served meanwhile (P0). The two
