@@ -6,85 +6,38 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
-**Resumed** (Tom, directly, 2026-12-13: carry on autonomously, commit and
-push as required; serving today waits for Dannan 0.15.0). On
-`feature/single-page-app`: the dashboard, the tenant pieces, the add and the
-Dagda 0.8.5 repin are committed. `develop` is at `134c430`; the branch goes
-to GitHub as a backup, and the forge hold stands.
+Tom, directly (2026-12-13): carry on autonomously, commit and push as
+required, ask interactively. On `feature/single-page-app` (pushed to GitHub
+as a backup; `develop` at `134c430` waits for Dagda's mend; the forge hold
+stands): the dashboard, the tenant change, the add, the Dagda 0.8.5 repin and
+response headers by name are committed.
 
 In progress, in order:
 
-1. **The add** (the coordinator's ruling: every member answers, the change
-   lease first, an id never used again): code, tests and documents in the
-   tree, formatted, `ci.sh check` 0; the held lease finding scrubbed from all
-   outgoing text. `add3` (jupiter, `NamesTenantIntake*` once): 29 of 33. The
-   four that fail wait on a change dagda-ee is making (theirs is the forced
-   test): `ATenantIsNotAddedWhileItsNodeIsCutOff`,
-   `AChangeIsMadeToWhatThePeersHold`,
+1. **Path put and the upload's second try** (now): the copy in
+   `build/scratch/path/` goes into the tree, after checking the files it
+   replaces have not changed since 2026-12-11; how is the list under "Next,
+   in order", item 2 below. Its own commit, on the branch.
+2. **The four cases left to Dagda** stay red, never retried, never relaxed:
+   `ATenantIsNotAddedWhileItsNodeIsCutOff`, `AChangeIsMadeToWhatThePeersHold`,
    `AnIdRetiredWhileItsMemberWasDownIsNotAddedAgain`,
    `NamesTenantIntakeOfThree.AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`.
-   Mended in `add3`: the cut-off case (the fixture now waits for the round's
-   end, a debug line written once the lease's release is confirmed), and the
-   slow lease case (the fixture sets Dagda's `LeaseOptions::absence` to 60 s
-   through `SimStoreOptions::configure`: 661 s became 61.5 s).
-   - Committed locally: `e874360` (x86-64 CI job), `c9de9f1` (the
-     single-page app, the change and the add), `2b711ea` (Dagda 0.8.5).
-   - Guards (jupiter, 2026-12-13, each out once and back in): all six
-     turn their case red (lease, condition, second, rosters, add-condition,
-     add-second); the tree is restored and rebuilt.
-   - The coordinator accepts both fixture mends as setup, not masks: the
-     round's end is a signal (the confirmed release), never a sleep, and the
-     lease case still asserts the absence's effect at 60 s. The four stay red,
-     never retried, never relaxed.
-   - Tom (2026-12-13): `develop` waits for Dagda's mend; the branch alone is
-     pushed to GitHub meanwhile, and work goes on on top of it. dagda-ee: the
-     mend follows their restore guard, itself waiting on a ruling, so it is
-     not close. When it lands: repin, the four once, the full gate, merge.
-   - Our witness to name behind and unheard (`tenant_witness.cpp:104`) once
-     Dagda answers.
-2. **Dagda 0.8.5 repin** (`2b711ea`): CMake's EXACT pin and the README's apt
-   line; hosted CI follows through `ci.sh stack`, each library beside its
-   `-dev`. Dannan stays 0.14.2. The large-tenant count waits for a later Dagda.
-3. **The dashboard**: Tir Admin mounted it in the console (headless Chromium,
-   its content policy): right routes, bearer token, no errors. React Router is
-   aliased to its production module in both builds (`vite.shared.ts`,
-   `2870006`). The shared Overview replaces ours when
-   tir-admin-ui tags it. Its tests, against a stand-in from its OpenAPI, are
-   to come.
-3a. **One repin, onto Dannan 0.16.0 and Dagda 0.9.0** (the coordinator,
-   2026-12-13): every Dannan minor has its own SONAME, so nobody releases on
-   0.15; the repin takes in the admin kit, the dual listener and dannan-ca
-   listener certificates. Tom's answer (2026-12-13, "Wait for 0.16.0"): no
-   listener code against 0.15, and no development Dagda build; the listeners,
-   the admin API, loopback and the Macha install wait for Dannan 0.16.0 and
-   Dagda 0.9.0. Serving on 0.14.2 is not taken either: it lacks `stand_down`,
-   the coordinator's condition before live.
-4. **Free header names per tenant**: committed on the branch (see
-   COMPLETED.md). Then path put and the upload's second try, its
-   own commit. Both on the branch until the merge.
-   - `feature/single-page-app` is on GitHub and on the forge at `7b921ce`
-     (the coordinator's slot; history scrubbed of held Dagda text first, code
-     identical). The forge hold stands otherwise.
-5. Dannan 0.15.0, then our repin, the listeners, the loopback plain-HTTP
-   relaxation and the admin API behind a refuse-all credential check
-   (Decisions, "The admin API is the common shape"). Then one Macha node by
-   hand, with Tom's yes.
+   dagda-ee says when their mend is on develop; then they run once.
+3. **Our witness** to name behind and unheard (`tenant_witness.cpp:104`) once
+   Dagda answers.
+4. **One repin, onto Dannan 0.16.0 and Dagda 0.9.0** (the coordinator; Tom,
+   "Wait for 0.16.0"): no listener code against 0.15 and no development Dagda.
+   Then, in order: the listeners, loopback plain HTTP, the admin API behind a
+   refuse-all check, `stand_down`, the full gate (release and one
+   `-fsigned-char` run), the merge into `develop`, and one Macha node by hand
+   (Tom's yes is given; tell him the node and how to reach it).
+5. **The dashboard's** tests against a stand-in from its OpenAPI; the shared
+   Overview replaces ours when tir-admin-ui tags it.
 
-Tom, by interactive answers (2026-12-13):
-- Security headers: keep the ten, and also let a tenant add other response
-  headers by name, with a refusal list for those that would break HTTP.
-  Designed and tested first; its own commit, after the add.
-- The Macha node: yes, install by hand on one as soon as the listeners pass
-  their gate, without asking again; tell him the node and how to reach it.
-- The slow lease test: mended (see item 1).
-- Pushing: merge into `develop` and push to GitHub once the full suite
-  passes, then ask the coordinator for a forge slot. Until Dagda's mend, the
-  branch alone goes to GitHub.
-- The browser fallbacks (coordinator, 2026-12-13): word them as Tir Admin's
-  `admin-api.md` does when it lands, and the listener follows that text.
-
-Waiting on Dagda: the four cases' mend. On Dannan: 0.15.0. On the coordinator:
-the forge slot.
+Waiting: Dagda (the four cases' mend; 0.9.0 on Dannan 0.16.0); Dannan
+(0.16.0); the coordinator (a forge slot; a yes for any version step); Tir
+Admin (told when the listeners are merged and packaged; its `admin-api.md`
+wording for the browser fallbacks).
 
 **State.** Steps 0 and 1 are done. Of Step 2, done and gated (228 of 228,
 2026-12-11): the path normaliser, the fuzz harness, the entry and tenant
@@ -114,7 +67,9 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
 
 - Next, in order:
   1. The root whole: Files, Uploads, PathsApi, the two servers and their
-     listeners, `aonbharr.serve`, the drain. **Waits for Dannan 0.15.0**
+     listeners, `aonbharr.serve`, the drain. **Waits for Dannan 0.16.0**
+     (Tom, 2026-12-13, by the coordinator's one repin; the 0.15.0 notes
+     below stand for 0.16.0)
      (Decisions, "The listeners wait"). It is written, on the branch
      `feature/listeners`, where 5 tests of 230 fail on 0.14.1 (its commit
      names them); it is merged only once they pass, and none is switched off.
@@ -307,13 +262,10 @@ is reopened only its command line works. If the session ends, so does any
 wait for cores: check `claims_list`, then queue again in the background,
 naming all four Pis.
 
-**Step 2, but for the listeners, stays on Dannan 0.14.x** (the coordinator, 2026-12-11, correcting
-the order of 2026-12-08). `libdagda-dev` 0.8.2 and `lugh-dev` 0.8.0 both
-refuse Dannan 0.15, and Dagda's first release on it is 0.9.0, with no date
-(Dagda, 2026-12-11). So the order is Dannan 0.15.0, Dagda 0.9.0, the Lugh
-release on both, then our repin, fixing only what it breaks. Until then each
-Dagda 0.8.x is taken as the coordinator says it is live. The
-release gates of Ilmarinen, Lugh and Dagda go ahead in the cluster queue.
+**Step 2, but for the listeners, stays on Dannan 0.14.2 and Dagda 0.8.5**
+until the one repin onto Dannan 0.16.0 and Dagda 0.9.0 (the coordinator,
+2026-12-13: each Dannan minor has its own SONAME and nobody releases on 0.15).
+What follows of "the 0.15.0 repin" is that repin's.
 
 **Known of the Dannan 0.15.0 repin** (the coordinator, 2026-12-10).
 `steady_time_source()`, `system_wall_clock()` and the defaults that used
@@ -442,7 +394,7 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 
 Tom, through the coordinator: "move all encryption that we control both ends
 of, and all certs we run, to PQE ASAP with minimal fallbacks, then retire the
-fallbacks." For Aonbharr this is the listeners' minor on Dannan 0.15.0: our
+fallbacks." For Aonbharr this is the listeners' minor on Dannan 0.16.0: our
 listeners offer only X25519MLKEM768 and ML-DSA-65. Each fallback is a named
 relaxation with a refusing setting, a WARN on each use and a retirement step:
 the browsers' WebPKI ECDSA certificate (retired when a WebPKI CA issues ML-DSA
@@ -459,7 +411,7 @@ keyed hash. Outside origins and S3 clients (SigV4, HMAC) are external.
   and caching fields the server owns). Why: "configurable per tenant" meant
   more than values. Designed and tested first, its own commit, after the add.
 - **One Macha node, by hand, without asking again**, as soon as the
-  listeners pass their gate on Dannan 0.15.0; Tom is told the node and how
+  listeners pass their gate on Dannan 0.16.0; Tom is told the node and how
   to reach it. Nothing packaged; the admin API refuses every request until
   the 0.16.0 kit.
 - **The slow lease test is mended before the add is committed.** Done:
@@ -487,9 +439,10 @@ routes is packaged or deployed before the kit.
 - **First serving is on one Macha node; the listeners still wait** (Tom,
   directly, 2026-12-13, asked to see Aonbharr serving that day). He chose:
   one live Macha node rather than a trial on the build Pis first; no
-  loopback listener ahead of Dannan 0.15.0 ("The listeners wait" stands);
+  loopback listener ahead of the repin ("The listeners wait" stands);
   and the tenant change finished and committed before the serving work. So
-  serving comes after Dannan 0.15.0 ships, our repin and the listeners. Until
+  serving comes after the one repin (Dannan 0.16.0 and Dagda 0.9.0; Tom,
+  2026-12-13, "Wait for 0.16.0") and the listeners. Until
   there is a package it is a hand install on that node, with his yes in the
   installing session and the coordinator's rules (one node, a way back,
   nothing that restarts Mimir).
@@ -498,7 +451,7 @@ routes is packaged or deployed before the kit.
   (HAProxy, which holds 443) may serve plain HTTP. Like every relaxation it is
   logged WARN on each start, and a setting refuses it. A listener on any other
   address stays post-quantum TLS only. It is built with the listeners on Dannan
-  0.15.0, not before. Until then the console's files are returned by HAProxy
+  0.16.0, not before. Until then the console's files are returned by HAProxy
   itself (Tom, in Tir Admin's session), and Tir Admin is told when the
   listeners are merged and packaged.
 - **Adding a tenant needs every member, as a change does** (the coordinator,
@@ -524,7 +477,7 @@ routes is packaged or deployed before the kit.
   roster and it is not gossiped, so the members must also agree on the roster,
   or a node with a shorter one would ask too few. No `retire` command: it is
   local to a node and undone by the machine's return; the operator's command
-  is built on Dannan 0.15.0's `stand_down`, and until then the member is
+  is built on Dannan's `stand_down`, which comes with the repin, and until then the member is
   brought back. A failed round's wait is shortened by up to half by an injected
   draw, so that two nodes that failed together do not retry together. A check of the clock before the
   write was turned down: it narrows the window and does not close it.
@@ -592,7 +545,7 @@ routes is packaged or deployed before the kit.
   need no restart. The node is degraded meanwhile, and still serves files.
 - **No spool bound may be under one extent** (2026-12-10): an upload of one
   would never be admitted. The extent is the store's figure, handed in.
-- **The listeners wait for Dannan 0.15.0, and its suite states their TLS**
+- **The listeners wait for the repin onto Dannan 0.16.0, and its suite states their TLS**
   (2026-12-11, as first decided on 2026-12-10; doing them on 0.14.x was tried
   and does not serve: ML-DSA-65 certificates need Dannan 0.15.0). They offer TLS 1.3, X25519MLKEM768 and ML-DSA-65 and
   nothing else, and no other certificate is served meanwhile (P0). The two
