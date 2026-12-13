@@ -327,6 +327,11 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 
 ## Decisions
 
+- **Only the version in work has a number** (Tom, through the coordinator,
+  2026-12-13): a minor is a set of new features, a patch a set of fixes;
+  everything else is unnumbered backlog, joining whichever minor is in work
+  when its turn comes. Nothing is put on a later numbered Aonbharr version.
+
 - **A release only for new functionality or a need** (Tom, through the
   coordinator, 2026-12-13): "there should only ever be a release if we have
   new functionality or something needs it." Fixes alone wait for the next
