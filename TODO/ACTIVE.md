@@ -24,7 +24,8 @@ In progress, in order:
 3. **Our witness** to name behind and unheard (`tenant_witness.cpp:104`) once
    Dagda answers.
 4. **Serve on Dannan 0.15.0** (Tom, 2026-12-13, "Serve on 0.15"): repin to
-   Dannan 0.15.0 with the Dagda released on it (asked the coordinator which),
+   Dannan 0.15.0 with Dagda 0.9.0, the Dagda released on it (the
+   coordinator: no Dagda release comes before it; no date yet),
    then, in order: the listeners (`feature/listeners`, brought to 0.15.0's
    `TlsTuning`), loopback plain HTTP, the admin API behind a refuse-all check,
    `stand_down`, the full gate (release and one `-fsigned-char` run), the
@@ -34,7 +35,7 @@ In progress, in order:
 5. **The dashboard's** tests against a stand-in from its OpenAPI; the shared
    Overview replaces ours when tir-admin-ui tags it.
 
-Waiting: Dagda (the four cases' mend; a release on Dannan 0.15.0); Dannan
+Waiting: Dagda (the four cases' mend; 0.9.0 on Dannan 0.15.x); Dannan
 (0.16.0, for browsers); the coordinator (a yes for any version step); Tir
 Admin (told when the listeners are merged and packaged; its `admin-api.md`
 wording for the browser fallbacks).
@@ -191,7 +192,7 @@ wait for cores: check `claims_list`, then queue again in the background,
 naming all four Pis.
 
 **Step 2, but for the listeners, stays on Dannan 0.14.2 and Dagda 0.8.5**
-until a Dagda is released on Dannan 0.15.0; then the repin (Tom, 2026-12-13,
+until Dagda 0.9.0 is released on Dannan 0.15.x; then the repin (Tom, 2026-12-13,
 "Serve on 0.15"), fixing only what it breaks.
 
 **Known of the Dannan 0.15.0 repin** (the coordinator, 2026-12-10).
