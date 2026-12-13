@@ -57,8 +57,13 @@ push as required). All feature code is still uncommitted on
   the root may wire refuses every request (401 or 403 on every route); the
   fake that grants scopes lives in tests only. No build serves the admin API
   open, and nothing with these routes is packaged or deployed before the move
-  to the kit. The stand-in's `whoami`, `cluster` and `node` are brought to
-  Tir Admin's `docs/admin-api.md` once it lands: that is the normative copy. Next: on neptune, under a claim,
+  to the kit. Tir Admin's `docs/admin-api.md` (tir-admin `1f3f79c`)
+  is the normative copy, and the dashboard and stand-in now follow it:
+  `whoami {subject, name|null, scopes}`, `cluster {id, items, next}` with
+  states up, down, joining and leaving, `node {id, version, uptime_s,
+  checks:[{name, ok, detail}]}`; a limit cut to a ceiling of at most 1000 and
+  400 when not a whole number from 1; unknown fields 400, a body past the
+  bound 413, no-store on every answer. Next: build on neptune (below). Next: on neptune, under a claim,
   `npm install --save-exact github:tomdionysus/tir-admin-ui#0.1.6`, check the
   lock's commit is `8f73496`, then typecheck and build; then its tests, and
   tell Tir Admin where the build is. `part.sh` and `remote.sh` keep the
@@ -443,6 +448,17 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+### The admin API is the common shape (2026-12-13)
+
+Tom's rulings, through the coordinator: every Tir service serves one admin
+API shape (`../tir-admin/docs/admin-api.md`, normative) and its plugin is
+built on `tir-admin-ui` at the console's tag; auth is always a plugin, Lugh
+only one of them, so Aonbharr runs on Dannan's minimal token adapter without
+Lugh. Why: one console draws every service alike, and no service needs a
+Lugh deploy. Until Dannan 0.16.0's kit, the root wires only a check that
+refuses every request; the scope-granting fake is in tests; nothing with these
+routes is packaged or deployed before the kit.
 
 - **The Tir Admin plugin now, read and write** (Tom, directly, 2026-12-13).
   Built while cores are awaited, the tenant change first. Scopes
