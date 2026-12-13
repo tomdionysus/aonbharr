@@ -15,6 +15,7 @@
 #include <string_view>
 #include <utility>
 
+#include "aonbharr/serve/cache_control.h"
 #include "aonbharr/serve/request.h"
 #include "dannan/contract/thread_safety.h"
 
@@ -30,24 +31,10 @@ using dannan::http::Verb;
 using Field = boost::beast::http::field;
 using ExchangePtr = std::shared_ptr<Exchange>;
 
-// The Cache-Control a policy asks for; empty: no field.
-std::string cache_control(const names::CachePolicy& policy) {
-  std::string out;
-  const auto add = [&out](const std::string& directive) { out += (out.empty() ? "" : ", ") + directive; };
-  if (policy.no_store) add("no-store");
-  if (policy.no_cache) add("no-cache");
-  if (policy.immutable) add("immutable");
-  if (policy.max_age) add("max-age=" + std::to_string(*policy.max_age));
-  return out;
-}
-
 // What a request asked, read from its head while the exchange is in flight.
 struct Asked {
-  ExchangePtr exchange;
+  Target target;
   bool head_only = false;
-  std::string path;            // in normal form
-  std::string query;           // as sent, its `?` included; empty when there was none
-  names::CachePolicy inherit;  // the tenant's policy
 };
 
 }  // namespace
@@ -85,72 +72,67 @@ struct Files::Core : std::enable_shared_from_this<Core> {
   void answer(const ExchangePtr& exchange) {
     std::shared_ptr<const names::Tenants> loaded;
     if (!unless_stopped([&] { loaded = tenants(); })) return try_again(*exchange, "the server is stopping");
-    auto target = read_target(*exchange, std::move(loaded));
+    auto target = read_target(exchange, std::move(loaded));
     if (!target) return;
 
-    Asked asked;
-    asked.exchange = exchange;
-    asked.head_only = exchange->head().method() == Verb::head;
-    asked.path = std::move(target->path);
-    asked.query = std::move(target->query);
-    asked.inherit = target->record->cache;
-
-    const auto path = asked.path;
+    const Asked asked{std::move(*target), exchange->head().method() == Verb::head};
     const bool asking = unless_stopped([&] {
-      names.lookup(target->tenant, path, executor,
-                   [self = shared_from_this(), asked = std::move(asked)](names::Lookup found) { self->looked_up(asked, found); });
+      names.lookup(asked.target.tenant, asked.target.path, executor,
+                   [self = shared_from_this(), asked](names::Lookup found) { self->looked_up(asked, found); });
     });
-    if (!asking) try_again(*exchange, "the server is stopping");
+    if (!asking) asked.target.reply.try_again("the server is stopping");
   }
 
   void looked_up(const Asked& asked, const names::Lookup& found) {
+    const auto& reply = asked.target.reply;
     switch (found.outcome) {
       case names::LookupOutcome::found:
         return serve(asked, found.key, *found.entry);
       case names::LookupOutcome::redirect: {
         // The path has no empty segment, so this never reads as another authority.
         auto out = plain(Status::moved_permanently, "the directory is at its path with a slash");
-        out.headers.set(Field::location, asked.path + "/" + asked.query);
-        return asked.exchange->respond(std::move(out));
+        out.headers.set(Field::location, asked.target.path + "/" + asked.target.query);
+        return reply.respond(std::move(out));
       }
       case names::LookupOutcome::absent:
-        return refuse(*asked.exchange, Status::not_found, "nothing is here");
+        return reply.refuse(Status::not_found, "nothing is here");
       case names::LookupOutcome::refused:
         log.error(found.key + ": its register is not an entry: " + found.why);
-        return refuse(*asked.exchange, Status::internal_server_error, "what is stored here cannot be served");
+        return reply.refuse(Status::internal_server_error, "what is stored here cannot be served");
       case names::LookupOutcome::unavailable:
-        log.warn(asked.path + ": the lookup was not answered: " + found.why);
-        return try_again(*asked.exchange, "the path cannot be looked up now");
+        log.warn(asked.target.path + ": the lookup was not answered: " + found.why);
+        return reply.try_again("the path cannot be looked up now");
     }
   }
 
   void serve(const Asked& asked, const std::string& key, const names::Entry& entry) {
+    const auto& reply = asked.target.reply;
     if (entry.access != names::Access::everyone) {
       auto out = plain(Status::unauthorized, "this needs a token");
       out.headers.set(Field::www_authenticate, R"(Bearer realm="aonbharr")");
-      return asked.exchange->respond(std::move(out));
+      return reply.respond(std::move(out));
     }
     Headers fields;
     fields.set(Field::content_type, entry.media_type);
     fields.set(Field::etag, entity_tag(entry));
-    if (const auto cache = cache_control(entry.cache.inherit ? asked.inherit : entry.cache); !cache.empty()) fields.set(Field::cache_control, cache);
+    if (const auto cache = cache_control(entry.cache.inherit ? asked.target.record->cache : entry.cache); !cache.empty())
+      fields.set(Field::cache_control, cache);
     const auto length = entry.content.length;
-    if (asked.head_only || length == 0) return begin(asked.exchange, std::move(fields), length, nullptr);
+    if (asked.head_only || length == 0) return begin(reply, std::move(fields), length, nullptr);
 
     // The namespace answers no entry whose id is not of Dagda's width.
     dagda::store::ObjectId id{};
     std::copy(entry.content.id.begin(), entry.content.id.end(), id.bytes.begin());
-    const auto exchange = asked.exchange;
     const bool reading = unless_stopped([&] {
       store.objects().read(id, {}, options.read_deadline, executor,
-                           [self = shared_from_this(), exchange, key, length, fields = std::move(fields)](dagda::store::ReadResult read) mutable {
-                             self->was_read(exchange, key, length, std::move(fields), std::move(read));
+                           [self = shared_from_this(), reply, key, length, fields = std::move(fields)](dagda::store::ReadResult read) mutable {
+                             self->was_read(reply, key, length, std::move(fields), std::move(read));
                            });
     });
-    if (!reading) try_again(*exchange, "the server is stopping");
+    if (!reading) reply.try_again("the server is stopping");
   }
 
-  void was_read(const ExchangePtr& exchange, const std::string& key, uint64_t length, Headers fields, dagda::store::ReadResult read) {
+  void was_read(const Reply& reply, const std::string& key, uint64_t length, Headers fields, dagda::store::ReadResult read) {
     using dagda::store::ReadEnd;
     if (read.end != ReadEnd::served || !read.object) {
       // Held by nothing present is not gone: a node that is away may hold it.
@@ -158,20 +140,21 @@ struct Files::Core : std::enable_shared_from_this<Core> {
                (read.end == ReadEnd::not_found   ? "no node present holds it"
                 : read.end == ReadEnd::timed_out ? "the deadline passed"
                                                  : "the store could not answer"));
-      return try_again(*exchange, "the file cannot be read now");
+      return reply.try_again("the file cannot be read now");
     }
     if (read.object->bytes.size() != length) {
       log.error(key + ": its object is " + std::to_string(read.object->bytes.size()) + " bytes and its entry says " + std::to_string(length));
-      return refuse(*exchange, Status::internal_server_error, "what is stored here cannot be served");
+      return reply.refuse(Status::internal_server_error, "what is stored here cannot be served");
     }
-    begin(exchange, std::move(fields), length, std::move(read.object));
+    begin(reply, std::move(fields), length, std::move(read.object));
   }
 
   // The head, then `object`'s bytes; none for a HEAD or an empty entry.
-  void begin(const ExchangePtr& exchange, Headers fields, uint64_t length, dagda::store::ObjectData object) {
-    exchange->begin(Status::ok, std::move(fields), length, [self = shared_from_this(), exchange, object = std::move(object)](bool ok) {
-      if (ok) self->send(exchange, object, 0);
-    });
+  void begin(const Reply& reply, Headers fields, uint64_t length, dagda::store::ObjectData object) {
+    reply.begin(Status::ok, std::move(fields), length,
+                [self = shared_from_this(), exchange = reply.exchange().shared_from_this(), object = std::move(object)](bool ok) {
+                  if (ok) self->send(exchange, object, 0);
+                });
   }
 
   // The bytes from `from`, the next piece once the client has taken this one. A client that has

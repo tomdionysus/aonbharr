@@ -8,13 +8,15 @@
 #pragma once
 
 // A tenant's record, the value of its register in the tenants' space: the hosts it serves, its
-// upload defaults and bounds, its cache default and index name, and its own upload keys until
-// Lugh's path scopes (L1) land. Format 1, in Dannan's wire encoding, laid out in the design note
+// upload defaults and bounds, its cache default and index name, the fallback and the security
+// headers a single-page app needs, and its own upload keys until Lugh's path scopes (L1) land.
+// Format 2, in Dannan's wire encoding, laid out in the design note
 // TODO/2026-12-07-namespace-and-entries.md.
 //
 // As with the entry, decode_tenant() is a parser of untrusted input with one encoding for each
-// record (hosts and keys in ascending order, without repeats), and encode() refuses what it would.
-// Tenant ids and host names are Aonbharr's own grammar, checked here for every use.
+// record (hosts, exceptions, headers and keys in ascending order, without repeats), and encode()
+// refuses what it would. Tenant ids and host names are Aonbharr's own grammar, checked here for
+// every use.
 
 #include <array>
 #include <cstddef>
@@ -30,12 +32,16 @@
 
 namespace aonbharr::names {
 
-inline constexpr uint8_t tenant_format = 1;
+inline constexpr uint8_t tenant_format = 2;
 inline constexpr std::size_t tenant_max_bytes = 16384;
 inline constexpr std::size_t host_max_bytes = 253;
 inline constexpr std::size_t label_max_bytes = 63;
 inline constexpr std::size_t index_max_bytes = 255;
 inline constexpr std::size_t scope_max_bytes = 1024;
+inline constexpr std::size_t header_value_max_bytes = 4096;
+// Of all the headers together, each as `name: value` and its line end: a proxy in front holds a
+// whole response head in one buffer.
+inline constexpr std::size_t headers_max_bytes = 8192;
 
 class BadTenant : public std::runtime_error {
  public:
@@ -65,21 +71,58 @@ struct UploadKey {
   bool operator==(const UploadKey&) const = default;
 };
 
+// The headers a tenant may set, by the codes the record gives them, and no others: a free name could
+// set what Aonbharr and Dannan answer for themselves (Content-Length, Set-Cookie).
+enum class SecurityHeader : uint8_t {
+  content_security_policy = 1,
+  content_security_policy_report_only = 2,
+  content_type_options = 3,
+  referrer_policy = 4,
+  permissions_policy = 5,
+  frame_options = 6,
+  strict_transport_security = 7,
+  opener_policy = 8,
+  embedder_policy = 9,
+  resource_policy = 10,
+};
+inline constexpr std::array security_headers = {
+    SecurityHeader::content_security_policy,   SecurityHeader::content_security_policy_report_only,
+    SecurityHeader::content_type_options,      SecurityHeader::referrer_policy,
+    SecurityHeader::permissions_policy,        SecurityHeader::frame_options,
+    SecurityHeader::strict_transport_security, SecurityHeader::opener_policy,
+    SecurityHeader::embedder_policy,           SecurityHeader::resource_policy,
+};
+
+// The header's field name, empty for a code the record does not define.
+std::string_view header_name(SecurityHeader header);
+
+// The value is 1 to header_value_max_bytes of printable ASCII with no space at either end, so it
+// carries no line end; what a policy says is the browser's to judge.
+struct TenantHeader {
+  SecurityHeader name = SecurityHeader::content_security_policy;
+  std::string value;
+
+  bool operator==(const TenantHeader&) const = default;
+};
+
 struct Tenant {
   std::vector<std::string> hosts;  // ascending, no repeats
   Durability durability = Durability::durable;
   uint64_t entries_max = 0;
   uint64_t upload_max = 0;
-  CachePolicy cache;                   // never inherits: it is what entries inherit
-  std::string index = "index.html";    // empty: no index rule
-  std::vector<UploadKey> upload_keys;  // ascending by id, no repeats
+  CachePolicy cache;                         // never inherits: it is what entries inherit
+  std::string index = "index.html";          // empty: no index rule
+  std::string fallback;                      // the file that answers for a path with no entry; empty: none
+  std::vector<std::string> fallback_except;  // prefixes it leaves at 404, as scopes; ascending, no repeats, none without a fallback
+  std::vector<TenantHeader> headers;         // on every answer of the tenant's; ascending, no repeats
+  std::vector<UploadKey> upload_keys;        // ascending by id, no repeats
 
   bool operator==(const Tenant&) const = default;
 };
 
-// Throws BadTenant for a record format 1 cannot carry.
+// Throws BadTenant for a record format 2 cannot carry.
 dannan::net::Bytes encode(const Tenant& tenant);
-// Throws BadTenant for anything but exactly one format 1 record of at most tenant_max_bytes.
+// Throws BadTenant for anything but exactly one format 2 record of at most tenant_max_bytes.
 Tenant decode_tenant(std::span<const uint8_t> bytes);
 
 }  // namespace aonbharr::names

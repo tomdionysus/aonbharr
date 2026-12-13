@@ -148,6 +148,60 @@ TEST(NamesNamespace, FollowsTheIndexRule) {
   EXPECT_EQ(found.entry, std::optional<Entry>(own));
 }
 
+// "A single-page app", "The fallback".
+TEST(NamesNamespace, FallsBackOnlyWhereNothingElseAnswers) {
+  Fixture fixture;
+  auto followed = std::make_shared<Tenants>(*tenants({{"acme", 10}}));
+  auto& record = followed->records.at("acme");
+  record.fallback = "/app.html";
+  record.fallback_except = {"/assets/"};
+  fixture.names->follow(followed);
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+
+  // The file it names is not there yet: the path is what is absent.
+  const auto before = fixture.lookup("acme", "/users/7");
+  EXPECT_EQ(before.outcome, LookupOutcome::absent);
+  EXPECT_EQ(before.key, "/users/7");
+
+  const auto app = fixture.entry("the app");
+  const auto index = fixture.entry("the index");
+  ASSERT_EQ(fixture.put("acme", "/app.html", app).outcome, WriteOutcome::committed);
+  ASSERT_EQ(fixture.put("acme", "/docs/index.html", index).outcome, WriteOutcome::committed);
+  for (const std::string path : {"/users/7", "/users/j.smith", "/", "/other/"}) {
+    const auto found = fixture.lookup("acme", path);
+    ASSERT_EQ(found.outcome, LookupOutcome::found) << path << ": " << found.why;
+    EXPECT_EQ(found.key, "/app.html") << path;
+    EXPECT_EQ(found.entry, std::optional<Entry>(app)) << path;
+  }
+  EXPECT_EQ(fixture.lookup("acme", "/assets/gone.js").outcome, LookupOutcome::absent);
+  EXPECT_EQ(fixture.lookup("acme", "/docs").outcome, LookupOutcome::redirect);
+  EXPECT_EQ(fixture.lookup("acme", "/docs/").entry, std::optional<Entry>(index));
+
+  // A record that changes is followed, the space already open.
+  auto changed = std::make_shared<Tenants>(*followed);
+  changed->records.at("acme").fallback.clear();
+  changed->records.at("acme").fallback_except.clear();
+  fixture.names->follow(changed);
+  EXPECT_TRUE(fixture.until([&] { return fixture.lookup("acme", "/users/7").outcome == LookupOutcome::absent; }));
+}
+
+// "No fallback is taken for a register that cannot be read": it would hide a fault behind a page.
+TEST(NamesNamespace, HidesNoFaultBehindTheFallback) {
+  Fixture fixture(2);
+  const auto space = fixture.open(1, "acme");
+  fixture.commit(1, space, {RegisterOp::put("/garbage", bytes("garbage")), RegisterOp::put("/bad/index.html", bytes("garbage"))});
+  auto followed = std::make_shared<Tenants>(*tenants({{"acme", 10}}));
+  followed->records.at("acme").fallback = "/app.html";
+  fixture.names->follow(followed);
+  ASSERT_TRUE(fixture.counts("acme", 2)) << fixture.describe("acme");
+  ASSERT_EQ(fixture.put("acme", "/app.html", fixture.entry("the app")).outcome, WriteOutcome::committed);
+  EXPECT_EQ(fixture.lookup("acme", "/garbage").outcome, LookupOutcome::refused);
+  EXPECT_EQ(fixture.lookup("acme", "/bad/").outcome, LookupOutcome::refused);
+
+  fixture.names->stop();
+  EXPECT_EQ(fixture.lookup("acme", "/users/7").outcome, LookupOutcome::unavailable);
+}
+
 TEST(NamesNamespace, ReadsAPeersWriteAndCountsIt) {
   Fixture fixture(2);
   const auto space = fixture.open(1, "acme");

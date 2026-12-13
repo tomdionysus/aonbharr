@@ -19,17 +19,21 @@
 //
 // `aonbharrd add-tenant` leaves a new tenant for the daemon to write, and prints its upload key once
 // (aonbharr/serve/new_tenant.h). The daemon takes up what is left when it starts and when it is told
-// to reload (aonbharr/names/tenant_intake.h).
+// to reload (aonbharr/names/tenant_intake.h). `aonbharrd set-tenant` leaves a change to a tenant in
+// the same way.
 
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include <cerrno>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <exception>
 #include <map>
 #include <memory>
+#include <random>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -37,6 +41,7 @@
 #include "aonbharr/names/paths_health.h"
 #include "aonbharr/names/tenant_intake.h"
 #include "aonbharr/names/tenant_loader.h"
+#include "aonbharr/names/tenant_witness.h"
 #include "aonbharr/node/settings.h"
 #include "aonbharr/node/status.h"
 #include "aonbharr/node/versions.h"
@@ -47,6 +52,7 @@
 #include "aonbharr/version.h"
 #include "dagda/context.h"
 #include "dagda/node.h"
+#include "dannan/contract/time_source.h"
 #include "dannan/identity/secure_memory.h"
 #include "dannan/storage/file_system.h"
 #include "dannan/supervise/node_program.h"
@@ -67,17 +73,34 @@ std::string not_the_owner(const std::string& state) {
   return "the state directory " + state + " belongs to another user: run this as the daemon's, with runuser";
 }
 
+// Runs a command that leaves a file for the daemon, saying on stderr why it could not.
+template <class Command>
+int leaving(Command command) {
+  try {
+    return command();
+  } catch (const dannan::config::ConfigError& error) {
+    std::fprintf(stderr, "aonbharrd: %s\n", error.what());
+    return 2;
+  } catch (const std::exception& error) {
+    std::fprintf(stderr, "aonbharrd: %s\n", error.what());
+    return 1;
+  }
+}
+
+// Where what waits for the daemon is left. Throws ConfigError without a state directory, and
+// std::runtime_error when this process may not leave a file there.
+dannan::storage::Path waiting_directory(const dannan::config::Settings& read) {
+  const auto state = read.path_of("cluster.state");
+  if (!state) throw dannan::config::ConfigError("cluster.state is required: the node's state directory");
+  if (const auto why = not_the_owner(*state); !why.empty()) throw std::runtime_error(why);
+  return dannan::storage::Path(*state) / aonbharr::names::waiting_tenants_directory;
+}
+
 int add_tenant(const dannan::config::Settings& read) {
   using namespace aonbharr;
-  try {
-    const auto state = read.path_of("cluster.state");
-    if (!state) throw dannan::config::ConfigError("cluster.state is required: the node's state directory");
-    const auto waiting = dannan::storage::Path(*state) / names::waiting_tenants_directory;
+  return leaving([&read] {
     const auto asked = node::new_tenant(read);
-    if (const auto why = not_the_owner(*state); !why.empty()) {
-      std::fprintf(stderr, "aonbharrd: %s\n", why.c_str());
-      return 1;
-    }
+    const auto waiting = waiting_directory(read);
     const auto token =
         serve::leave_new_tenant(asked, dannan::identity::Secret::random(serve::upload_secret_bytes), waiting, dannan::storage::posix_file_system());
     // The key goes alone to stdout, so that it can be piped to where it is kept.
@@ -88,13 +111,21 @@ int add_tenant(const dannan::config::Settings& read) {
       return 1;
     }
     return 0;
-  } catch (const dannan::config::ConfigError& error) {
-    std::fprintf(stderr, "aonbharrd: %s\n", error.what());
-    return 2;
-  } catch (const std::exception& error) {
-    std::fprintf(stderr, "aonbharrd: %s\n", error.what());
-    return 1;
-  }
+  });
+}
+
+int set_tenant(const dannan::config::Settings& read) {
+  using namespace aonbharr;
+  return leaving([&read] {
+    auto asked = node::tenant_change(read);
+    asked.change.left = static_cast<int64_t>(dannan::contract::system_wall_clock().unix_ms() / 1000);
+    const auto left = serve::leave_tenant_change(asked.id, asked.change, waiting_directory(read), dannan::storage::posix_file_system());
+    std::fprintf(stderr,
+                 "the change to the tenant %s is left for the daemon as %s: it is applied when the daemon is next reloaded or started and every member "
+                 "answers, and the journal says what came of it; make one change at a time, on one member\n",
+                 asked.id.c_str(), left.c_str());
+    return 0;
+  });
 }
 
 }  // namespace
@@ -116,6 +147,7 @@ int main(int argc, char** argv) {
   spec.default_config = node::default_config;
   spec.settings = [](dannan::config::Reader& reader) { node::add_settings(reader); };
   spec.commands["add-tenant"] = add_tenant;
+  spec.commands["set-tenant"] = set_tenant;
 
   // Read and checked before any node is built, so a setting that cannot be used stops the start
   // (exit 2), naming it.
@@ -130,26 +162,32 @@ int main(int argc, char** argv) {
     store_options = node::store_options(read, config);
     spool_options = node::spool_options(read, config, store_options.store.extent_size);
   };
-  // The store is made on the Dannan node before it starts, registering Dagda's message types before
-  // the routes freeze.
+  // The store is made on the Dannan node before it starts, registering Dagda's message types, and
+  // ours, before the routes freeze.
   std::unique_ptr<dagda::Node> store;
-  spec.prepare = [&](dannan::Node& built) { store = std::make_unique<dagda::Node>(built.context(), std::move(store_options)); };
+  spec.prepare = [&](dannan::Node& built) {
+    store = std::make_unique<dagda::Node>(built.context(), std::move(store_options));
+    names::TenantWitness::add_route(built.context().routes());
+  };
 
   std::unique_ptr<serve::Spool> spool;
   std::unique_ptr<serve::SpoolOpener> spool_opener;
   // Shared with the loader's observer, which may be running on another thread as the program stops.
   std::shared_ptr<names::Namespace> paths;
   std::unique_ptr<names::TenantLoader> tenants;
+  std::unique_ptr<names::TenantWitness> witness;
   std::unique_ptr<names::TenantIntake> intake;
 
   return dannan::supervise::run_node_program(argc, argv, spec, [&](dannan::supervise::Program& program) {
     auto& context = program.context();
     auto log = program.logger("aonbharr.node");
-    // Reverse order of making: the intake, the loader, the namespace it tells, the spool's opener,
+    // Reverse order of making: the intake, the witness, the loader, the namespace it tells, the spool's opener,
     // the spool, then the store.
     program.on_stop([&] {
       if (intake) intake->stop();
       intake.reset();
+      if (witness) witness->stop();
+      witness.reset();
       if (tenants) tenants->stop();
       tenants.reset();
       if (paths) paths->stop();
@@ -202,9 +240,15 @@ int main(int argc, char** argv) {
                                                     });
     tenants->start();
 
+    // Answers the other members whether or not this node changes a tenant.
+    witness = std::make_unique<names::TenantWitness>(store->context(), context.nodes(), context.routes(), context.time().executor());
+
     // The loader sees what this writes as it sees any change.
-    intake = std::make_unique<names::TenantIntake>(store->context(), dannan::storage::posix_file_system(), state_path / names::waiting_tenants_directory,
-                                                   context.workers(), context.time().executor(), context.time().source(), program.logger("aonbharr.intake"));
+    intake = std::make_unique<names::TenantIntake>(
+        store->context(), context.nodes(), *witness, dannan::storage::posix_file_system(), state_path / names::waiting_tenants_directory, context.workers(),
+        context.time().executor(), context.time().source(), dannan::contract::system_wall_clock(),
+        [numbers = std::mt19937_64(std::random_device{}())]() mutable { return std::uniform_real_distribution<double>()(numbers); },
+        program.logger("aonbharr.intake"));
     intake->take_up();
     program.on_reload([&] {
       if (intake) intake->take_up();

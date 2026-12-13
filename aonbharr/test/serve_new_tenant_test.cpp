@@ -6,9 +6,10 @@
 //
 
 // The file `aonbharrd add-tenant` leaves, against the note TODO/2026-12-07-namespace-and-entries.md
-// ("The first tenants"): one format 1 record named by the tenant's id, holding the key's verifier and
+// ("The first tenants"): one format 2 record named by the tenant's id, holding the key's verifier and
 // never the key; durable before the key is given; a name already waiting never replaced. The token is
-// the one a request presents (RFC 6750 2.1, serve/upload_key.h).
+// the one a request presents (RFC 6750 2.1, serve/upload_key.h). And the change `set-tenant` leaves
+// ("A single-page app", "Changing a tenant"): one waits for a tenant, and is never replaced.
 
 #include <gtest/gtest.h>
 
@@ -130,6 +131,45 @@ TEST_F(ServeNewTenant, WhatARecordCannotCarryLeavesNothing) {
   asked = acme();
   asked.tenant.hosts = {"www.acme.org", "acme.org"};
   EXPECT_THROW((void)leave_new_tenant(asked, secret(7), directory, disk), names::BadTenant);
+  EXPECT_EQ(waiting(), 0u);
+}
+
+names::TenantChange policy(const std::string& value) {
+  names::TenantChange change;
+  change.left = 1765411200;
+  change.headers = {{names::SecurityHeader::content_security_policy, value}};
+  return change;
+}
+
+TEST_F(ServeNewTenant, LeavesAChangeBesideTheRecord) {
+  (void)leave_new_tenant(acme(), secret(7), directory, disk);
+  EXPECT_EQ(leave_tenant_change("acme", policy("default-src 'self'"), directory, disk), directory / "acme.change");
+  disk.crash();  // it is durable once the command says it is left
+  EXPECT_EQ(waiting(), 2u);
+  EXPECT_EQ(names::decode_tenant_change(contents("acme.change")), policy("default-src 'self'"));
+}
+
+TEST_F(ServeNewTenant, AChangeWaitingIsNeverReplaced) {
+  (void)leave_tenant_change("acme", policy("a"), directory, disk);
+  try {
+    (void)leave_tenant_change("acme", policy("b"), directory, disk);
+    ADD_FAILURE() << "a second change was taken";
+  } catch (const std::filesystem::filesystem_error& error) {
+    EXPECT_EQ(error.code(), std::errc::file_exists) << error.what();
+    EXPECT_NE(std::string(error.what()).find("acme.change"), std::string::npos) << error.what();
+  }
+  EXPECT_EQ(names::decode_tenant_change(contents("acme.change")), policy("a"));
+  EXPECT_NO_THROW((void)leave_tenant_change("zed", policy("b"), directory, disk)) << "another tenant's is its own";
+  EXPECT_EQ(waiting(), 2u);
+}
+
+TEST_F(ServeNewTenant, AChangeNoRecordCouldCarryLeavesNothing) {
+  EXPECT_THROW((void)leave_tenant_change("../acme", policy("a"), directory, disk), std::invalid_argument);
+  EXPECT_THROW((void)leave_tenant_change("acme", policy("a\n"), directory, disk), names::BadTenant);
+  EXPECT_THROW((void)leave_tenant_change("acme", names::TenantChange{}, directory, disk), names::BadTenant);
+  disk.cut_after(0);
+  EXPECT_THROW((void)leave_tenant_change("acme", policy("a"), directory, disk), std::runtime_error);
+  disk.crash();
   EXPECT_EQ(waiting(), 0u);
 }
 

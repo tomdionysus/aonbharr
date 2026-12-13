@@ -528,16 +528,23 @@ run as root on a node writes a tenant and prints its upload key once.
   poll. Each name must be a tenant id and each file at most
   `tenant_max_bytes` and one format 1 record (`decode_tenant()`, already
   fuzzed); any other is left where it is and logged WARN, by name only.
-- **It creates and never replaces.** A tenant whose register holds a record
-  is left alone, and the file with it, logged WARN. Two nodes given the same
-  new id at once are not told apart (last writer wins, as for every
-  register), so one id is added on one node. Editing waits for Step 4.
-- **The file goes only once the write has committed**, which is once this
-  node holds it: the file was on this node alone, so nothing is lost by it,
-  and the peers are owed the register as any other. So a crash or an
-  unfinished write leaves it to be taken up again; writing the same record
-  twice is harmless. A failed write is retried by the one work-item policy,
-  1 s to 60 s apart.
+- **It creates and never replaces, and needs every member** (2026-12-11).
+  It takes the lease for changes, then asks every member of the agreed roster
+  what it holds of the id ("Changing a tenant"). It writes only when all answer
+  and none holds a record; otherwise nothing is written and the file waits,
+  one log line naming who did not answer. It never keeps the node from starting
+  or from serving the tenants it has. The lease only puts two nodes' writes in
+  order; the members' answers, before the write and after it, are what
+  protects.
+- **An id is never used again.** Retiring a tenant empties its record and never
+  removes it, and the record stays for good. A file for an id that has one, in
+  use or retired, changes nothing and is left, logged WARN.
+- **The file goes only once every member holds the record**, and only then is
+  the tenant said to be added. Until then the log says that it is not known and
+  names who did not say; the file is taken up again by the one work-item
+  policy, 1 s to 60 s apart. Writing the same record twice is harmless.
+- The limit is Dannan's: a node first started during a split knows only the
+  members it has met. Join a node to a whole cluster.
 - The loader then sees the register move, as for any other change: nothing
   else tells it.
 - **A file whose removal failed** is told from a second request for the same
@@ -624,9 +631,10 @@ keys still wait for Step 4.
   `tenants.d/<id>.change`, a name no tenant id can have. Format 1: u8 format;
   i64 when it was left, in seconds since the epoch; u8 count; each a u8 field
   and its value in the record's encoding, ascending by field, without repeats.
-  Fields: 1 fallback, 2 its exceptions, 3 cache, and 16 plus the header's code
-  for a header, whose empty string takes it away. A change of nothing is
-  refused.
+  Fields: 1 fallback, 2 its exceptions, 3 cache, 4 the base (u64 stamp and the
+  16-byte writer's id of the record the change was begun on; the daemon's, never
+  the command's), and 16 plus the header's code for a header, whose empty string
+  takes it away. A change of nothing, or of a base alone, is refused.
   At most 16 KiB, decoded strictly, fuzzed. The command refuses what it can
   see alone to be past a bound.
 - One change waits for a tenant. The command refuses, naming the file, while
@@ -636,23 +644,32 @@ keys still wait for Step 4.
 - The command says the change is left for the daemon and is applied at a
   reload, never that the tenant is changed. The journal has the result.
 - The daemon takes it up where it takes up the new tenants: once the tenants
-  can be read and on a reload. The base is read once this node is
-  caught up with its peers (Dagda's `caught_up`, fresh), never from its last
-  view and not by a converged read alone, which asks no peer: the whole record
-  is written back, so an old base would undo a peer's change, and later bring
-  back a withdrawn key. A member that is not in the roster is not asked; the
-  log says how many were. Without that read the file waits and is tried again. The
-  write is conditional on the version read; a conflict reads again. The file
-  goes only once the write has committed. The values are absolute, so
-  applying one twice is harmless.
+  can be read and on a reload, under a lease, so that changes on two nodes are
+  made one after the other. The whole record is written back, so an old base
+  would undo a peer's change and could bring back a withdrawn key; and a write
+  is finished when its writer alone holds it. So:
+  - every member of the agreed roster is asked what it holds (a read-only
+    question between our nodes: the record's version and digest and a digest of
+    the member's agreed roster, each member caught up with its peers first).
+    Unless all answer, agree on the roster and hold one record, nothing is
+    written, the log names who does not, and the file waits and is tried again;
+  - the version read goes into the file, synced, before the record is written,
+    on condition that it is still the one there;
+  - every member is asked again, and only when all hold the new record is the
+    tenant changed and the file removed. Until then the log says that it is not
+    known, and names who did not say;
+  - a change found begun is made again only to the version it was begun on. If
+    the record is another's by then and does not hold it, the file is left and
+    the fields that differ are named, never their values.
 - No such tenant, a record that cannot be read, or a result past 16 KiB: the
   file is left and logged WARN, by name only. A change applied is logged with
   the names of the fields, never their values, and how long it had waited: one
   left on a node that was down can land over newer settings. The guide says to
   remove a file that is no longer wanted.
-- Dagda's condition on a register is per node until G3, so changes to one
-  tenant are made on one node at a time: of two at once on two nodes, the
-  last wins whole.
+- The limit: Dagda's condition on a register is per node until G3, and a lease
+  is lost by a holder not heard for ten minutes. One that stood still that long
+  between its read and its write, and writes before its node has heard of a
+  change made meanwhile, undoes it. So one change is made at a time.
 
 **Not in this**: switching a whole set of files at once. Until then the order
 is the uploader's: new assets, then the headers and configuration, then the

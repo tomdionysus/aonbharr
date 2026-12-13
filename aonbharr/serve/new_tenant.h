@@ -12,12 +12,16 @@
 // node, so it cannot reach the store: it leaves the record in a directory of the node's state, and
 // names/tenant_intake.h takes it from there.
 //
+// `aonbharrd set-tenant` leaves a change to a tenant in the same place and for the same reason: it may
+// run while the daemon does, and only the daemon has the store.
+//
 // The record holds the key's verifier and never the key, which is returned once the record is
 // durable and is held nowhere else.
 
 #include <string>
 
 #include "aonbharr/names/tenant.h"
+#include "aonbharr/names/tenant_change.h"
 #include "dannan/identity/secure_memory.h"
 #include "dannan/storage/file_system.h"
 
@@ -36,6 +40,14 @@ struct NewTenant {
 // waiting, and std::runtime_error when the disk fails: then no token is returned and nothing is
 // replaced.
 dannan::identity::Secret leave_new_tenant(const NewTenant& asked, const dannan::identity::Secret& secret, const dannan::storage::Path& directory,
+                                          dannan::storage::FileSystem& files);
+
+// Leaves `change` to the tenant `id` in `directory`, as the file `<id>.change`, made as the record's
+// is, and returns its path. Waits on the disk. Throws names::BadTenant for what no record could
+// carry, std::invalid_argument for an id outside the grammar, std::filesystem::filesystem_error
+// (file_exists) while another change waits for that tenant, and std::runtime_error when the disk
+// fails; nothing is replaced.
+dannan::storage::Path leave_tenant_change(const std::string& id, const names::TenantChange& change, const dannan::storage::Path& directory,
                                           dannan::storage::FileSystem& files);
 
 }  // namespace aonbharr::serve

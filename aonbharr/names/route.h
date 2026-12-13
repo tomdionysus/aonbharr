@@ -11,7 +11,7 @@
 // design note TODO/2026-12-07-namespace-and-entries.md ("Tenants", "Reads, writes and bounds"), as
 // pure code with no port. The host table is built from the loaded tenant records and answers a
 // request's Host; the read plan names the keys a GET or HEAD looks up, in order, so the index rule
-// costs a second lookup only on a miss; scope_covers() is the upload key's prefix rule, the one
+// and the fallback each cost a lookup only on a miss; scope_covers() is the upload key's prefix rule, the one
 // Lugh's may() applies to L1's path scopes.
 //
 // The Host field is untrusted input: bounded, and any value that is not a host name this table
@@ -59,19 +59,32 @@ class HostTable {
   std::vector<HostConflict> _conflicts;
 };
 
+// What a tenant's record says of a path that holds no entry.
+struct ReadRules {
+  std::string index;                         // empty: no index rule
+  std::string fallback;                      // empty: none
+  std::vector<std::string> fallback_except;  // scopes the fallback leaves alone
+
+  bool operator==(const ReadRules&) const = default;
+};
+
+ReadRules rules_of(const Tenant& tenant);
+
 // The keys a GET or HEAD of a normal-form path looks up. The first always; on a miss there, the
 // second if there is one: a hit there is served when the path ends in `/`, and answered with a
 // 301 to `path + "/"` otherwise. No second when the index rule is off (an empty index name) or
-// the second key would pass path_max_bytes.
+// the second key would pass path_max_bytes. On a miss there too, the fallback, served as it is: none
+// for a path an exception covers, nor when it is a key the plan has already.
 struct ReadPlan {
   std::string first;
   std::optional<std::string> second;
   bool second_redirects = false;
+  std::optional<std::string> fallback = std::nullopt;
 
   bool operator==(const ReadPlan&) const = default;
 };
 
-ReadPlan plan_read(const std::string& path, const std::string& index);
+ReadPlan plan_read(const std::string& path, const ReadRules& rules);
 
 // Does an upload key's scope cover a path? Both in normal form. A scope ending in `/` covers every
 // path beneath it; any other covers itself and every path beneath it, never a sibling that only

@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "aonbharr/serve/cache_control.h"
 #include "aonbharr/serve/digest.h"
 #include "aonbharr/serve/media_type.h"
 #include "aonbharr/serve/request.h"
@@ -42,13 +43,13 @@ using ExchangePtr = std::shared_ptr<Exchange>;
 constexpr std::string_view stopping = "the server is stopping";
 constexpr std::string_view not_stored = "the upload cannot be stored now";
 
-void answer(Exchange& exchange, Status status, const json::object& body, const std::string& etag = {}) {
+void answer(const Reply& reply, Status status, const json::object& body, const std::string& etag = {}) {
   dannan::http::Response out;
   out.status = status;
   out.headers.set(Field::content_type, "application/json");
   if (!etag.empty()) out.headers.set(Field::etag, etag);
   out.body = boost::json::serialize(body);
-  exchange.respond(std::move(out));
+  reply.respond(std::move(out));
 }
 
 dagda::Durability level_of(names::Durability asked) {
@@ -56,7 +57,9 @@ dagda::Durability level_of(names::Durability asked) {
 }
 
 struct Upload {
-  ExchangePtr exchange;
+  explicit Upload(Reply to) : reply(std::move(to)) {}
+
+  const Reply reply;
   std::string tenant;
   std::string path;
   std::string principal;  // the spool's: the tenant and the key
@@ -134,48 +137,49 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
     std::string key;
   };
   // What a PUT and a DELETE ask alike; nothing when it has been answered.
-  std::optional<Allowed> allowed(Exchange& exchange) {
+  std::optional<Allowed> allowed(const ExchangePtr& exchange) {
     std::shared_ptr<const names::Tenants> loaded;
     if (!unless_stopped([&] { loaded = tenants(); })) {
-      try_again(exchange, stopping);
+      try_again(*exchange, stopping);
       return std::nullopt;
     }
     auto target = read_target(exchange, std::move(loaded));
     if (!target) return std::nullopt;
-    const auto& head = exchange.head();
+    const auto& head = exchange->head();
     auto check = check_upload_key(lines(head, Field::authorization), target->tenant, *target->record, target->path);
     if (check.end != KeyEnd::granted) {
-      refuse_key(exchange, check.end);
+      target->reply.respond(key_refused(check.end));
       return std::nullopt;
     }
     for (const auto name : {Field::if_match, Field::if_none_match, Field::if_unmodified_since})
       if (head.count(name) != 0) {
-        refuse(exchange, Status::not_implemented, "a conditional write is not offered");
+        target->reply.refuse(Status::not_implemented, "a conditional write is not offered");
         return std::nullopt;
       }
     return Allowed{std::move(*target), std::move(check.key)};
   }
 
   void put(const ExchangePtr& exchange) {
-    auto asked = allowed(*exchange);
+    auto asked = allowed(exchange);
     if (!asked) return;
+    const auto reply = asked->target.reply;
     const auto& head = exchange->head();
     const auto& tenant = *asked->target.record;
-    if (head.count(Field::content_range) != 0) return refuse(*exchange, Status::bad_request, "a PUT is of the whole file, with no Content-Range");
-    if (head.count(Field::content_encoding) != 0) return refuse(*exchange, Status::unsupported_media_type, "a file is stored without a Content-Encoding");
+    if (head.count(Field::content_range) != 0) return reply.refuse(Status::bad_request, "a PUT is of the whole file, with no Content-Range");
+    if (head.count(Field::content_encoding) != 0) return reply.refuse(Status::unsupported_media_type, "a file is stored without a Content-Encoding");
 
     const auto lengths = lines(head, Field::content_length);
-    if (lengths.empty() || head.count(Field::transfer_encoding) != 0) return refuse(*exchange, Status::length_required, "an upload gives its Content-Length");
-    auto upload = std::make_shared<Upload>();
+    if (lengths.empty() || head.count(Field::transfer_encoding) != 0) return reply.refuse(Status::length_required, "an upload gives its Content-Length");
+    auto upload = std::make_shared<Upload>(reply);
     const auto text = lengths.front();
     const auto read = std::from_chars(text.data(), text.data() + text.size(), upload->length);
     const bool number = read.ec != std::errc::invalid_argument && read.ptr == text.data() + text.size();
-    if (lengths.size() != 1 || !number) return refuse(*exchange, Status::bad_request, "the Content-Length is not one number");
+    if (lengths.size() != 1 || !number) return reply.refuse(Status::bad_request, "the Content-Length is not one number");
     if (read.ec == std::errc::result_out_of_range || upload->length > std::min(tenant.upload_max, options.extent_bytes))
-      return refuse(*exchange, Status::payload_too_large, "the file is larger than is taken here");
+      return reply.refuse(Status::payload_too_large, "the file is larger than is taken here");
 
     auto digest = read_digest(lines(head, "Content-Digest"), lines(head, "Digest"));
-    if (!digest.refused.empty()) return refuse(*exchange, Status::bad_request, digest.refused);
+    if (!digest.refused.empty()) return reply.refuse(Status::bad_request, digest.refused);
     upload->asked = digest.sha256;
 
     const auto types = lines(head, Field::content_type);
@@ -183,16 +187,17 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
     entry.media_type = types.empty() ? "application/octet-stream" : std::string(types.front());
     entry.content.id.assign(upload->sha256.bytes.size(), 0);
     entry.content.length = upload->length;
-    entry.cache.inherit = true;
+    auto cache = read_cache_control(lines(head, Field::cache_control));
+    if (!cache.refused.empty()) return reply.refuse(Status::bad_request, cache.refused);
+    entry.cache = cache.policy.value_or(names::CachePolicy{.inherit = true});
     entry.principal = "key:" + asked->key;
-    if (types.size() > 1 || !is_media_type(entry.media_type)) return refuse(*exchange, Status::bad_request, "the Content-Type is not one media type");
+    if (types.size() > 1 || !is_media_type(entry.media_type)) return reply.refuse(Status::bad_request, "the Content-Type is not one media type");
     try {
       names::encode(entry);
     } catch (const names::BadEntry&) {
-      return refuse(*exchange, Status::bad_request, "the Content-Type is longer than is stored");
+      return reply.refuse(Status::bad_request, "the Content-Type is longer than is stored");
     }
 
-    upload->exchange = exchange;
     upload->principal = asked->target.tenant + "/" + entry.principal;
     upload->level = level_of(tenant.durability);
     upload->tenant = std::move(asked->target.tenant);
@@ -200,43 +205,43 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
 
     const auto spaces = names.states();
     const auto space = spaces.find(upload->tenant);
-    if (space == spaces.end() || !space->second.writable) return try_again(*exchange, "the tenant's paths are still being read");
+    if (space == spaces.end() || !space->second.writable) return reply.try_again("the tenant's paths are still being read");
     if (space->second.entries < tenant.entries_max) return admit(upload);
     const bool asking = unless_stopped([&] {
       names.lookup(upload->tenant, upload->path, executor, [self = shared_from_this(), upload](names::Lookup found) { self->looked_up(upload, found); });
     });
-    if (!asking) try_again(*exchange, stopping);
+    if (!asking) reply.try_again(stopping);
   }
 
   // The tenant holds all the paths it may: only one already there can be written. A lookup may have
-  // found the index beneath the path in its place, which is another path.
+  // found the index beneath the path, or the tenant's fallback, in its place: each is another path.
   void looked_up(const UploadPtr& upload, const names::Lookup& found) {
     using names::LookupOutcome;
-    if (found.outcome == LookupOutcome::unavailable) return try_again(*upload->exchange, "the path cannot be looked up now");
+    if (found.outcome == LookupOutcome::unavailable) return upload->reply.try_again("the path cannot be looked up now");
     if ((found.outcome == LookupOutcome::found || found.outcome == LookupOutcome::refused) && found.key == upload->path) return admit(upload);
     full(upload);
   }
-  void full(const UploadPtr& upload) { refuse(*upload->exchange, Status::insufficient_storage, "the tenant holds all the paths it may"); }
+  void full(const UploadPtr& upload) { upload->reply.refuse(Status::insufficient_storage, "the tenant holds all the paths it may"); }
 
   // --- The body, to the spool -------------------------------------------------------------------
 
   void admit(const UploadPtr& upload) {
     Spool::Admission admission;
-    if (!unless_stopped([&] { admission = spool.admit(upload->principal, upload->length); })) return try_again(*upload->exchange, stopping);
+    if (!unless_stopped([&] { admission = spool.admit(upload->principal, upload->length); })) return upload->reply.try_again(stopping);
     switch (admission.why) {
       case Spool::Refused::none:
         upload->body = std::move(admission.body);
         return receive(upload);
       case Spool::Refused::too_large:
-        return refuse(*upload->exchange, Status::payload_too_large, "the file is larger than is taken here");
+        return upload->reply.refuse(Status::payload_too_large, "the file is larger than is taken here");
       case Spool::Refused::principal_full: {
         auto out = plain(Status::too_many_requests, "this key's uploads under way leave no room for another");
         out.headers.set(Field::retry_after, "1");
-        return upload->exchange->respond(std::move(out));
+        return upload->reply.respond(std::move(out));
       }
       case Spool::Refused::not_ready:
       case Spool::Refused::full:
-        return try_again(*upload->exchange, "there is no room for an upload now");
+        return upload->reply.try_again("there is no room for an upload now");
     }
   }
 
@@ -245,7 +250,7 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
       dannan::contract::Lock lock(mutex);
       if (!stopped) {
         receiving.insert(upload);
-        upload->exchange->read_body(options.piece_bytes, [self = shared_from_this(), upload](std::optional<std::string> piece, std::string why) {
+        upload->reply.exchange().read_body(options.piece_bytes, [self = shared_from_this(), upload](std::optional<std::string> piece, std::string why) {
           self->received(upload, std::move(piece), why);
         });
         return;
@@ -298,8 +303,8 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
   // Before an upload has a place, and its answer when it has none.
   void fail(const UploadPtr& upload, Status status, std::string_view reason) {
     upload->body.reset();
-    if (status == Status::service_unavailable) return try_again(*upload->exchange, reason);
-    refuse(*upload->exchange, status, reason);
+    if (status == Status::service_unavailable) return upload->reply.try_again(reason);
+    upload->reply.refuse(status, reason);
   }
 
   // --- The write and its commit, in a place ----------------------------------------------------
@@ -395,7 +400,7 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
     switch (made.outcome) {
       case WriteOutcome::committed:
         upload->body.reset();
-        answer(*upload->exchange, made.replaced ? Status::ok : Status::created, told(*upload, made), entity_tag(upload->entry));
+        answer(upload->reply, made.replaced ? Status::ok : Status::created, told(*upload, made), entity_tag(upload->entry));
         return leave();
       case WriteOutcome::full:
         return give_up(upload, Status::insufficient_storage, "the tenant holds all the paths it may");
@@ -424,18 +429,19 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
   // --- Delete -----------------------------------------------------------------------------------
 
   void remove(const ExchangePtr& exchange) {
-    const auto asked = allowed(*exchange);
+    const auto asked = allowed(exchange);
     if (!asked) return;
+    const auto reply = asked->target.reply;
     const auto path = asked->target.path;
     const bool begun = unless_stopped([&] {
-      names.remove(asked->target.tenant, path, executor, [self = shared_from_this(), exchange, path](names::PathWrite made) {
+      names.remove(asked->target.tenant, path, executor, [self = shared_from_this(), reply, path](names::PathWrite made) {
         if (made.outcome == names::WriteOutcome::committed)
-          return answer(*exchange, Status::ok, json::object{{"path", path}, {"version", version_of(made.version)}});
+          return answer(reply, Status::ok, json::object{{"path", path}, {"version", version_of(made.version)}});
         self->log.warn(path + ": the path was not removed: " + made.why);
-        try_again(*exchange, "the path cannot be removed now");
+        reply.try_again("the path cannot be removed now");
       });
     });
-    if (!begun) try_again(*exchange, stopping);
+    if (!begun) reply.try_again(stopping);
   }
 
   void stop() {
