@@ -27,6 +27,42 @@ push as required). All feature code is still uncommitted on
   and goes to Dagda's session as a question, not a stopgap here. Waiting for
   neptune's cores to run it once. Then `add.py . code`, the green run, the
   guards (step 4 below).
+- The dashboard is written, not yet built: `dashboard/` (Lugh's layout), the
+  node, the tenants, one tenant changed in place by its ETag, adding one, and
+  a tenant's paths by the listing's cursor; standalone (`app/main.tsx`) and as
+  the plugin (`app/plugin.tsx`, the manifest from `vite.plugin.config.ts`).
+  `standin.ts` answers the API under `npm run dev`, in the common admin shape
+  every Tir service is to answer (the coordinator, 2026-12-13,
+  `../lir-develop-cluster/TODO/2026-12-13-admin-plugins.md`): `whoami`,
+  `cluster` and `node` alike everywhere; pages of `{items, next}` by
+  `?cursor=&limit=` with a ceiling; errors on Lugh's code table
+  (`invalid`, `not_found`, `duplicate`, `changed` 412, `if_match_required`
+  428, ...), our own only as `aonbharr.<code>`; a strong ETag on every read of
+  a tenant and If-Match required on every change; `Cache-Control: no-store`.
+  The first screen is an Overview from the three, until tir-admin-ui's shared
+  one replaces it.
+- What that asks of the server side, in order once Dannan 0.15.0 is linked:
+  the tenant API (`/api/v1/tenants`, `/api/v1/tenants/{id}`) in place of the
+  command; `whoami`, `cluster`, `node`, `/health` and `/ready`; the listing
+  moved from `under`/`after` and `{tenant, under, paths, next}` to
+  `?under=&cursor=&limit=` and `{items, next}`, with its errors on the code
+  table (tests first). Tom's ruling (passed on by the coordinator): auth is
+  always plugin-based and Lugh is only a plugin, so the API runs on Dannan's
+  minimal token adapter without Lugh; built on 0.15.0 now, moved to Dannan
+  0.16.0's kit (CORS, the auth ports, error writer, page writer, manifest
+  serving, health) when it comes, keeping none of ours.
+  Agreed with the coordinator, 2026-12-13: on 0.15.0 the routes, scopes and
+  tests are built against a credential-check interface the root fills in; no
+  token adapter and no CORS of ours. Until the kit lands the only real check
+  the root may wire refuses every request (401 or 403 on every route); the
+  fake that grants scopes lives in tests only. No build serves the admin API
+  open, and nothing with these routes is packaged or deployed before the move
+  to the kit. The stand-in's `whoami`, `cluster` and `node` are brought to
+  Tir Admin's `docs/admin-api.md` once it lands: that is the normative copy. Next: on neptune, under a claim,
+  `npm install --save-exact github:tomdionysus/tir-admin-ui#0.1.6`, check the
+  lock's commit is `8f73496`, then typecheck and build; then its tests, and
+  tell Tir Admin where the build is. `part.sh` and `remote.sh` keep the
+  dashboard's `node_modules` and `build` out of their `--delete` sync.
 - Sent 2026-12-13: Tir Admin has the scopes and what blocks the real API; the
   coordinator has the 0.8.5 acknowledgement and the state of the change.
 - Dagda 0.8.5 is on apt (the coordinator, 2026-12-13): repin after the tenant
