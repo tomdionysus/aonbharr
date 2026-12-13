@@ -258,6 +258,35 @@ TEST_F(ServeSpool, TheWholeLengthIsTakenBeforeTheFirstByte) {
   EXPECT_NE(spool->admit("cat", 40 * kib).body, nullptr);
 }
 
+// A body sent in chunks (RFC 9112 7.1) says its length only at its end: it takes the most it may be,
+// and once finished holds only what came.
+TEST_F(ServeSpool, ABodyOfUnknownLengthTakesItsMostAndGivesBackWhatItDidNotUse) {
+  const auto spool = ready(bounds(64 * kib, 96 * kib));
+  auto admitted = spool->admit("ann", 40 * kib, Spool::Length::at_most);
+  ASSERT_NE(admitted.body, nullptr);
+  auto& body = *admitted.body;
+  EXPECT_EQ(spool->used(), 40 * kib);
+  const std::string sent = "a short one";
+  EXPECT_EQ(append(body, sent).end, SpoolEnd::done);
+  EXPECT_EQ(body.finish(), dannan::identity::sha256(bytes_of(sent)));
+  EXPECT_EQ(body.length(), sent.size());
+  EXPECT_EQ(spool->used(), spool_charge_min_bytes);
+  EXPECT_EQ(text_of(read(body, 0, sent.size()).bytes), sent);
+
+  // No more than its most, and a body of a known length is still all of it or not finished.
+  const auto small = spool->admit("ann", 8, Spool::Length::at_most);
+  ASSERT_NE(small.body, nullptr);
+  EXPECT_THROW(small.body->append(std::string(9, 'a'), world.io.get_executor(), [](Spool::Ended) {}), std::length_error);
+  const auto exact = spool->admit("bob", 8);
+  ASSERT_NE(exact.body, nullptr);
+  EXPECT_EQ(append(*exact.body, "half").end, SpoolEnd::done);
+  EXPECT_THROW((void)exact.body->finish(), std::logic_error);
+
+  admitted.body.reset();
+  settle();
+  EXPECT_EQ(spool->used(), 2 * spool_charge_min_bytes);
+}
+
 TEST_F(ServeSpool, ALengthNearTheTopOfItsTypeIsTooLarge) {
   const auto spool = ready();
   const auto held = spool->admit("ann", 10);

@@ -10,13 +10,14 @@
 // "Delete"): nothing acknowledged before it is as durable as the tenant asks, and whatever can
 // refuse an upload refusing it before its body is read. RFC 9110: 9.3.4 and 9.3.5 (PUT, its 201 and
 // 200, and DELETE), 10.1.1 (Expect), 13.1 (the conditional fields), 14.5 (Content-Range in a PUT),
-// 15.5.12, 15.5.14 and 15.5.16 (411, 413, 415). RFC 9530 2 (Content-Digest). RFC 6750 3 (the
+// 15.5.12, 15.5.14 and 15.5.16 (411, 413, 415). RFC 9112 6.1, 6.3 and 7.1 (a body sent in chunks). RFC 9530 2 (Content-Digest). RFC 6750 3 (the
 // challenge). RFC 6585 4 (429).
 
 #include <gtest/gtest.h>
 
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <functional>
 #include <future>
 #include <memory>
@@ -248,7 +249,7 @@ TEST(ServeUploads, WhatCanRefuseAnUploadRefusesItBeforeItsBody) {
       {"Content-Range", head(root_key + "Content-Range: bytes 0-2/10\r\n"), 400},
       {"Content-Encoding", head(root_key + "Content-Encoding: gzip\r\n"), 415},
       {"no length", "PUT /a HTTP/1.1\r\nHost: acme.org\r\n" + root_key + "\r\n", 411},
-      {"a length not given ahead", "PUT /a HTTP/1.1\r\nHost: acme.org\r\nTransfer-Encoding: chunked\r\n" + root_key + "\r\n", 411},
+      {"a length both ways", "PUT /a HTTP/1.1\r\nHost: acme.org\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n" + root_key + "\r\n", 400},
       {"past one extent", head(root_key, 512 * 1024 + 1), 413},
       {"a digest field that is not one", head(root_key + "Content-Digest: sha-256=nonsense\r\n"), 400},
       {"a media type that is not one", head(root_key + "Content-Type: nonsense\r\n"), 400},
@@ -263,6 +264,32 @@ TEST(ServeUploads, WhatCanRefuseAnUploadRefusesItBeforeItsBody) {
   }
   EXPECT_EQ(serving.spool->used(), 0u);
   EXPECT_EQ(serving.cluster.lookup("acme", "/a").outcome, LookupOutcome::absent);
+}
+
+// RFC 9112 7.1: nginx takes a body sent in chunks, its length known only at its end, and so does
+// Aonbharr, up to the most an upload may be.
+TEST(ServeUploads, ABodySentInChunksIsAnEntryOfTheLengthThatCame) {
+  Uploading serving;
+  ASSERT_SERVES(serving, "acme");
+  const std::string chunked = "PUT /c HTTP/1.1\r\nHost: acme.org\r\nTransfer-Encoding: chunked\r\n" + root_key + "\r\n";
+  const auto client = serving.connect();
+  const auto made = serving.exchange(client, chunked + "3\r\none\r\n4\r\n two\r\n0\r\n\r\n");
+  ASSERT_TRUE(made);
+  EXPECT_EQ(made->result_int(), 201u) << made->body();
+  const auto got = serving.get("/c");
+  EXPECT_EQ(got.body(), "one two");
+  EXPECT_EQ(field(got, Field::content_length), "7");
+  EXPECT_EQ(serving.spool->used(), 0u);
+
+  // Past the most an upload may be, it is refused once that much has come, and nothing is kept.
+  const auto body = long_text(512 * 1024 + 1);
+  char size[32];
+  std::snprintf(size, sizeof size, "%zx", body.size());
+  const auto past = serving.exchange(serving.connect(), chunked + size + "\r\n" + body + "\r\n0\r\n\r\n");
+  ASSERT_TRUE(past);
+  EXPECT_EQ(past->result_int(), 413u) << past->body();
+  EXPECT_EQ(serving.get("/c").body(), "one two");
+  EXPECT_EQ(serving.spool->used(), 0u);
 }
 
 // "A single-page app", "The headers": an upload's answers are the tenant's as much as a file's are.

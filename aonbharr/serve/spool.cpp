@@ -98,7 +98,9 @@ struct Spool::Core {
     return out;
   }
 
+  // Never all of a principal's charge while one of its bodies still holds some.
   void give_back(const std::string& principal, std::uint64_t charge) {
+    if (charge == 0) return;
     const Lock lock(mutex);
     used -= charge;
     const auto found = principals.find(principal);
@@ -174,7 +176,8 @@ struct Spool::Body::State {
 
     const std::shared_ptr<Core> core;
     const std::string principal;
-    const std::uint64_t charge;
+    // Lowered only by finish(), with no operation running; read when the last holder lets go.
+    std::uint64_t charge;
     const std::string name;
     std::unique_ptr<storage::File> file;
     dannan::identity::Sha256Hasher hasher;
@@ -201,7 +204,7 @@ struct Spool::Body::State {
     bool broken = false;
   };
 
-  State(std::shared_ptr<Held> held_in, std::uint64_t length_in) : held(std::move(held_in)), length(length_in) {}
+  State(std::shared_ptr<Held> held_in, std::uint64_t length_in, Length kind_in) : held(std::move(held_in)), length(length_in), kind(kind_in) {}
 
   void check_turn() const {
     if (turn->running) throw std::logic_error("the spooled body has an operation running");
@@ -228,7 +231,8 @@ struct Spool::Body::State {
 
   std::shared_ptr<Held> held;
   const std::shared_ptr<Turn> turn = std::make_shared<Turn>();
-  const std::uint64_t length;
+  std::uint64_t length;  // what was admitted, and once finished at_most, what was appended
+  const Length kind;
   std::uint64_t appended = 0;
   bool finished = false;
   bool used_disk = false;
@@ -257,8 +261,15 @@ void Spool::Body::append(std::string piece, asio::any_io_executor executor, Done
 dannan::identity::Hash256 Spool::Body::finish() {
   _state->check_turn();
   if (_state->finished) throw std::logic_error("the spooled body is finished");
-  if (_state->appended != _state->length) throw std::logic_error("the spooled body is not all here");
+  if (_state->kind == Length::exact && _state->appended != _state->length) throw std::logic_error("the spooled body is not all here");
   _state->finished = true;
+  if (_state->kind == Length::at_most) {
+    _state->length = _state->appended;
+    auto& held = *_state->held;
+    const auto keeps = std::max(_state->appended, spool_charge_min_bytes);
+    held.core->give_back(held.principal, held.charge - keeps);
+    held.charge = keeps;
+  }
   return _state->held->hasher.finish();
 }
 
@@ -306,7 +317,7 @@ void Spool::empty(asio::any_io_executor executor, Done<Emptied> done) {
                       });
 }
 
-Spool::Admission Spool::admit(const std::string& principal, std::uint64_t length) {
+Spool::Admission Spool::admit(const std::string& principal, std::uint64_t length, Length kind) {
   const auto charge = std::max(length, spool_charge_min_bytes);
   std::string name(name_prefix);
   {
@@ -323,7 +334,7 @@ Spool::Admission Spool::admit(const std::string& principal, std::uint64_t length
     name += std::to_string(_core->next_name++);
   }
   auto held = std::make_shared<Body::State::Held>(_core, principal, charge, std::move(name));
-  return {std::unique_ptr<Body>(new Body(std::make_unique<Body::State>(std::move(held), length))), Refused::none};
+  return {std::unique_ptr<Body>(new Body(std::make_unique<Body::State>(std::move(held), length, kind))), Refused::none};
 }
 
 std::uint64_t Spool::used() const {
