@@ -37,7 +37,7 @@
 namespace aonbharr::names {
 
 inline constexpr uint8_t tenant_change_format = 2;
-inline constexpr std::size_t tenant_change_max_bytes = 16384;
+inline constexpr std::size_t tenant_change_max_bytes = dagda::heads::RegisterMap::value_max_bytes;
 // The end of a change's file name, after the tenant's id; no tenant id has a `.`.
 inline constexpr std::string_view tenant_change_suffix = ".change";
 

@@ -28,21 +28,18 @@
 #include <vector>
 
 #include "aonbharr/names/entry.h"
+#include "dagda/heads/register_map.h"
 #include "dannan/net/codec.h"
 
 namespace aonbharr::names {
 
 inline constexpr uint8_t tenant_format = 3;
-inline constexpr std::size_t tenant_max_bytes = 16384;
+// The record is one value of Dagda's register map, and has no bound of its own: an index, an
+// exception or a scope is bounded as a path is, and the headers only by the record, as nginx bounds
+// none of add_header's.
+inline constexpr std::size_t tenant_max_bytes = dagda::heads::RegisterMap::value_max_bytes;
 inline constexpr std::size_t host_max_bytes = 253;
 inline constexpr std::size_t label_max_bytes = 63;
-inline constexpr std::size_t index_max_bytes = 255;
-inline constexpr std::size_t scope_max_bytes = 1024;
-inline constexpr std::size_t header_name_max_bytes = 64;
-inline constexpr std::size_t header_value_max_bytes = 4096;
-// Of all the headers together, each as `name: value` and its line end: a proxy in front holds a
-// whole response head in one buffer.
-inline constexpr std::size_t headers_max_bytes = 8192;
 
 class BadTenant : public std::runtime_error {
  public:
@@ -82,12 +79,12 @@ inline constexpr std::array<std::string_view, 10> security_headers = {
     "cross-origin-embedder-policy", "cross-origin-resource-policy",
 };
 
-// An RFC 9110 5.1 token in lower case, 1 to header_name_max_bytes, and none that HTTP, Aonbharr or
+// An RFC 9110 5.1 token in lower case, not empty, and none that HTTP, Aonbharr or
 // Dannan answer for (framing, representation metadata, validators, caching, redirection,
 // authentication, cookies, digests, Alt-Svc, CORS): the list is the design note's.
 bool is_tenant_header_name(std::string_view name);
 
-// A response header by name. The value is 1 to header_value_max_bytes of printable ASCII with no space
+// A response header by name. The value is at least one byte of printable ASCII with no space
 // at either end, so it carries no line end; what a policy says is the browser's to judge.
 struct TenantHeader {
   std::string name;

@@ -23,6 +23,7 @@
 
 #include "aonbharr/names/path.h"
 #include "aonbharr/names/tenant_change.h"
+#include "dagda/heads/register_map.h"
 #include "dannan/net/codec.h"
 
 namespace aonbharr::names {
@@ -91,9 +92,9 @@ TEST(NamesTenantChange, RoundTripsEachFieldAlone) {
       [](TenantChange& c) { c.cache = CachePolicy{}; },
       [](TenantChange& c) { c.cache = CachePolicy{.no_store = true}; },
       [](TenantChange& c) { c.headers = {{"cross-origin-resource-policy", "same-origin"}}; },
-      [](TenantChange& c) { c.headers = {{"content-security-policy", std::string(header_value_max_bytes, 'a')}}; },
+      [](TenantChange& c) { c.headers = {{"content-security-policy", std::string(32768, 'a')}}; },
       [](TenantChange& c) { c.headers = {{"content-security-policy", ""}}; },
-      [](TenantChange& c) { c.headers = {{"x-robots-tag", "noindex"}, {std::string(header_name_max_bytes, 'x'), ""}}; },
+      [](TenantChange& c) { c.headers = {{"x-robots-tag", "noindex"}, {std::string(1024, 'x'), ""}}; },
   };
   for (std::size_t i = 0; i < alone.size(); ++i) {
     TenantChange change;
@@ -200,7 +201,7 @@ TEST(NamesTenantChange, RefusesWhatFormatTwoDoesNotDefine) {
       {"a header HTTP answers for", [&](RawChange& r) { r.fields = [=](Writer& out) { headers(out, {{"location", "/"}}); }; }},
       {"a header HTTP answers for, taken away", [&](RawChange& r) { r.fields = [=](Writer& out) { headers(out, {{"location", ""}}); }; }},
       {"a header with a line end", [&](RawChange& r) { r.fields = [=](Writer& out) { headers(out, {{"x-a", "a\r\nb"}}); }; }},
-      {"a 4097-byte header", [&](RawChange& r) { r.fields = [=](Writer& out) { headers(out, {{"x-a", std::string(header_value_max_bytes + 1, 'a')}}); }; }},
+      {"a header with a NUL", [&](RawChange& r) { r.fields = [=](Writer& out) { headers(out, {{"x-a", std::string("a\0b", 3)}}); }; }},
       {"more exceptions than bytes",
        [](RawChange& r) {
          r.fields = [](Writer& out) {
@@ -236,6 +237,7 @@ TEST(NamesTenantChange, RefusesWhatFormatTwoDoesNotDefine) {
 TEST(NamesTenantChange, RefusesEveryTruncationAndWhatIsPastItsBound) {
   const Bytes whole = encode(sample());
   for (std::size_t size = 0; size < whole.size(); ++size) EXPECT_THROW((void)decode_tenant_change(std::span(whole.data(), size)), BadTenant) << size;
+  EXPECT_EQ(tenant_change_max_bytes, dagda::heads::RegisterMap::value_max_bytes);
   EXPECT_THROW((void)decode_tenant_change(Bytes(tenant_change_max_bytes + 1, 0x01)), BadTenant);
 }
 
@@ -253,15 +255,17 @@ TEST(NamesTenantChange, WritesNothingNoRecordCouldCarry) {
       {"a header HTTP answers for", [](TenantChange& c) { c.headers = {{"set-cookie", ""}}; }},
       {"an upper-case header name", [](TenantChange& c) { c.headers = {{"X-Robots-Tag", "a"}}; }},
       {"a content type option but nosniff", [](TenantChange& c) { c.headers = {{"x-content-type-options", "sniff"}}; }},
-      {"headers past 8 KiB together",
+      {"headers past a record's size",
        [](TenantChange& c) {
-         c.headers = {{"content-security-policy", std::string(header_value_max_bytes, 'a')},
-                      {"content-security-policy-report-only", std::string(header_value_max_bytes, 'a')}};
+         c.headers = {{"content-security-policy", std::string(tenant_max_bytes / 2, 'a')},
+                      {"content-security-policy-report-only", std::string(tenant_max_bytes / 2, 'a')}};
        }},
       {"exceptions past a record's size",
        [](TenantChange& c) {
          c.fallback_except.emplace();
-         for (char one = 'a'; one < 'a' + 17; ++one) c.fallback_except->push_back("/" + std::string(1000, one));
+         // Each as long as a path may be, ascending, together past what a record holds.
+         for (std::size_t one = 0; one <= tenant_change_max_bytes / path_max_bytes; ++one)
+           c.fallback_except->push_back("/" + std::to_string(100000 + one) + std::string(path_max_bytes - 7, 'a'));
        }},
   };
   for (const auto& [name, spoil] : refused) {

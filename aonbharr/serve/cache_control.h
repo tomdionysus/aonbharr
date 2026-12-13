@@ -24,8 +24,9 @@
 
 namespace aonbharr::serve {
 
-// The lines of the field together, as RFC 9110 5.3 combines them.
-inline constexpr std::size_t cache_control_max_bytes = 1024;
+// The lines of the field together, as RFC 9110 5.3 combines them: as long as nginx takes one
+// request header line by default.
+inline constexpr std::size_t cache_control_max_bytes = 8192;
 
 // `refused` is empty unless the field is not one to be stored, then why, in words fit for an answer:
 // of what was sent it repeats a directive's name at most, and only one that is a token.
