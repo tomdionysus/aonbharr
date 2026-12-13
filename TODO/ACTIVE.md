@@ -51,10 +51,13 @@ In progress, in order:
    `2870006`). The shared Overview replaces ours when
    tir-admin-ui tags it. Its tests, against a stand-in from its OpenAPI, are
    to come.
-3a. **Dannan 0.15.0 is served and checked (2026-12-13).** Our pins move
-   together to Dannan 0.15.0 and Dagda 0.9.0 (the coordinator), once Dagda
-   0.9.0 is served: Dagda 0.8.5 needs Dannan below 0.15, and we pin Dagda
-   exactly. Then the suite runs once on the feature branch.
+3a. **One repin, onto Dannan 0.16.0 and Dagda 0.9.0** (the coordinator,
+   2026-12-13): every Dannan minor has its own SONAME, so nobody releases on
+   0.15; the repin takes in the admin kit, the dual listener and dannan-ca
+   listener certificates. Development may use the packaged Dannan 0.15.0,
+   but Dagda 0.8.5 needs Dannan below 0.15, so the listeners need a Dagda
+   built on 0.15 for development only: asked the coordinator which revision
+   and who builds it. Serving today (Tom) waits on this; put to Tom.
 4. **Free header names per tenant**: committed on the branch (see
    COMPLETED.md). Then path put and the upload's second try, its
    own commit. Both on the branch until the merge.
