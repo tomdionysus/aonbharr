@@ -24,10 +24,6 @@
 
 namespace aonbharr::serve {
 
-// The lines of the field together, as RFC 9110 5.3 combines them: as long as nginx takes one
-// request header line by default.
-inline constexpr std::size_t cache_control_max_bytes = 8192;
-
 // `refused` is empty unless the field is not one to be stored, then why, in words fit for an answer:
 // of what was sent it repeats a directive's name at most, and only one that is a token.
 struct AskedCache {
@@ -37,8 +33,9 @@ struct AskedCache {
   bool operator==(const AskedCache&) const = default;
 };
 
-// no-store, no-cache, immutable and max-age, each at most once, in any order and any case.
-AskedCache read_cache_control(const std::vector<std::string_view>& lines);
+// no-store, no-cache, immutable and max-age, each at most once, in any order and any case; the lines
+// together (RFC 9110 5.3) at most `max_bytes`, the operator's header line.
+AskedCache read_cache_control(const std::vector<std::string_view>& lines, std::size_t max_bytes);
 
 // The field a policy asks for; empty: none. An inheriting policy asks for nothing itself.
 std::string cache_control(const names::CachePolicy& policy);

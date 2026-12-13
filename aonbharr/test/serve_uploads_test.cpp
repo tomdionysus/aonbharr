@@ -255,6 +255,9 @@ TEST(ServeUploads, WhatCanRefuseAnUploadRefusesItBeforeItsBody) {
       {"a media type that is not one", head(root_key + "Content-Type: nonsense\r\n"), 400},
       {"a directive that is not kept", head(root_key + "Cache-Control: public, max-age=60\r\n"), 400},
       {"two media types", head(root_key + "Content-Type: text/plain\r\nContent-Type: text/html\r\n"), 400},
+      // RFC 9110 15.5.15 and nginx's large_client_header_buffers, 8 KiB by default.
+      {"a target past one line", head(root_key, 3, "/" + std::string(8192, 'a')), 414},
+      {"a media type past one line", head(root_key + "Content-Type: text/plain; a=" + std::string(8192, 'b') + "\r\n"), 400},
   };
   for (const auto& one : cases) {
     SCOPED_TRACE(one.what);
@@ -575,4 +578,22 @@ TEST(ServeUploads, OptionsOutOfBoundsAreRefused) {
   EXPECT_THROW(make([](UploadsOptions& o) { o.tries_max = 0; }), std::invalid_argument);
   EXPECT_THROW(make([](UploadsOptions& o) { o.write_deadline = milliseconds(0); }), std::invalid_argument);
   EXPECT_THROW(make([](UploadsOptions& o) { o.idle = o.write_deadline; }), std::invalid_argument);
+  EXPECT_THROW(make([](UploadsOptions& o) { o.line_bytes = 0; }), std::invalid_argument);
+}
+
+// The operator's line binds what an upload stores or keys: its target, its media type, its
+// Cache-Control and its digests; up to it each is taken.
+TEST(ServeUploads, TheHeaderLineIsTheOperators) {
+  Served setup;
+  setup.options.line_bytes = 100;
+  Uploading serving(setup);
+  ASSERT_SERVES(serving, "acme");
+  EXPECT_EQ(serving.upload("/" + std::string(100, 'a'), "one").result_int(), 414u);
+  EXPECT_EQ(serving.upload("/" + std::string(99, 'a'), "one").result_int(), 201u);
+  const std::string type = "text/plain; a=" + std::string(100 - 14, 'b');
+  ASSERT_EQ(type.size(), 100u);
+  EXPECT_EQ(serving.upload("/b", "one", root_key + "Content-Type: " + type + "b\r\n").result_int(), 400u);
+  EXPECT_EQ(serving.upload("/b", "one", root_key + "Content-Type: " + type + "\r\n").result_int(), 201u);
+  EXPECT_EQ(serving.upload("/c", "one", root_key + "Cache-Control: max-age=1" + std::string(100, ',') + "\r\n").result_int(), 400u);
+  EXPECT_TRUE(serving.spool_empties());
 }

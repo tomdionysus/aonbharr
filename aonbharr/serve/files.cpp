@@ -46,7 +46,7 @@ struct Files::Core : std::enable_shared_from_this<Core> {
   Core(dagda::Context& context, names::Namespace& namespace_, CurrentTenants current, asio::any_io_executor on, dannan::status::ScopedLogger logger,
        FilesOptions given)
       : store(context), names(namespace_), tenants(std::move(current)), executor(std::move(on)), log(std::move(logger)), options(given) {
-    if (options.piece_bytes == 0) throw std::invalid_argument("serve: piece_bytes must be at least 1");
+    if (options.piece_bytes == 0 || options.line_bytes == 0) throw std::invalid_argument("serve: piece_bytes and line_bytes must each be at least 1");
     if (options.read_deadline <= std::chrono::milliseconds::zero()) throw std::invalid_argument("serve: read_deadline must be positive");
   }
 
@@ -72,7 +72,7 @@ struct Files::Core : std::enable_shared_from_this<Core> {
   void answer(const ExchangePtr& exchange) {
     std::shared_ptr<const names::Tenants> loaded;
     if (!unless_stopped([&] { loaded = tenants(); })) return try_again(*exchange, "the server is stopping");
-    auto target = read_target(exchange, std::move(loaded));
+    auto target = read_target(exchange, std::move(loaded), options.line_bytes);
     if (!target) return;
 
     const Asked asked{std::move(*target), exchange->head().method() == Verb::head};

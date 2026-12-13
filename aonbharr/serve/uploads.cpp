@@ -105,8 +105,8 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
         new_id(std::move(drawn)),
         log(std::move(logger)),
         options(given) {
-    if (options.extent_bytes == 0 || options.piece_bytes == 0 || options.writing_max == 0 || options.tries_max == 0)
-      throw std::invalid_argument("uploads: extent_bytes, piece_bytes, writing_max and tries_max must each be at least 1");
+    if (options.extent_bytes == 0 || options.piece_bytes == 0 || options.writing_max == 0 || options.tries_max == 0 || options.line_bytes == 0)
+      throw std::invalid_argument("uploads: extent_bytes, piece_bytes, writing_max, tries_max and line_bytes must each be at least 1");
     if (options.write_deadline <= std::chrono::milliseconds::zero()) throw std::invalid_argument("uploads: write_deadline must be positive");
     if (options.idle <= options.write_deadline) throw std::invalid_argument("uploads: idle must be past write_deadline");
   }
@@ -156,7 +156,7 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
       try_again(*exchange, stopping);
       return std::nullopt;
     }
-    auto target = read_target(exchange, std::move(loaded));
+    auto target = read_target(exchange, std::move(loaded), options.line_bytes);
     if (!target) return std::nullopt;
     const auto& head = exchange->head();
     auto check = check_upload_key(lines(head, Field::authorization), target->tenant, *target->record, target->path);
@@ -202,7 +202,7 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
         return reply.refuse(Status::payload_too_large, "the file is larger than is taken here");
     }
 
-    auto digest = read_digest(lines(head, "Content-Digest"), lines(head, "Digest"));
+    auto digest = read_digest(lines(head, "Content-Digest"), lines(head, "Digest"), options.line_bytes);
     if (!digest.refused.empty()) return reply.refuse(Status::bad_request, digest.refused);
     upload->asked = digest.sha256;
 
@@ -211,12 +211,13 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
     entry.media_type = types.empty() ? "application/octet-stream" : std::string(types.front());
     entry.content.id.assign(upload->sha256.bytes.size(), 0);
     entry.content.length = upload->length;
-    auto cache = read_cache_control(lines(head, Field::cache_control));
+    auto cache = read_cache_control(lines(head, Field::cache_control), options.line_bytes);
     if (!cache.refused.empty()) return reply.refuse(Status::bad_request, cache.refused);
     entry.cache = cache.policy.value_or(names::CachePolicy{.inherit = true});
     entry.principal = "key:" + asked->key;
     entry.upload = new_id();
     if (types.size() > 1 || !is_media_type(entry.media_type)) return reply.refuse(Status::bad_request, "the Content-Type is not one media type");
+    if (entry.media_type.size() > options.line_bytes) return reply.refuse(Status::bad_request, "the Content-Type is longer than is taken here");
     try {
       names::encode(entry);
     } catch (const names::BadEntry&) {

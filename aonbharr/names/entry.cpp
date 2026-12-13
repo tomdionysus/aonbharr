@@ -26,7 +26,7 @@ bool id_width(std::size_t size) { return size == 32 || size == 48; }
 
 // What may stand in a header field value (RFC 9110 5.5), so a stored value can never end a header.
 bool field_text(std::string_view value, bool spaces) {
-  if (value.empty() || value.size() > entry_text_max_bytes) return false;
+  if (value.empty() || value.size() > entry_max_bytes) return false;
   for (const char c : value) {
     const auto byte = static_cast<unsigned char>(c);
     if (byte >= 0x21 && byte <= 0x7e) continue;
@@ -105,7 +105,9 @@ dannan::net::Bytes encode(const Entry& entry) {
   if (entry.gzip) write_representation(out, *entry.gzip);
   out.string(entry.principal);
   out.fixed(entry.upload);
-  return out.take();
+  auto bytes = out.take();
+  if (bytes.size() > entry_max_bytes) throw BadEntry("entry: past the bound");
+  return bytes;
 }
 
 Entry decode_entry(std::span<const uint8_t> bytes) {
@@ -116,7 +118,7 @@ Entry decode_entry(std::span<const uint8_t> bytes) {
     if (in.u8() != entry_format) throw BadEntry("entry: an unknown format");
     if (in.u8() != kind_object) throw BadEntry("entry: an unknown kind");
     entry.content = read_representation(in);
-    entry.media_type = in.string(entry_text_max_bytes);
+    entry.media_type = in.string(entry_max_bytes);
     entry.modified = in.i64();
     const uint8_t access = in.u8();
     if (access > static_cast<uint8_t>(Access::authorised)) throw BadEntry("entry: an unknown access");
@@ -125,7 +127,7 @@ Entry decode_entry(std::span<const uint8_t> bytes) {
     const uint8_t gzip = in.u8();
     if (gzip > 1) throw BadEntry("entry: an unknown gzip marker");
     if (gzip == 1) entry.gzip = read_representation(in);
-    entry.principal = in.string(entry_text_max_bytes);
+    entry.principal = in.string(entry_max_bytes);
     entry.upload = in.fixed<16>();
     in.finish();
   } catch (const dannan::net::DecodeError& error) {

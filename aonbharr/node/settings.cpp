@@ -13,7 +13,9 @@
 #include <string>
 #include <utility>
 
+#include "aonbharr/names/path.h"
 #include "aonbharr/serve/cache_control.h"
+#include "aonbharr/serve/field_text.h"
 
 namespace aonbharr::node {
 
@@ -88,7 +90,7 @@ names::TenantChange shared_fields(const config::Settings& settings) {
     require_alone("tenant.fallback_except", field);
   }
   if (const auto cache = settings.text("tenant.cache")) {
-    const auto asked = serve::read_cache_control({*cache});
+    const auto asked = serve::read_cache_control({*cache}, header_line_bytes(settings));
     if (!asked.refused.empty()) throw config::ConfigError("tenant.cache cannot be used: " + asked.refused);
     out.cache = asked.policy.value_or(names::CachePolicy{});
   }
@@ -135,6 +137,8 @@ void add_settings(config::Reader& reader) {
                              "free bytes the DATA directory's filesystem keeps"});
   dannan::supervise::add_listener_settings(reader, std::string(settings_prefix), "https", https_default_port);
   dannan::supervise::add_listener_settings(reader, std::string(settings_prefix), "operations", operations_default_port);
+  reader.settings.push_back({"http.header_line_bytes", Kind::value, "--http-header-line-bytes", "AONBHARR_HTTP_HEADER_LINE_BYTES",
+                             "the longest request line or header line stored or keyed (default 8192)"});
   reader.settings.push_back({"spool.path", Kind::value, "--spool-path", "AONBHARR_SPOOL_PATH", "the directory uploads wait in, the spool's alone"});
   reader.settings.push_back({"spool.limit", Kind::value, "--spool-limit", "AONBHARR_SPOOL_LIMIT", "the most bytes uploads hold in the spool"});
   reader.settings.push_back({"spool.principal_limit", Kind::value, "--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT",
@@ -178,6 +182,7 @@ NodeSettings node_settings(const config::Settings& settings) {
   out.https = dannan::supervise::listener_settings(settings, "https", https_default_port);
   out.operations = dannan::supervise::listener_settings(settings, "operations", operations_default_port);
   if (out.operations.address.empty()) out.operations.address = operations_default_address;
+  out.header_line_bytes = header_line_bytes(settings);
   return out;
 }
 
@@ -216,6 +221,16 @@ names::TenantLoaderOptions tenant_loader_options(const config::Settings& setting
   names::TenantLoaderOptions out;
   if (const auto given = settings.number("tenants.bytes", names::tenant_max_bytes, most)) out.tenants_bytes = static_cast<uint64_t>(*given);
   return out;
+}
+
+// A target's path is a key Dagda keeps, so the line never passes its tree key bound.
+std::size_t header_line_bytes(const config::Settings& settings) {
+  const auto given = settings.number("http.header_line_bytes", 1, std::numeric_limits<int64_t>::max());
+  if (!given) return serve::header_line_default_bytes;
+  if (static_cast<uint64_t>(*given) > names::path_max_bytes)
+    throw config::ConfigError("http.header_line_bytes cannot be past " + std::to_string(names::path_max_bytes) +
+                              ", Dagda's tree key bound, as a request's path is a key it keeps");
+  return static_cast<std::size_t>(*given);
 }
 
 serve::NewTenant new_tenant(const config::Settings& settings) {

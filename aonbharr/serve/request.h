@@ -80,8 +80,10 @@ struct Target {
 };
 
 // Nothing when the request has no target here, and then it has been answered: 400 for a Host that is
-// not there exactly once or a path with no normal form, 503 while `tenants` is null, 421 for a Host
+// not there exactly once or a path with no normal form, 414 for a target past `line_bytes`, the
+// operator's header line, 503 while `tenants` is null, 421 for a Host
 // no tenant owns.
-std::optional<Target> read_target(const std::shared_ptr<dannan::http::Exchange>& exchange, std::shared_ptr<const names::Tenants> tenants);
+std::optional<Target> read_target(const std::shared_ptr<dannan::http::Exchange>& exchange, std::shared_ptr<const names::Tenants> tenants,
+                                  std::size_t line_bytes);
 
 }  // namespace aonbharr::serve

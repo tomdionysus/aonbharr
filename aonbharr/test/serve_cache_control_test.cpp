@@ -18,39 +18,43 @@
 #include <vector>
 
 #include "aonbharr/serve/cache_control.h"
+#include "aonbharr/serve/field_text.h"
 
 namespace {
 
 using aonbharr::names::CachePolicy;
 using aonbharr::serve::AskedCache;
 using aonbharr::serve::cache_control;
-using aonbharr::serve::cache_control_max_bytes;
+using aonbharr::serve::header_line_default_bytes;
 using aonbharr::serve::read_cache_control;
 
 AskedCache of(CachePolicy policy) { return {policy, {}}; }
 
+// The operator's bound, http.header_line_bytes; nginx's one header line by default.
+AskedCache ask(const std::vector<std::string_view>& lines, std::size_t bound = header_line_default_bytes) { return read_cache_control(lines, bound); }
+
 }  // namespace
 
 TEST(ServeCacheControl, ReadsEachDirective) {
-  EXPECT_EQ(read_cache_control({"no-store"}), of({.no_store = true}));
-  EXPECT_EQ(read_cache_control({"no-cache"}), of({.no_cache = true}));
-  EXPECT_EQ(read_cache_control({"immutable"}), of({.immutable = true}));
-  EXPECT_EQ(read_cache_control({"max-age=0"}), of({.max_age = 0}));
-  EXPECT_EQ(read_cache_control({"max-age=31536000, immutable"}), of({.immutable = true, .max_age = 31536000}));
-  EXPECT_EQ(read_cache_control({"max-age=4294967295"}), of({.max_age = UINT32_MAX}));
+  EXPECT_EQ(ask({"no-store"}), of({.no_store = true}));
+  EXPECT_EQ(ask({"no-cache"}), of({.no_cache = true}));
+  EXPECT_EQ(ask({"immutable"}), of({.immutable = true}));
+  EXPECT_EQ(ask({"max-age=0"}), of({.max_age = 0}));
+  EXPECT_EQ(ask({"max-age=31536000, immutable"}), of({.immutable = true, .max_age = 31536000}));
+  EXPECT_EQ(ask({"max-age=4294967295"}), of({.max_age = UINT32_MAX}));
 }
 
 TEST(ServeCacheControl, ReadsTheFieldsSyntax) {
   const auto wanted = of({.immutable = true, .max_age = 60});
-  EXPECT_EQ(read_cache_control({"Max-Age=60,IMMUTABLE"}), wanted);
-  EXPECT_EQ(read_cache_control({"max-age=\"60\" ,\timmutable"}), wanted);
-  EXPECT_EQ(read_cache_control({"immutable", "max-age=060"}), wanted);
-  EXPECT_EQ(read_cache_control({" , immutable,, max-age=60, "}), wanted);
+  EXPECT_EQ(ask({"Max-Age=60,IMMUTABLE"}), wanted);
+  EXPECT_EQ(ask({"max-age=\"60\" ,\timmutable"}), wanted);
+  EXPECT_EQ(ask({"immutable", "max-age=060"}), wanted);
+  EXPECT_EQ(ask({" , immutable,, max-age=60, "}), wanted);
 }
 
 TEST(ServeCacheControl, SaysNothingWhenNothingIsInIt) {
   const std::vector<std::vector<std::string_view>> nothing = {{}, {""}, {" , "}, {"", ""}};
-  for (const auto& lines : nothing) EXPECT_EQ(read_cache_control(lines), AskedCache{}) << lines.size();
+  for (const auto& lines : nothing) EXPECT_EQ(ask(lines), AskedCache{}) << lines.size();
 }
 
 TEST(ServeCacheControl, RefusesWhatItCannotKeepAndNamesIt) {
@@ -80,7 +84,7 @@ TEST(ServeCacheControl, RefusesWhatItCannotKeepAndNamesIt) {
       {"max-age=4294967296", "max-age"},
   };
   for (const auto& one : cases) {
-    const auto got = read_cache_control({one.field});
+    const auto got = ask({one.field});
     EXPECT_FALSE(got.policy) << one.field;
     EXPECT_NE(got.refused.find(": " + one.named + " "), std::string::npos) << one.field << ": " << got.refused;
   }
@@ -88,19 +92,22 @@ TEST(ServeCacheControl, RefusesWhatItCannotKeepAndNamesIt) {
 
 TEST(ServeCacheControl, RepeatsNothingThatIsNotAToken) {
   for (const std::string field : {"max-age =60", "=60", "a b", "<b>", "no-store; max-age=60", "\"no-store\"", "caf\xc3\xa9"}) {
-    const auto got = read_cache_control({field});
+    const auto got = ask({field});
     EXPECT_FALSE(got.policy) << field;
     EXPECT_EQ(got.refused, "Cache-Control: it is not a list of directives (RFC 9111 5.2)") << field;
   }
 }
 
 TEST(ServeCacheControl, BoundsItsLinesTogether) {
-  // As long as nginx takes one request header line by default.
-  EXPECT_EQ(cache_control_max_bytes, 8192u);
-  const std::string half(cache_control_max_bytes / 2 - 1, ' ');
-  EXPECT_EQ(read_cache_control({half, half}), AskedCache{});
-  EXPECT_EQ(read_cache_control({half, half + " "}).refused, "Cache-Control: it is too long");
-  EXPECT_EQ(read_cache_control({std::string(cache_control_max_bytes + 1, ',')}).refused, "Cache-Control: it is too long");
+  // The operator's bound, as nginx's large_client_header_buffers, 8 KiB by default.
+  EXPECT_EQ(header_line_default_bytes, 8192u);
+  for (const std::size_t bound : {std::size_t{100}, header_line_default_bytes, std::size_t{20000}}) {
+    SCOPED_TRACE(bound);
+    const std::string half(bound / 2 - 1, ' ');
+    EXPECT_EQ(ask({half, half}, bound), AskedCache{});
+    EXPECT_EQ(ask({half, half + " "}, bound).refused, "Cache-Control: it is too long");
+    EXPECT_EQ(ask({std::string(bound + 1, ',')}, bound).refused, "Cache-Control: it is too long");
+  }
 }
 
 TEST(ServeCacheControl, WritesWhatItReads) {
@@ -108,5 +115,5 @@ TEST(ServeCacheControl, WritesWhatItReads) {
   EXPECT_EQ(cache_control({.inherit = true}), "");
   const CachePolicy all{.no_store = true, .no_cache = true, .immutable = true, .max_age = 5};
   EXPECT_EQ(cache_control(all), "no-store, no-cache, immutable, max-age=5");
-  EXPECT_EQ(read_cache_control({cache_control(all)}), of(all));
+  EXPECT_EQ(ask({cache_control(all)}), of(all));
 }

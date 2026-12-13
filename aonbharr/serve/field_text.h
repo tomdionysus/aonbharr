@@ -19,6 +19,10 @@
 
 namespace aonbharr::serve {
 
+// One request line or header line, as nginx's large_client_header_buffers bounds it by default; the
+// operator's setting, http.header_line_bytes.
+inline constexpr std::size_t header_line_default_bytes = 8192;
+
 inline bool digit(char c) { return c >= '0' && c <= '9'; }
 inline char lowered(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; }
 

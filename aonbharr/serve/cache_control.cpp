@@ -30,8 +30,8 @@ std::optional<uint32_t> seconds(std::string_view text) {
 
 }  // namespace
 
-AskedCache read_cache_control(const std::vector<std::string_view>& lines) {
-  const auto field = combined(lines, cache_control_max_bytes);
+AskedCache read_cache_control(const std::vector<std::string_view>& lines, std::size_t max_bytes) {
+  const auto field = combined(lines, max_bytes);
   if (!field) return refuse("it is too long");
   names::CachePolicy policy;
   bool any = false;

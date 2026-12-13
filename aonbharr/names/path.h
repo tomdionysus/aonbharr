@@ -24,11 +24,13 @@
 #include <string>
 #include <string_view>
 
+#include "dagda/heads/tree.h"
+
 namespace aonbharr::names {
 
-// The longest normal form: Dagda's tree key bound, the namespace's key being the path, and past
-// nginx's default request line of 8 KiB, which carries a method and a version as well.
-inline constexpr std::size_t path_max_bytes = 8192;
+// The longest normal form: Dagda's tree key bound, the namespace's key being the path, so it follows
+// when Dagda lifts it. What a request may send is the operator's header line (serve::read_target).
+inline constexpr std::size_t path_max_bytes = dagda::heads::TreeLimits{}.key_max_bytes;
 
 // A path refused: the message says why, never the bytes themselves.
 class BadPath : public std::invalid_argument {

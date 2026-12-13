@@ -22,6 +22,9 @@
 //   operations.listen.address (default 127.0.0.1), operations.listen.port (default 8443), operations.tls.certificate,
 //     operations.tls.key, operations.tls.ca: the listener of /health and /api/v1/, apart from the
 //     tenants' files so that it takes no path from them.
+//   http.header_line_bytes (default 8192, nginx's large_client_header_buffers line): the longest
+//     request target, Content-Type, Cache-Control and digest field taken, past it 414 or 400; the
+//     same bound reads tenant.cache. Never past Dagda's tree key bound, as a path is a key.
 //   spool.path (default "spool" under the node's state directory), spool.limit (default 1 GiB),
 //     spool.principal_limit (default 256 MiB, or the limit if that is less): where uploads wait, and
 //     the most they hold, in all and for one principal. Neither may be under one whole upload.
@@ -45,6 +48,7 @@
 #include "aonbharr/names/tenant.h"
 #include "aonbharr/names/tenant_change.h"
 #include "aonbharr/names/tenant_loader.h"
+#include "aonbharr/serve/field_text.h"
 #include "aonbharr/serve/new_tenant.h"
 #include "aonbharr/serve/spool.h"
 #include "dagda/node.h"
@@ -67,6 +71,7 @@ inline constexpr uint64_t spool_principal_default_bytes = uint64_t{256} << 20;
 struct NodeSettings {
   dannan::supervise::ListenerSettings https;
   dannan::supervise::ListenerSettings operations;
+  std::size_t header_line_bytes = serve::header_line_default_bytes;
 };
 
 // Adds Aonbharr's own settings to the helper's reader.
@@ -90,6 +95,9 @@ dagda::NodeOptions store_options(const dannan::config::Settings& settings, const
 serve::SpoolOptions spool_options(const dannan::config::Settings& settings, const dannan::NodeConfig& node, uint64_t extent_bytes);
 
 names::TenantLoaderOptions tenant_loader_options(const dannan::config::Settings& settings);
+
+// http.header_line_bytes, as the header says.
+std::size_t header_line_bytes(const dannan::config::Settings& settings);
 
 // The tenant add-tenant was asked for. Its bounds have no default: set-tenant does not change them,
 // and a bound of nothing would refuse every upload.
