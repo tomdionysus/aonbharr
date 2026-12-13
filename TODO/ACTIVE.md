@@ -11,8 +11,9 @@ required, ask interactively. The branch is `feature/single-page-app`, pushed
 to GitHub and the forge; `develop` (`134c430`) waits for Dagda's mend before
 the merge. Committed on the branch: the dashboard, the tenant change and the
 add, the Dagda 0.8.5 repin, response headers by name, the path put with
-the upload's second try (entry format 2), and the capability fixes 11 to
-13 (record bounds, `tenants.bytes`, chunked uploads). Linked as installed packages:
+the upload's second try (entry format 2), the capability fixes 11 to
+13 (record bounds, `tenants.bytes`, chunked uploads), and the witness
+naming whom a member lags or did not hear (`1949cbc`). Linked as installed packages:
 Dannan 0.14.2 and Dagda 0.8.5 (0.8.2 on `develop`).
 
 In progress, in order:
@@ -25,16 +26,33 @@ In progress, in order:
    2026-12-13). Both wait for the listeners, as nothing wires the uploads
    yet. LLMS.yaml is brought current and rationalised before any release
    (Tom's standing order, relayed 2026-12-13).
-2. **The witness names behind and unheard** (`names/tenant_witness.cpp:104`),
-   on 0.14.2 and 0.8.5. `dagda::CaughtUp` carries `behind`
-   (`heads::BehindPeer`) and `unheard` (node ids), always both in full.
-   Dagda's meanings: behind is a holder alive and ahead, which repair brings
-   this node level with; unheard is a holder that did not answer in time,
-   saying nothing of the data. A false with any behind peer is "this member
-   lags its peers"; with only unheard, "not confirmed, could not reach". Both
-   stay `Look{}`; the reason goes where the change's refusal names why
-   (`tenant_intake.cpp`, `Look::failed`). Tests first; `why` is empty for a
-   finished false until Dagda's mend, so the reason is built from the lists.
+2. **The header-line bound, a setting** (the coordinator, 2026-12-13, rule
+   3; accepted). nginx bounds a request line and each header line by one
+   buffer of `large_client_header_buffers`, 8 KiB by default, configurable.
+   Design:
+   - `http.header_line_bytes`, default 8192 (`serve::header_line_default_bytes`),
+     refused at start when 0 or past Dagda's tree key bound, naming it;
+   - applied only where Aonbharr stores or keys what it reads: the request
+     target (`read_target(..., line_bytes)`, past it 414), Cache-Control
+     (`read_cache_control(lines, max_bytes)`), the digests
+     (`read_digest(..., max_bytes)`) and Content-Type (400), through
+     `FilesOptions::line_bytes` and `UploadsOptions::line_bytes`; `tenant.cache`
+     in the settings is read with it too;
+   - stored data is bound only by Dagda: `names::path_max_bytes` becomes
+     `dagda::heads::TreeLimits{}.key_max_bytes`, so it follows when Dagda
+     lifts it (the tenant record's index, fallback and scopes, the listing's
+     cursor); the entry's text fields by one register value
+     (`entry_text_max_bytes` goes); the constants `cache_control_max_bytes` and
+     `digest_field_max_bytes` go;
+   - no per-line bound on other fields: accepting more than nginx is no gap,
+     and Dannan's total head bound protects memory (the coordinator).
+   Resume: tests written for the parsers (a helper gives the bound; bound
+   cases at 100, 8192 and 20000), the entry (text of 20000 bytes stored), the
+   path (bound to Dagda's) and the setting (`header_line_bytes(settings)`,
+   default, 0 and past Dagda's refused naming both; `tenant.cache` read
+   within it). Still to write: 414 on both handlers and Content-Type's 400 on
+   the upload, and the options' validation. Then red, the code, green, the
+   full suite once.
 3. **The dashboard's tests** against a stand-in from its OpenAPI. The shared
    Overview replaces ours when tir-admin-ui tags it: ask the coordinator its
    version then.
@@ -61,7 +79,9 @@ Waiting on Dagda, in its order (no dates; it reports each step):
    `AChangeIsMadeToWhatThePeersHold`,
    `AnIdRetiredWhileItsMemberWasDownIsNotAddedAgain`,
    `NamesTenantIntakeOfThree.AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`;
-   then they run once;
+   then they run once. dagda-ee has the cause from one instrumented run of
+   ours (2026-12-13; details held, not pushed, until Dagda publishes it) and
+   writes the forced test and the mend; nothing owed until it lands;
 4. the rest of 0.9.0 (wrap/2, DurableStore v2, the v20 layout prepare, the
    remaining post-quantum work). The prepare brings
    `register_migration_consumer(name)` and `migration_done(name)`; the
@@ -122,15 +142,15 @@ reference is a static origin and cache as capable as nginx, RFC 9110 and
   4 uploads written at once per node, as a put takes the whole object; a
   tenant added or changed only with every member up (G3, G9); a new tenant's
   first count can restart under steady writes (a hold on a head); the tenant
-  record bounded by the 64 KiB register value.
+  record bounded by the 64 KiB register value; a path bounded by the tree
+  key's 8192 bytes.
 - Waiting on Dannan (sent by the coordinator): whole entries only, with no ranges or conditionals (D1 to D3); no
   HTTP/2 (D8) or content coding; no access log (D13); browsers and D14 on
   0.16.0.
-- Ours, in hand (item 1): fixed constants that are not settings (the tenant
-  record's 16 KiB, headers' 8 KiB together, a value's 4096 and a name's 64,
-  the path's 4096, a scope's 1024, `writing_max`); at most 1000 tenants
-  (`tenants_max`); uploads without `Content-Length` refused (411), where
-  chunked bodies could be spooled.
+- Ours, in hand: `writing_max` and Dannan's `header_bytes` from settings
+  (item 1); the header-line constants at 8192 (item 3).
+- Dagda's, passed to dagda-ee by the coordinator: a path is a tree key of at most
+  8192 bytes (`key_max_bytes`), which caps the header-line setting for paths.
 - The store needs its data directory to exist.
 
 **Not proven**: a file replaced between the intake's last look and its
@@ -177,6 +197,18 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+- **The header-line bound is one setting, applied where we store or key**
+  (the coordinator, 2026-12-13, rule 3): `http.header_line_bytes`, nginx's
+  8 KiB by default, refused past Dagda's tree key bound and following it when
+  Dagda lifts it; readers of stored data bound only by Dagda's bounds. No
+  per-line bound on other fields and no Dannan item for one: accepting a
+  longer line than nginx is no gap, and Dannan's total head bound protects
+  memory. Bring it back only with a real client that needs nginx's 400/414
+  split.
+- **The witness names whom a member lags and whom it did not hear from**
+  (2026-12-13): the holding's format 2 carries both sets, so a refusal says
+  where it lies; a current member names none, refused on encode and decode.
 
 - **Everything planned is in the version in work, 0.1.0** (Tom, through the
   coordinator, 2026-12-13, correcting a relay that had it backwards): "we

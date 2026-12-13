@@ -667,7 +667,10 @@ keys still wait for Step 4.
   is finished when its writer alone holds it. So:
   - every member of the agreed roster is asked what it holds (a read-only
     question between our nodes: the record's version and digest and a digest of
-    the member's agreed roster, each member caught up with its peers first).
+    the member's agreed roster, each member caught up with its peers first;
+    one that is not names the peers it lags, alive and ahead, which repair
+    brings it level with, or else those it did not hear from, which says
+    nothing of the data, and the log carries the names; answer format 2).
     Unless all answer, agree on the roster and hold one record, nothing is
     written, the log names who does not, and the file waits and is tried again;
   - the version read goes into the file, synced, before the record is written,
@@ -678,8 +681,9 @@ keys still wait for Step 4.
   - a change found begun is made again only to the version it was begun on. If
     the record is another's by then and does not hold it, the file is left and
     the fields that differ are named, never their values.
-- No such tenant, a record that cannot be read, or a result past 16 KiB: the
-  file is left and logged WARN, by name only. A change applied is logged with
+- No such tenant, a record that cannot be read, or a result past a record's
+  size (`tenant_max_bytes`): the file is left and logged WARN, by name only.
+  A change applied is logged with
   the names of the fields, never their values, and how long it had waited: one
   left on a node that was down can land over newer settings. The guide says to
   remove a file that is no longer wanted.

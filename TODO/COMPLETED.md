@@ -2,8 +2,24 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## The witness names whom a member lags and whom it did not hear (2026-12-13)
 
+A refusal to change a tenant said only "this node is behind its peers". Now
+the answer to the tenant question (`TenantHolding`, format 2) carries, for a
+member not caught up, the peers it lags (alive and ahead, so repair will
+bring it level) and those it did not hear from (which says nothing of its
+data), from Dagda's `CaughtUp` through `behind(roster, with)`. The words are
+"this node lags its peers: X", "this node is not known to be caught up, as
+it did not hear from Y", and for a peer "behind its peers: P, which lags X"
+or "..., which did not hear from Y". A current member names none: refused on
+encode, and the decoder takes each set strictly ascending, one encoding per
+value. A fuzz seed carries a lagging member.
 
+Gate (jupiter, release): the 7 new cases seen red first (6 in
+`names_tenant_holding_test.cpp`, `ANodeCutOffNamesThePeersItDidNotHear` in the
+witness's), then the holding, the witness and the fuzz smoke, 22 of 22; the
+full suite once, 325 ran, 321 passed, the 4 failures exactly the standing
+Dagda intake cases. `ci.sh check` 0 (108 sources).
 
 ## The capability fixes of ours, 11 to 13 (2026-12-13)
 
