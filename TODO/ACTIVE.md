@@ -51,10 +51,10 @@ In progress, in order:
    `2870006`). The shared Overview replaces ours when
    tir-admin-ui tags it. Its tests, against a stand-in from its OpenAPI, are
    to come.
-3a. **Dannan 0.15.0 is signed, its copy to the server outstanding (2026-12-13).** Our repin waits for a Dagda
-   built on it: libdagda-dev 0.8.5 needs libdannan-dev << 0.15, and we pin
-   Dagda exactly. The coordinator agrees and will send the exact Dagda version; both pins then move
-   together on the feature branch, and the suite runs once.
+3a. **Dannan 0.15.0 is served and checked (2026-12-13).** Our pins move
+   together to Dannan 0.15.0 and Dagda 0.9.0 (the coordinator), once Dagda
+   0.9.0 is served: Dagda 0.8.5 needs Dannan below 0.15, and we pin Dagda
+   exactly. Then the suite runs once on the feature branch.
 4. **Free header names per tenant**: committed on the branch (see
    COMPLETED.md). Then path put and the upload's second try, its
    own commit. Both on the branch until the merge.
