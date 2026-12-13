@@ -18,8 +18,17 @@ push as required). All feature code is still uncommitted on
   `NamesTenantIntakeOfThree.AChangeIsNotMadeWhileOneMemberIsAway`. After the
   heal, node 2 does not join the change
   within 30 s (`away1`, the reason now logged at debug on each later try and
-  shown by `told()`). Next: find out what it waits on. Then `add.py .
-  code`, the green run, the guards (step 4 below).
+  shown by `told()`). Read so far: the witness already asks
+  `caught_up(fresh)` before it answers, with a quarter of its deadline, and
+  Dagda's contract says a fresh query waits for this node to catch up by its
+  deadline. So the test now waits, after the heal, for node 2's own fresh
+  `caught_up` (25 s) before it expects the change. If node 2 still does not
+  catch up, the cause is in Dagda (a rejoined member not brought up to date)
+  and goes to Dagda's session as a question, not a stopgap here. Waiting for
+  neptune's cores to run it once. Then `add.py . code`, the green run, the
+  guards (step 4 below).
+- Sent 2026-12-13: Tir Admin has the scopes and what blocks the real API; the
+  coordinator has the 0.8.5 acknowledgement and the state of the change.
 - Dagda 0.8.5 is on apt (the coordinator, 2026-12-13): repin after the tenant
   change, with a fresh build tree. The large-tenant count still waits for a later Dagda.
 - Tom, 2026-12-13, Aonbharr's Tir Admin plugin (passed on by Tir Admin,
@@ -27,9 +36,9 @@ push as required). All feature code is still uncommitted on
   tenant change keeps first call. Read and write, standalone and as a plugin,
   on `tir-admin-ui` 0.1.6 (`../tir-admin/docs/plugins.md`; worked example
   `../tir-admin/spike/service/`; Lugh's dashboard on its develop worktree).
-  Scopes `aonbharr:read` and `aonbharr:admin`, to be sent to Tir Admin. CLAUDE.md's
-  `@lugh/admin-ui` line and the specification's are to be changed to that, in a
-  records commit (Tom's yes). The API behind it (Lugh tokens, scopes per route,
+  Scopes `aonbharr:read` and `aonbharr:admin` (sent). CLAUDE.md's
+  `@lugh/admin-ui` line and the specification's are changed to that (Tom's yes;
+  the specification's in the next records commit). The API behind it (Lugh tokens, scopes per route,
   CORS from Dannan 0.16.0, a tenant API in place of the command) does not exist
   yet: screens are built against stand-ins.
 
