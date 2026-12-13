@@ -690,6 +690,57 @@ past 8 KiB together refused by `encode()`, `decode_tenant()` and the command; a
 base that is behind its peers; a second change left while the first is
 applied; a change's age in the log.
 
+## Response headers by name
+
+Tom, 2026-12-13: keep the ten, and let a tenant add other response headers by
+name, with a refusal list for those that would break HTTP. This replaces the
+headers of record format 2 and the header fields of change format 1.
+
+**The tenant record, format 3.** Format 2 with the headers field changed;
+format 2 is then refused (no tenant exists outside the tests).
+
+| Field | Encoding | Meaning |
+|---|---|---|
+| headers | u16 count; each: string name 1 to 64, string value 1 to 4096 | Response headers by name, ascending by name, without repeats. Names and values past 8 KiB together are refused. |
+
+- A name is an RFC 9110 5.1 token in lower case (field names are compared
+  without case; HTTP/2 and 3 send them in lower case). The commands take any
+  case and store lower case.
+- The value rule is the one above: printable ASCII, no space at either end;
+  `x-content-type-options` is `nosniff` alone.
+- Refused, because HTTP, Aonbharr or Dannan answer for them, or because they
+  would change how the answer is framed, cached, validated, redirected or
+  authorised: `accept-ranges`, `age`, `allow`, `alt-svc`, `alt-used`,
+  `authorization`, `cache-control`, `connection`, `content-disposition`,
+  `content-encoding`, `content-language`, `content-length`,
+  `content-location`, `content-md5`, `content-range`, `content-type`,
+  `content-digest`, `cookie`, `date`, `digest`, `etag`, `expect`, `expires`,
+  `host`, `http2-settings`, `keep-alive`, `last-modified`, `location`,
+  `pragma`, `range`, `repr-digest`, `retry-after`, `server`, `set-cookie`,
+  `set-cookie2`, `te`, `trailer`, `transfer-encoding`, `upgrade`, `vary`,
+  `want-content-digest`, `want-digest`, `want-repr-digest`,
+  `www-authenticate`; and every name beginning `proxy-`,
+  `access-control-` (CORS is Dannan's) or `sec-`. Anything else is the
+  tenant's, and what it says is the browser's to judge.
+
+**The change, format 2.** Format 1 with the header fields replaced by one
+field, 16: u16 count; each a name and a value as in the record, ascending by
+name, without repeats; an empty value takes the header away. Fields past 16
+are refused, and so is format 1.
+
+**The commands** keep one setting for each of the ten (`tenant.<name>`, `_`
+for `-`) and gain `tenant.headers`: a list of `Name: value`, from YAML or the
+repeated flag `--tenant-headers`, never from a variable (a value may hold a
+comma or a space). `Name:` alone takes the header away in `set-tenant`. A
+name given twice, or both by its own setting and in the list, is refused.
+
+**Proofs**, each a test first: a name of any token carried and served; each
+refused name refused by `encode()`, `decode_tenant()`, the change and the
+command; upper case, a non-token byte and a 65-byte name refused; names out of
+order or repeated; the bound together; the change field round trips, takes a
+header away and refuses format 1; the list setting, its refusals and the
+clash with a header's own setting.
+
 ## Decided by Tom (2026-12-07)
 
 1. **Index documents as the common servers do**: the per-tenant index

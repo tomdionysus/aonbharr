@@ -51,9 +51,20 @@ In progress, in order:
    `2870006`). The shared Overview replaces ours when
    tir-admin-ui tags it. Its tests, against a stand-in from its OpenAPI, are
    to come.
-4. Free header names per tenant (Tom's answer below), designed and tested
-   first, its own commit; then path put and the upload's second try, its own
-   commit. Both on the branch until the merge.
+4. **Free header names per tenant** (in progress): the design is in the
+   namespace note, "Response headers by name" (record format 3, change format
+   2, `tenant.headers` as `Name: value`, the refusal list). Done:
+   `names_tenant_test.cpp` rewritten for it (not built yet). Next: the change's
+   tests, settings' tests, then the code (`tenant.{h,cpp}`: `TenantHeader.name`
+   a lower-case string, `is_tenant_header_name`, `header_name_max_bytes` 64,
+   `security_headers` as names; `tenant_change`, both fuzzers, `node/settings`,
+   `serve/request.cpp:68`, the tests that name `SecurityHeader`, dashboard
+   `api.ts`/`screens.tsx`/`standin.ts`, README, LLMS.yaml); run red then green
+   on a node; its own commit. Then path put and the upload's second try, its
+   own commit. Both on the branch until the merge.
+   - `feature/single-page-app` is on GitHub and on the forge at `7b921ce`
+     (the coordinator's slot; history scrubbed of held Dagda text first, code
+     identical). The forge hold stands otherwise.
 5. Dannan 0.15.0, then our repin, the listeners, the loopback plain-HTTP
    relaxation and the admin API behind a refuse-all credential check
    (Decisions, "The admin API is the common shape"). Then one Macha node by
