@@ -26,6 +26,11 @@ In progress, in order:
 4. **Serve on Dannan 0.15.0** (Tom, 2026-12-13, "Serve on 0.15"): repin to
    Dannan 0.15.0 with Dagda 0.9.0, the Dagda released on it (the
    coordinator: no Dagda release comes before it; no date yet),
+   developed first against a development Dagda (Tom, 2026-12-13, "Build dev
+   Dagda now"): the commit Dagda names once its 0.15 step is on its develop,
+   built read-only into `/home/tom/aonbharr/build-dev/prefix` on venus, where
+   the Dannan 0.15.0 debs are already unpacked (nothing installed
+   system-wide; never shipped). Only the final pin waits for 0.9.0;
    then, in order: the listeners (`feature/listeners`, brought to 0.15.0's
    `TlsTuning`), loopback plain HTTP, the admin API behind a refuse-all check,
    `stand_down`, the full gate (release and one `-fsigned-char` run), the
