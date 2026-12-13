@@ -8,8 +8,7 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 Tom, directly (2026-12-13): carry on autonomously, commit and push as
 required, ask interactively. On `feature/single-page-app` (pushed to GitHub
-as a backup; `develop` at `134c430` waits for Dagda's mend; the forge hold
-stands): the dashboard, the tenant change, the add, the Dagda 0.8.5 repin and
+and the forge at `040bbf0`; `develop` at `134c430` waits for Dagda's mend): the dashboard, the tenant change, the add, the Dagda 0.8.5 repin and
 response headers by name are committed.
 
 In progress, in order:
@@ -34,7 +33,7 @@ In progress, in order:
    Overview replaces ours when tir-admin-ui tags it.
 
 Waiting: Dagda (the four cases' mend; 0.9.0 on Dannan 0.16.0); Dannan
-(0.16.0); the coordinator (a forge slot; a yes for any version step); Tir
+(0.16.0); the coordinator (a yes for any version step); Tir
 Admin (told when the listeners are merged and packaged; its `admin-api.md`
 wording for the browser fallbacks).
 
@@ -144,8 +143,7 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
      - this gate also runs the suite once built with `-fsigned-char`;
      - then the release and clang steps, `ci.sh check`, the commits (tenant
        record, fallback, headers, Cache-Control, the change, the documents),
-       the merge into `develop`, the push to `origin`. **Nothing to the forge**
-       until the coordinator says its live swap is finished; then push there.
+       the merge into `develop`, the push to `origin` and the forge.
      - Not proven: a file replaced between the intake's last look and its removal;
        the tests of the parts written together with their code were not each
        watched failing.
@@ -348,7 +346,9 @@ keyed hash. Outside origins and S3 clients (SigV4, HMAC) are external.
   minute; nothing was asked of Dagda. Why: time is stepped, never slept,
   and an 11-minute case taxes every suite run.
 - **Pushing.** Once the full suite passes, merge into `develop` and push to
-  GitHub; then ask the coordinator for a forge slot.
+  GitHub and the forge alike. There is no forge hold: the coordinator,
+  2026-12-13, said it had made it up and never had it from Tom; the forge is
+  a carbon copy of everything.
 
 ### The admin API is the common shape (2026-12-13)
 
