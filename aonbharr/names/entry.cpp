@@ -36,7 +36,7 @@ bool field_text(std::string_view value, bool spaces) {
   return true;
 }
 
-// Every rule format 1 sets on an entry's values; the decoder checks the same after reading.
+// Every rule format 2 sets on an entry's values; the decoder checks the same after reading.
 void check(const Entry& entry) {
   if (!id_width(entry.content.id.size())) throw BadEntry("entry: a content id of neither 32 nor 48 bytes");
   if (!field_text(entry.media_type, true)) throw BadEntry("entry: a media type that is empty, too long, or not field text");
@@ -46,6 +46,7 @@ void check(const Entry& entry) {
   if (cache.inherit && (cache.no_store || cache.no_cache || cache.immutable || cache.max_age)) throw BadEntry("entry: a cache policy that inherits and sets");
   if (entry.gzip && entry.gzip->id.size() != entry.content.id.size()) throw BadEntry("entry: a gzip id of another width than the content's");
   if (!field_text(entry.principal, false)) throw BadEntry("entry: a principal that is empty, too long, or not visible text");
+  if (entry.upload == UploadId{}) throw BadEntry("entry: no upload id");
 }
 
 void write_representation(dannan::net::Writer& out, const Representation& representation) {
@@ -103,6 +104,7 @@ dannan::net::Bytes encode(const Entry& entry) {
   out.u8(entry.gzip ? 1 : 0);
   if (entry.gzip) write_representation(out, *entry.gzip);
   out.string(entry.principal);
+  out.fixed(entry.upload);
   return out.take();
 }
 
@@ -124,6 +126,7 @@ Entry decode_entry(std::span<const uint8_t> bytes) {
     if (gzip > 1) throw BadEntry("entry: an unknown gzip marker");
     if (gzip == 1) entry.gzip = read_representation(in);
     entry.principal = in.string(entry_text_max_bytes);
+    entry.upload = in.fixed<16>();
     in.finish();
   } catch (const dannan::net::DecodeError& error) {
     throw BadEntry(std::string("entry: ") + error.what());

@@ -70,7 +70,7 @@ RFC 9110 4.2.3):
 The normaliser is a parser of untrusted input: bounded, a table test
 from RFC 3986's examples, and a fuzz target.
 
-## The entry, format 1
+## The entry, format 2
 
 Encoded with Dannan's `net::Writer` and read with `net::Reader` (bounded
 strings, `finish()` refusing trailing bytes), as Dagda's own registers
@@ -79,7 +79,7 @@ are. The value is at most about 1 KiB; the decoder refuses anything over
 
 | Field | Encoding | Meaning |
 |---|---|---|
-| format | u8 = 1 | Any other value is refused. |
+| format | u8 = 2 | Any other value is refused. |
 | kind | u8 | 1: one object. 2: a large object (G1), refused until G1 lands. |
 | content | bytes, 32 or 48 | The Dagda object id (or G1's root); also the register's only ref, or first of two. |
 | length | u64 | The representation's length in bytes. |
@@ -90,6 +90,10 @@ are. The value is at most about 1 KiB; the decoder refuses anything over
 | cache | u8 flags, u32 | Flags: 0x01 inherit the tenant's (alone, nothing else set), 0x02 `no-store`, 0x04 `no-cache`, 0x08 `immutable`, 0x10 `max-age` given; any other bit refused. Then `max-age` seconds, 0 when not given. |
 | gzip | u8 0 or 1; then bytes, u64, raw 32 | A stored gzip representation (spec 5.2, 5.3): object id (the content id's width), length, SHA-256; its id the second ref. Absent in Step 2. |
 | principal | string, 1 to 255 | Who uploaded it, for the access log and Status; visible ASCII only. |
+| upload | raw 16 | The upload that wrote it, drawn at random for each; never all zero. What tells an upload's own record from another's of equal content. |
+
+Format 1 had no upload id and is refused: no entry exists outside the
+tests.
 
 Each entry has exactly one encoding: `encode()` refuses what `decode()`
 would, and the fuzz target checks that whatever decodes re-encodes to the
@@ -106,6 +110,18 @@ same bytes.
 - The codec is plain code in `aonbharr/names/` (one namespace per
   directory): `encode(const Entry&)` and `decode(span)` with a table test
   of the byte layout, round trips, every refusal, and a fuzz target.
+
+**Writes.** A put is committed on condition that its path is still at the
+version the namespace read, or still holds nothing. Where another's write
+came first, the path is read again and the put tried again, at most 3 times,
+and then refused as unavailable (503) with nothing written. So what a put
+answers, a new path or one replaced, and the tenant's count of paths are
+those of the commit that was made, not of a read before it. A DELETE carries
+no condition: it says that the path shall hold nothing, whatever it held.
+
+The condition is judged on the node's own view, so the bound on a tenant's
+paths is exact for the puts of one node and approximate across nodes: puts
+made on several nodes at once may pass it by as many as were under way.
 
 ## The tenant record, format 1
 
@@ -180,10 +196,12 @@ checks it.
     times, whatever its `why`: 0.8.2 has no typed reason (Dagda plans
     one), and text is never matched. Writing the same bytes twice is
     harmless. When `mutation.stopped` is true, or we are stopping, give up.
-  - Dagda suggests a condition on the put, so that a retry can tell that
-    the first landed. Not taken: writes are last writer wins, the retry
-    puts the same entry, and the upload is unanswered until one finishes,
-    so a later stamp for it is as right as the first.
+  - A commit that did not finish may have landed all the same, so the
+    second try carries the condition of the first: the version the path
+    held when the first was judged, or none. Where the path has changed
+    since, nothing is written. The upload is answered as made only if the
+    record found carries its own upload id; equal content is not enough.
+    Anything else found, a DELETE included, is a 503 and stays as it is.
   - A commit may be accepted with fewer copies than the write named, when
     a holder has gone down since; repair restores them. The answer gives
     the write's evidence as the write's, not as a count at the commit.
@@ -259,7 +277,7 @@ checks it.
     (law 4). The uploads behind them wait in order, on disk and within the
     spool's bounds, and one that waited past its deadline is a 503.
   - The answer is 201 for a new path and 200 for one replaced, which the
-    namespace's put reports as it reads the path first, with the ETag
+    namespace's put reports as its commit found the path, with the ETag
     and a JSON body: path, length, SHA-256, the entry's version, and the
     copies the write reports.
 - **Delete**: a remove of the key; its evidence is the answer, a 200 whether
@@ -572,7 +590,7 @@ record. Format 1 is then refused: no tenant exists outside the tests.
 | fallback except | u16 count, strings at most 1024 | Path prefixes the fallback leaves at 404, in normal form, ascending, without repeats; matched as a scope is. None unless there is a fallback. |
 | headers | u8 count; each: u8 name, string 1 to 4096 | Security headers, by code, ascending, without repeats. An unknown code is refused, and so are names and values past 8 KiB together. |
 
-The entry stays at format 1.
+The entry is not changed by these.
 
 **The fallback** comes last in a lookup:
 
