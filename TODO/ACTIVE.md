@@ -16,13 +16,38 @@ Dannan 0.14.2 and Dagda 0.8.5 (0.8.2 on `develop`).
 
 In progress, in order:
 
-1. **The capability principle** (Tom, through the coordinator, 2026-12-13;
-   the text is `/Users/tom/devroot/lir-develop-cluster/docs/capability-principle.md`):
-   audit the plan, the designs and the code for every limit or missing
-   capability that exists only because of how we built things, and report
-   each to the coordinator with its cause and the layer that fixes it,
-   before fixing. In `CLAUDE.md` with Tom's yes (2026-12-13). Sent; the gaps
-   are listed below; 11 to 13 (ours) wait on the coordinator's word.
+1. **The capability gaps of ours, 11 to 13** (the coordinator, 2026-12-13,
+   Tom's word: "Fix 11, 12 and 13 now, red first"; the principle is in the
+   local `CLAUDE.md`; the reference, accepted: as capable as nginx for files,
+   RFC 9110 and 9111). The design, tests first and seen red:
+   - 11, the record bounds: `tenant_max_bytes` becomes Dagda's register value
+     bound (`dagda::heads::RegisterMap::value_max_bytes`, 64 KiB), and
+     `tenant_change_max_bytes` the same; `headers_max_bytes`,
+     `header_name_max_bytes` and `header_value_max_bytes` go (nginx has none;
+     only the record bounds them); `scope_max_bytes` and `index_max_bytes`
+     become `path_max_bytes`; `path_max_bytes` 8192, Dagda's tree key bound
+     (`heads/tree.h` `key_max_bytes`; Dannan's server head bound is
+     `header_bytes`, 16 KiB, an option); `entry_max_bytes` the register value
+     bound and `entry_text_max_bytes` 8192 (nginx's request line default);
+     `cache_control_max_bytes` and `digest_field_max_bytes` 8192 likewise.
+     Host and label bounds stay (DNS's own). The tests that pinned the old
+     numbers (`names_tenant_test.cpp` 140-145, 225, 237, 243, 254, 264, 266,
+     `BoundsTheHeadersTogether` at 276; the change, entry, route, digest and
+     listing tests that name them) are rewritten to the new bounds, never
+     deleted. The design note's tables and the README follow;
+   - 12, the tenant cap: `TenantLoaderOptions::tenants_max` (1000, a count)
+     becomes an operator setting bounding the set's bytes (`tenants.bytes`,
+     256 MiB by default), summed from each record's size in
+     `tenant_loader.cpp` 199 and 244; `KeepsTheEarlierSnapshotWhileOverItsBound`
+     (test 262) is moved to the byte bound;
+   - 13, chunked uploads: a body without `Content-Length` is spooled against
+     the spool's bounds and the tenant's `upload_max`, not refused with 411
+     (`serve/uploads.cpp`, the design note at 261);
+   - also ours: `UploadsOptions::writing_max` becomes an operator setting;
+     on `feature/listeners`, Dannan's `header_bytes` set to 32 KiB (nginx's
+     4 by 8 KiB) from a setting.
+   The dashboard was checked for token pasting (Tom's hard rule): none; the
+   standalone page uses the session cookie, the plugin the host's token.
 2. **The witness names behind and unheard** (`names/tenant_witness.cpp:104`),
    on 0.14.2 and 0.8.5. `dagda::CaughtUp` carries `behind`
    (`heads::BehindPeer`) and `unheard` (node ids), always both in full.
@@ -113,18 +138,18 @@ on one node (G9; P3.3 waits on it); the access log (D13).
 
 **Capability gaps** (the audit, sent to the coordinator 2026-12-13; the
 reference is a static origin and cache as capable as nginx, RFC 9110 and
-9111; none fixed until the coordinator answers):
+9111):
 
-- Dagda's: the largest file is one extent, upload and serving (G1); a
+- Waiting on Dagda (sent by the coordinator): the largest file is one extent, upload and serving (G1); a
   download holds its whole object in memory (G2, with Dannan's D3); at most
   4 uploads written at once per node, as a put takes the whole object; a
   tenant added or changed only with every member up (G3, G9); a new tenant's
   first count can restart under steady writes (a hold on a head); the tenant
   record bounded by the 64 KiB register value.
-- Dannan's: whole entries only, with no ranges or conditionals (D1 to D3); no
+- Waiting on Dannan (sent by the coordinator): whole entries only, with no ranges or conditionals (D1 to D3); no
   HTTP/2 (D8) or content coding; no access log (D13); browsers and D14 on
   0.16.0.
-- Ours, closable now: fixed constants that are not settings (the tenant
+- Ours, in hand (item 1): fixed constants that are not settings (the tenant
   record's 16 KiB, headers' 8 KiB together, a value's 4096 and a name's 64,
   the path's 4096, a scope's 1024, `writing_max`); at most 1000 tenants
   (`tenants_max`); uploads without `Content-Length` refused (411), where
