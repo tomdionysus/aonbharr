@@ -34,6 +34,8 @@ using dagda::store::ObjectId;
 constexpr const char* stopping = "the namespace is stopped";
 constexpr const char* not_open = "the tenant's paths are not open on this node";
 constexpr const char* too_late = "the deadline passed";
+// Of one put, while others write its path between its read and its commit.
+constexpr std::size_t commits_max = 3;
 
 // The objects an entry names, in the order its register names them. Throws BadEntry for an id that
 // is not Dagda's width.
@@ -496,6 +498,9 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
   struct Write {
     std::string tenant;
     RegisterOp op;
+    UploadId upload{};             // a put's
+    std::optional<PathBase> base;  // the first try's, for a put made again
+    std::size_t commits = 0;       // tried, each but the last refused by another's write
     TimePoint until;
     asio::any_io_executor executor;
     std::function<void(PathWrite)> done;
@@ -513,58 +518,105 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
 
   // On the strand, where the count is. A put reads its path first: a path already live takes no
   // place, and a new one takes it before its commit, so puts at once through this node cannot pass
-  // the bound together.
+  // the bound together. Its commit is conditioned on what was read, so what it was counted as is so.
+  //
+  // A put made again has to know whether its first try landed. Dagda runs a space's work in order and
+  // begins none that was answered late, so the head read here is past that try, and the view is moved
+  // to it: a register read alone answers from the view the last head read left.
   void write(const std::shared_ptr<Write>& asked) {
     if (is_stopped()) return refuse(asked, WriteOutcome::unavailable, stopping);
     const auto found = spaces.find(asked->tenant);
     if (found == spaces.end() || !found->second->followed || !found->second->state.readable) return refuse(asked, WriteOutcome::unavailable, not_open);
     const auto space = found->second;
-    if (asked->op.kind == RegisterOp::Kind::remove) return commit(space, asked, Path::removed);
+    if (asked->op.kind == RegisterOp::Kind::remove) return commit(space, asked, Path::removed, std::nullopt);
     if (!space->state.writable) return refuse(asked, WriteOutcome::unavailable, "the tenant's paths are still being counted");
+    if (!asked->base) return read_path(space, asked);
     const auto rest = left(asked->until);
     if (!rest) return refuse(asked, WriteOutcome::unavailable, too_late);
-    store.registers().get(*space->space, asked->op.key, *rest, strand,
-                          [core = shared_from_this(), space, asked, epoch = space->epoch](dagda::RegisterRead read) {
-                            if (core->is_stopped()) return refuse(asked, WriteOutcome::unavailable, stopping);
-                            if (space->epoch != epoch) return refuse(asked, WriteOutcome::unavailable, not_open);
-                            if (!read.finished) return refuse(asked, WriteOutcome::unavailable, std::move(read.why));
-                            const bool held = read.value && !read.value->tombstone;
-                            if (!held && space->count + space->admitted + space->landed.size() >= space->entries_max)
-                              return refuse(asked, WriteOutcome::full, "the tenant holds its " + std::to_string(space->entries_max) + " paths");
-                            core->commit(space, asked, held ? Path::replaced : Path::added);
-                          });
+    store.heads().read(*space->space, dagda::HeadRead::local, *rest, strand, [core = shared_from_this(), space, asked](dagda::HeadReadEvidence read) {
+      if (!read.finished) return refuse(asked, WriteOutcome::unavailable, std::move(read.why));
+      core->read_path(space, asked);
+    });
+  }
+
+  // A removed path's tombstone is asked for too: to a put made again it is a DELETE come between.
+  void read_path(const std::shared_ptr<Space>& space, const std::shared_ptr<Write>& asked) {
+    const auto rest = left(asked->until);
+    if (!rest) return refuse(asked, WriteOutcome::unavailable, too_late);
+    store.registers().get_register(*space->space, asked->op.key, *rest, strand,
+                                   [core = shared_from_this(), space, asked, epoch = space->epoch](dagda::RegisterRead read) {
+                                     if (!read.finished) return refuse(asked, WriteOutcome::unavailable, std::move(read.why));
+                                     core->put_over(space, asked, epoch, read.value);
+                                   });
+  }
+
+  // The put, over what its path holds.
+  void put_over(const std::shared_ptr<Space>& space, const std::shared_ptr<Write>& asked, uint64_t epoch, const std::optional<Register>& held) {
+    if (is_stopped()) return refuse(asked, WriteOutcome::unavailable, stopping);
+    if (space->epoch != epoch) return refuse(asked, WriteOutcome::unavailable, not_open);
+    PathBase base;
+    base.live = held && !held->tombstone;
+    if (held) base.version = held->version();
+    if (asked->base && asked->base->version != base.version) return settle(asked, held);
+    if (!base.live && space->count + space->admitted + space->landed.size() >= space->entries_max)
+      return refuse(asked, WriteOutcome::full, "the tenant holds its " + std::to_string(space->entries_max) + " paths");
+    asked->op.expect = base.version ? dagda::heads::RegisterExpect::at(*base.version) : dagda::heads::RegisterExpect::absent();
+    commit(space, asked, base.live ? Path::replaced : Path::added, base);
+  }
+
+  // A put made again finds its path written since its first try: by that try, or by another.
+  static void settle(const std::shared_ptr<Write>& asked, const std::optional<Register>& held) {
+    if (!held || held->tombstone || !is_of(asked->upload, *held))
+      return refuse(asked, WriteOutcome::unavailable, "the path was written by another after this upload's first try");
+    PathWrite out;
+    out.outcome = WriteOutcome::committed;
+    out.version = held->version();
+    out.replaced = asked->base->live;
+    out.base = asked->base;
+    answer(asked, std::move(out));
+  }
+  static bool is_of(const UploadId& upload, const Register& held) {
+    try {
+      return entry_of(held).upload == upload;
+    } catch (const BadEntry&) {
+      return false;
+    }
   }
 
   // What a write does to its path, as the read before it found it.
   enum class Path : uint8_t { added, replaced, removed };
 
-  void commit(const std::shared_ptr<Space>& space, const std::shared_ptr<Write>& asked, Path does) {
+  void commit(const std::shared_ptr<Space>& space, const std::shared_ptr<Write>& asked, Path does, std::optional<PathBase> base) {
     const bool takes_place = does == Path::added;
     const auto rest = left(asked->until);
     if (!rest) return refuse(asked, WriteOutcome::unavailable, too_late);
     if (takes_place) ++space->admitted;
-    const auto key = asked->op.key;
-    store.registers().commit(*space->space, {std::move(asked->op)}, *rest, strand,
-                             [space, asked, key, does, takes_place, epoch = space->epoch](dagda::RegisterEvidence made) {
+    ++asked->commits;
+    store.registers().commit(*space->space, {asked->op}, *rest, strand,
+                             [core = shared_from_this(), space, asked, does, takes_place, base, epoch = space->epoch](dagda::RegisterEvidence made) {
                                if (takes_place && space->epoch == epoch) {
                                  --space->admitted;
                                  // Its place is held until a count takes it in.
                                  if (made.mutation.outcome && made.mutation.outcome->record.generation > space->counted.generation)
                                    space->landed.push_back(made.mutation.outcome->record.generation);
                                }
+                               if (made.conflict) {
+                                 if (asked->commits < commits_max) return core->put_over(space, asked, epoch, made.found);
+                                 return refuse(asked, WriteOutcome::unavailable, "the path was written by others at each of this put's tries");
+                               }
                                PathWrite out;
                                out.outcome = made.mutation.finished ? WriteOutcome::committed : WriteOutcome::unfinished;
                                out.replaced = made.mutation.finished && does == Path::replaced;
+                               out.base = base;
                                out.why = made.mutation.why;
-                               if (const auto version = made.written.find(key); version != made.written.end()) out.version = version->second;
+                               if (const auto version = made.written.find(asked->op.key); version != made.written.end()) out.version = version->second;
                                out.evidence = std::move(made.mutation);
                                answer(asked, std::move(out));
                              });
   }
 
-  void begin(const std::string& tenant, RegisterOp op, asio::any_io_executor executor, std::function<void(PathWrite)> done) {
-    auto asked = std::make_shared<Write>(Write{tenant, std::move(op), time.now() + options.deadline, std::move(executor), std::move(done)});
-    asio::post(strand, [core = shared_from_this(), asked = std::move(asked)] { core->write(asked); });
+  void begin(Write write) {
+    asio::post(strand, [core = shared_from_this(), asked = std::make_shared<Write>(std::move(write))] { core->write(asked); });
   }
 };
 
@@ -610,15 +662,16 @@ void Namespace::lookup(const std::string& tenant, const std::string& path, asio:
   _core->look_up(std::move(asked), Core::Step::first);
 }
 
-void Namespace::put(const std::string& tenant, const std::string& path, const Entry& entry, asio::any_io_executor executor,
+void Namespace::put(const std::string& tenant, const std::string& path, const Entry& entry, std::optional<PathBase> base, asio::any_io_executor executor,
                     std::function<void(PathWrite)> done) {
   const auto value = encode(entry);
   auto op = RegisterOp::put(path, dagda::store::Bytes(value.begin(), value.end()), objects_of(entry));
-  _core->begin(tenant, std::move(op), std::move(executor), std::move(done));
+  _core->begin(Core::Write{tenant, std::move(op), entry.upload, base, 0, _core->time.now() + _core->options.deadline, std::move(executor), std::move(done)});
 }
 
 void Namespace::remove(const std::string& tenant, const std::string& path, asio::any_io_executor executor, std::function<void(PathWrite)> done) {
-  _core->begin(tenant, RegisterOp::remove(path), std::move(executor), std::move(done));
+  _core->begin(
+      Core::Write{tenant, RegisterOp::remove(path), {}, std::nullopt, 0, _core->time.now() + _core->options.deadline, std::move(executor), std::move(done)});
 }
 
 void Namespace::list(const std::string& tenant, const std::string& prefix, dannan::sched::Cursor<std::string> from, asio::any_io_executor executor,

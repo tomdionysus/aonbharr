@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -28,6 +29,7 @@
 #include "aonbharr/names/namespace.h"
 #include "dagda/context.h"
 #include "dagda/test/fixtures/sim_nodes.h"
+#include "dannan/contract/time_source.h"
 #include "dannan/status/log.h"
 #include "dannan/test/fixtures/stepped_time.h"
 
@@ -76,6 +78,33 @@ inline std::shared_ptr<const Tenants> tenants(std::vector<std::pair<std::string,
   return out;
 }
 
+// The time it is given, telling a test of each reading before it is answered. The namespace reads it
+// once as a put is asked, once before the put reads its path, and once before each commit it hands to
+// the store, so what a test does at a reading comes between two of a put's steps, with no race.
+class ToldTime final : public dannan::contract::TimeSource {
+ public:
+  explicit ToldTime(const dannan::contract::TimeSource& of) : _of(of) {}
+
+  // The readings from now on, counted from 1; none told for an empty one.
+  void tell(std::function<void(std::size_t)> reader) {
+    _reader = std::move(reader);
+    _readings = 0;
+  }
+  dannan::contract::TimePoint now() const noexcept override {
+    if (_reader) _reader(++_readings);
+    return _of.now();
+  }
+  std::chrono::milliseconds wake_within(std::chrono::milliseconds remaining) const noexcept override { return _of.wake_within(remaining); }
+  uint64_t watch(std::function<void()> moved) const override { return _of.watch(std::move(moved)); }
+  void unwatch(uint64_t id) const noexcept override { _of.unwatch(id); }
+
+ private:
+  const dannan::contract::TimeSource& _of;
+  std::function<void(std::size_t)> _reader;
+  mutable std::size_t _readings = 0;
+};
+inline constexpr std::size_t commit_reading = 3;  // the first commit's, of a put asked for once
+
 // A cluster of `size` simulated stores and a namespace on node 0, following nobody yet.
 class PathsCluster {
  public:
@@ -83,7 +112,7 @@ class PathsCluster {
     nodes.start_all();
     EXPECT_TRUE(dagda::test::run_paced(world, [&] { return everyone_knows_everyone(nodes); }));
     names =
-        std::make_unique<Namespace>(stores.api(0), world.io.get_executor(), time, dannan::status::ScopedLogger(dannan::status::null_sink(), "aonbharr.names"),
+        std::make_unique<Namespace>(stores.api(0), world.io.get_executor(), clock, dannan::status::ScopedLogger(dannan::status::null_sink(), "aonbharr.names"),
                                     options, [this](const std::map<std::string, SpaceState>& states) { told.push_back(states); });
   }
   ~PathsCluster() { names->stop(); }
@@ -136,12 +165,15 @@ class PathsCluster {
     out.length = text.size();
     return out;
   }
+  // As an upload would write it: each with an upload id of its own.
   Entry entry(std::string_view text, size_t node = 0) {
     Entry out;
     out.content = object(text, node);
     out.media_type = "text/plain";
     out.modified = 1'700'000'000;
     out.principal = "tester";
+    out.upload.fill(0x66);
+    out.upload[0] = ++entries_made;
     return out;
   }
 
@@ -150,8 +182,8 @@ class PathsCluster {
     EXPECT_TRUE(got) << "the lookup never answered";
     return got.value_or(Lookup{});
   }
-  PathWrite put(const std::string& tenant, const std::string& path, const Entry& value) {
-    const auto got = call<PathWrite>(world, [&](auto executor, auto done) { names->put(tenant, path, value, executor, done); });
+  PathWrite put(const std::string& tenant, const std::string& path, const Entry& value, std::optional<PathBase> base = std::nullopt) {
+    const auto got = call<PathWrite>(world, [&](auto executor, auto done) { names->put(tenant, path, value, base, executor, done); });
     EXPECT_TRUE(got) << "the put never answered";
     return got.value_or(PathWrite{});
   }
@@ -181,12 +213,35 @@ class PathsCluster {
     ASSERT_TRUE(written->mutation.finished) << written->mutation.why;
   }
 
+  // A commit handed to node 0's store and not waited for: it is made before whatever the store is
+  // asked next. The space is one open there.
+  using Queued = std::shared_ptr<std::optional<dagda::RegisterEvidence>>;
+  Queued queue(const dagda::heads::SpaceId& space, std::vector<RegisterOp> ops) {
+    auto made = std::make_shared<std::optional<dagda::RegisterEvidence>>();
+    stores.api(0).registers().commit(space, std::move(ops), deadline, world.io.get_executor(),
+                                     [made](dagda::RegisterEvidence evidence) { *made = std::move(evidence); });
+    return made;
+  }
+  bool was_made(const Queued& queued) {
+    return until([&] { return queued->has_value(); }) && (*queued)->mutation.finished;
+  }
+  // The space the namespace opened on node 0: a second open is refused, and names it.
+  dagda::heads::SpaceId space_of(const std::string& tenant) {
+    const auto opened = call<dagda::SpaceOpened>(world, [&](auto executor, auto done) {
+      stores.api(0).registers().open(paths_space(tenant), Context::Registers::defaults(), deadline, executor, done);
+    });
+    EXPECT_TRUE(opened);
+    return opened ? opened->space : dagda::heads::SpaceId{};
+  }
+
   dannan::test::SteppedTime time;  // first, as the stores' end runs the world, and what is left there may still wait on it
+  ToldTime clock{time};            // the namespace's
   World world;
   SimNodes nodes;
   dagda::test::SimStore stores;
   std::vector<std::map<std::string, SpaceState>> told;  // what the namespace's observer was told, in order
   std::unique_ptr<Namespace> names;
+  uint8_t entries_made = 0;
 };
 
 inline dagda::store::ObjectId id_of(const Representation& object) {

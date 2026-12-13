@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -29,6 +30,7 @@
 #include "aonbharr/serve/uploads.h"
 #include "aonbharr/test/fixtures/keys.h"
 #include "aonbharr/test/fixtures/uploading.h"
+#include "dagda/heads/spaces.h"
 #include "dannan/identity/crypto.h"
 #include "dannan/json/json.h"
 
@@ -45,6 +47,62 @@ std::string long_text(size_t size) {
   std::string out;
   for (size_t i = 0; out.size() < size; ++i) out += std::to_string(i) + ",";
   out.resize(size);
+  return out;
+}
+
+// Holds the thread that does every head space's work on node 0 from the moment the next put's
+// commit is about to be handed to it, so that commit is answered late and never begun. Let go at the
+// latest when this ends, as the store cannot stop before.
+class SpacesHeld {
+ public:
+  explicit SpacesHeld(Uploading& serving) : _serving(serving) {
+    _serving.cluster.clock.tell([this](std::size_t reading) {
+      if (reading != commit_reading) return;
+      _held = _serving.cluster.stores.node(0).spaces()->submit([until = _until] { until.wait(); });
+    });
+  }
+  ~SpacesHeld() {
+    _serving.cluster.clock.tell({});
+    let_go();
+  }
+  SpacesHeld(const SpacesHeld&) = delete;
+  SpacesHeld& operator=(const SpacesHeld&) = delete;
+
+  bool held() const { return _held; }
+  void let_go() {
+    if (!std::exchange(_gone, true)) _end.set_value();
+  }
+
+ private:
+  Uploading& _serving;
+  std::promise<void> _end;
+  const std::shared_future<void> _until = _end.get_future().share();
+  bool _held = false;
+  bool _gone = false;
+};
+
+// An upload of "hello" to /a whose first commit does not finish, `between` written to the path
+// before its second try reads it. The answer to it, none if it went otherwise.
+std::optional<Answer> tried_again(Uploading& serving, const std::function<std::vector<RegisterOp>()>& between) {
+  const auto space = serving.cluster.space_of("acme");
+  PathsCluster::Queued queued;
+  std::optional<Answer> out;
+  {
+    SpacesHeld spaces(serving);
+    const auto reading = serving.begin(serving.connect(), Uploading::head("/a", 5) + "hello");
+    EXPECT_TRUE(serving.cluster.until([&] { return serving.log->count(dannan::status::LogLevel::warn, "/a: try 1 of its commit did not finish") == 1; }));
+    EXPECT_TRUE(spaces.held());
+    queued = serving.cluster.queue(space, between());
+    spaces.let_go();
+    out = serving.finish(reading);
+  }
+  EXPECT_TRUE(serving.cluster.was_made(queued));
+  return out;
+}
+Served with_short_commits() {
+  Served out;
+  out.options.tries_max = 2;
+  out.paths.deadline = milliseconds(2000);
   return out;
 }
 
@@ -416,6 +474,42 @@ TEST(ServeUploads, AStopAnswersTheUploadsInFlightAndTakesNoMore) {
   EXPECT_EQ(serving.remove("/c").result_int(), 503u);
 }
 
+// "Writes": a commit that did not finish may have landed all the same. The second try finds its own
+// record by the upload's id, and undoes neither another's write nor a DELETE.
+TEST(ServeUploads, AnUploadWhoseFirstCommitLandedUnseenIsWrittenOnce) {
+  Uploading serving(with_short_commits());
+  ASSERT_SERVES(serving, "acme");
+  auto own = serving.cluster.entry("hello");
+  const auto made = tried_again(serving, [&] {
+    own.upload = serving.drawn;
+    return std::vector<RegisterOp>{put_op("/a", own)};
+  });
+  ASSERT_TRUE(made);
+  EXPECT_EQ(made->result_int(), 201u) << made->body();
+  const auto found = serving.cluster.lookup("acme", "/a");
+  EXPECT_EQ(found.entry, std::optional<Entry>(own)) << "written a second time";
+  EXPECT_EQ(text_at(object_of(*made).at("version").as_object(), "stamp"), std::to_string(found.version.stamp));
+}
+
+TEST(ServeUploads, AnUploadTriedAgainDoesNotUndoAnothersOfEqualContent) {
+  Uploading serving(with_short_commits());
+  ASSERT_SERVES(serving, "acme");
+  const auto others = serving.cluster.entry("hello");
+  const auto made = tried_again(serving, [&] { return std::vector<RegisterOp>{put_op("/a", others)}; });
+  ASSERT_TRUE(made);
+  EXPECT_EQ(made->result_int(), 503u) << made->body();
+  EXPECT_EQ(serving.cluster.lookup("acme", "/a").entry, std::optional<Entry>(others));
+}
+
+TEST(ServeUploads, AnUploadTriedAgainDoesNotUndoADelete) {
+  Uploading serving(with_short_commits());
+  ASSERT_SERVES(serving, "acme");
+  const auto made = tried_again(serving, [] { return std::vector<RegisterOp>{RegisterOp::remove("/a")}; });
+  ASSERT_TRUE(made);
+  EXPECT_EQ(made->result_int(), 503u) << made->body();
+  EXPECT_EQ(serving.cluster.lookup("acme", "/a").outcome, LookupOutcome::absent);
+}
+
 TEST(ServeUploads, ADeleteIsA200WithItsEvidenceEachTime) {
   Uploading serving;
   ASSERT_SERVES(serving, "acme");
@@ -446,7 +540,7 @@ TEST(ServeUploads, OptionsOutOfBoundsAreRefused) {
     change(options);
     Uploads(
         serving.cluster.stores.api(0), *serving.cluster.names, *serving.spool, [] { return nullptr; }, serving.cluster.world.io.get_executor(),
-        serving.cluster.time, serving.wall, dannan::status::ScopedLogger(serving.log, "aonbharr.uploads"), options);
+        serving.cluster.time, serving.wall, [] { return UploadId{}; }, dannan::status::ScopedLogger(serving.log, "aonbharr.uploads"), options);
   };
   EXPECT_THROW(make([](UploadsOptions& o) { o.extent_bytes = 0; }), std::invalid_argument);
   EXPECT_THROW(make([](UploadsOptions& o) { o.piece_bytes = 0; }), std::invalid_argument);

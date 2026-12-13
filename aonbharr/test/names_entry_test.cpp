@@ -5,7 +5,7 @@
 // Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 //
 
-// The namespace entry, format 1: TODO/2026-12-07-namespace-and-entries.md, "The entry, format 1",
+// The namespace entry, format 2: TODO/2026-12-07-namespace-and-entries.md, "The entry, format 2",
 // byte for byte; every value it does not define refused; one encoding for each entry. Cache-Control
 // directives are RFC 9111 5.2.2; the modified bound is RFC 9110 5.6.7's HTTP-date.
 
@@ -47,6 +47,7 @@ Entry sample() {
   entry.cache.immutable = true;
   entry.cache.max_age = 31536000;
   entry.principal = "key:deploy";
+  entry.upload.fill(0x66);
   return entry;
 }
 
@@ -54,9 +55,9 @@ Entry sample() {
 // modified and access.
 constexpr std::size_t cache_offset = 1 + 1 + (4 + 32) + 8 + 32 + (4 + 9) + 8 + 1;
 
-TEST(NamesEntry, LaysOutFormatOneAsTheDesignNoteSays) {
+TEST(NamesEntry, LaysOutFormatTwoAsTheDesignNoteSays) {
   const std::vector<std::pair<std::string, Bytes>> fields = {
-      {"format", {0x01}},
+      {"format", {0x02}},
       {"kind: one object", {0x01}},
       {"content id: u32 length, the id", concat({{0x00, 0x00, 0x00, 0x20}, repeat(32, 0x11)})},
       {"length: u64", {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x27, 0x10}},
@@ -68,6 +69,7 @@ TEST(NamesEntry, LaysOutFormatOneAsTheDesignNoteSays) {
       {"cache max-age: u32", {0x01, 0xE1, 0x33, 0x80}},
       {"gzip: absent", {0x00}},
       {"principal: u32 length, the text", concat({{0x00, 0x00, 0x00, 0x0A}, text("key:deploy")})},
+      {"upload id: raw 16", repeat(16, 0x66)},
   };
   Bytes expected;
   for (const auto& [name, bytes] : fields) expected.insert(expected.end(), bytes.begin(), bytes.end());
@@ -85,7 +87,8 @@ TEST(NamesEntry, LaysOutTheGzipRepresentation) {
                              {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0B, 0xB8},
                              repeat(32, 0x55),
                              {0x00, 0x00, 0x00, 0x0A},
-                             text("key:deploy")});
+                             text("key:deploy"),
+                             repeat(16, 0x66)});
   const Bytes encoded = encode(entry);
   ASSERT_GT(encoded.size(), cache_offset + 5);
   EXPECT_EQ(Bytes(encoded.begin() + cache_offset + 5, encoded.end()), tail);
@@ -139,9 +142,9 @@ TEST(NamesEntry, RoundTripsEverythingItCarries) {
   EXPECT_EQ(decode_entry(encode(least)), least);
 }
 
-// Every field written as raw values, so each can be set to what format 1 does not define.
+// Every field written as raw values, so each can be set to what format 2 does not define.
 struct Raw {
-  uint8_t format = 1;
+  uint8_t format = 2;
   uint8_t kind = 1;
   Bytes id = repeat(32, 0x11);
   uint64_t length = 10000;
@@ -154,6 +157,7 @@ struct Raw {
   uint8_t gzip = 0;
   Bytes gzip_id = repeat(32, 0x44);
   std::string principal = "key:deploy";
+  Bytes upload = repeat(16, 0x66);
   Bytes trailing;
 };
 
@@ -176,15 +180,17 @@ Bytes write(const Raw& raw) {
     out.raw(repeat(32, 0x55));
   }
   out.string(raw.principal);
+  out.raw(raw.upload);
   out.raw(raw.trailing);
   return out.take();
 }
 
-TEST(NamesEntry, RefusesWhatFormatOneDoesNotDefine) {
+TEST(NamesEntry, RefusesWhatFormatTwoDoesNotDefine) {
   ASSERT_EQ(decode_entry(write(Raw{})), sample());
   const std::vector<std::pair<std::string, std::function<void(Raw&)>>> refused = {
       {"format 0", [](Raw& r) { r.format = 0; }},
-      {"format 2", [](Raw& r) { r.format = 2; }},
+      {"format 1", [](Raw& r) { r.format = 1; }},
+      {"format 3", [](Raw& r) { r.format = 3; }},
       {"kind 0", [](Raw& r) { r.kind = 0; }},
       {"kind 2, a large object, until G1", [](Raw& r) { r.kind = 2; }},
       {"kind 3", [](Raw& r) { r.kind = 3; }},
@@ -213,6 +219,8 @@ TEST(NamesEntry, RefusesWhatFormatOneDoesNotDefine) {
       {"a 256-byte principal", [](Raw& r) { r.principal = std::string(256, 'p'); }},
       {"a space in the principal", [](Raw& r) { r.principal = "key deploy"; }},
       {"a control byte in the principal", [](Raw& r) { r.principal = "key:\ndeploy"; }},
+      {"an upload id of zeros", [](Raw& r) { r.upload = repeat(16, 0x00); }},
+      {"a 15-byte upload id", [](Raw& r) { r.upload = repeat(15, 0x66); }},
       {"a trailing byte", [](Raw& r) { r.trailing = {0x00}; }},
       {"past the bound", [](Raw& r) { r.trailing = repeat(entry_max_bytes, 0x00); }},
   };
@@ -246,6 +254,7 @@ TEST(NamesEntry, WritesNothingItCouldNotRead) {
       {"a gzip id of another width", [](Entry& e) { e.gzip = Representation{repeat(48, 0x44), 3000, {}}; }},
       {"no principal", [](Entry& e) { e.principal = ""; }},
       {"a space in the principal", [](Entry& e) { e.principal = "key deploy"; }},
+      {"an upload id of zeros", [](Entry& e) { e.upload = {}; }},
   };
   for (const auto& [name, mutate] : refused) {
     Entry entry = sample();

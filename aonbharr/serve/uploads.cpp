@@ -72,6 +72,7 @@ struct Upload {
   dannan::identity::Hash256 sha256;
   TimePoint until;  // no write or commit begins past it
   std::size_t tries = 0;
+  std::optional<names::PathBase> base;  // what the path held when a commit first did not finish
   dagda::store::WriteEvidence written;
 };
 using UploadPtr = std::shared_ptr<Upload>;
@@ -83,7 +84,8 @@ using UploadPtr = std::shared_ptr<Upload>;
 // the lock held, so that none is called once stop() has returned; no call waits on anything.
 struct Uploads::Core : std::enable_shared_from_this<Core> {
   Core(dagda::Context& context, names::Namespace& namespace_, Spool& spooled, CurrentTenants current, asio::any_io_executor on,
-       const dannan::contract::TimeSource& clock, const dannan::contract::WallClock& date, dannan::status::ScopedLogger logger, UploadsOptions given)
+       const dannan::contract::TimeSource& clock, const dannan::contract::WallClock& date, NewUploadId drawn, dannan::status::ScopedLogger logger,
+       UploadsOptions given)
       : store(context),
         names(namespace_),
         spool(spooled),
@@ -91,6 +93,7 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
         executor(std::move(on)),
         time(clock),
         wall(date),
+        new_id(std::move(drawn)),
         log(std::move(logger)),
         options(given) {
     if (options.extent_bytes == 0 || options.piece_bytes == 0 || options.writing_max == 0 || options.tries_max == 0)
@@ -106,6 +109,7 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
   const asio::any_io_executor executor;
   const dannan::contract::TimeSource& time;
   const dannan::contract::WallClock& wall;
+  const NewUploadId new_id;
   const dannan::status::ScopedLogger log;
   const UploadsOptions options;
   const std::shared_ptr<std::atomic_bool> cancelled = std::make_shared<std::atomic_bool>(false);  // every write's
@@ -191,6 +195,7 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
     if (!cache.refused.empty()) return reply.refuse(Status::bad_request, cache.refused);
     entry.cache = cache.policy.value_or(names::CachePolicy{.inherit = true});
     entry.principal = "key:" + asked->key;
+    entry.upload = new_id();
     if (types.size() > 1 || !is_media_type(entry.media_type)) return reply.refuse(Status::bad_request, "the Content-Type is not one media type");
     try {
       names::encode(entry);
@@ -389,7 +394,7 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
     upload->written = std::move(written);
     if (!left(*upload)) return late(upload);
     const bool begun = unless_stopped([&] {
-      names.put(upload->tenant, upload->path, upload->entry, executor,
+      names.put(upload->tenant, upload->path, upload->entry, upload->base, executor,
                 [self = shared_from_this(), upload](names::PathWrite made) { self->was_committed(upload, made); });
     });
     if (!begun) give_up(upload, Status::service_unavailable, stopping);
@@ -405,7 +410,10 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
       case WriteOutcome::full:
         return give_up(upload, Status::insufficient_storage, "the tenant holds all the paths it may");
       case WriteOutcome::unfinished:
-        // Whatever the reason, the object is written again first, so that the commit finds it.
+        // Whatever the reason, the object is written again first, so that the commit finds it. It may
+        // have landed all the same, so the next is held to what this one was conditioned on: a write or
+        // a DELETE since is not undone.
+        if (!upload->base) upload->base = made.base;
         log.warn(upload->path + ": try " + std::to_string(upload->tries) + " of its commit did not finish: " + made.why);
         if (!made.evidence.stopped && upload->tries < options.tries_max) return load(upload);
         return give_up(upload, Status::service_unavailable, not_stored);
@@ -460,8 +468,9 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
 };
 
 Uploads::Uploads(dagda::Context& store, names::Namespace& names, Spool& spool, CurrentTenants tenants, asio::any_io_executor executor,
-                 const dannan::contract::TimeSource& time, const dannan::contract::WallClock& wall, dannan::status::ScopedLogger log, UploadsOptions options)
-    : _core(std::make_shared<Core>(store, names, spool, std::move(tenants), std::move(executor), time, wall, std::move(log), options)) {}
+                 const dannan::contract::TimeSource& time, const dannan::contract::WallClock& wall, NewUploadId new_id, dannan::status::ScopedLogger log,
+                 UploadsOptions options)
+    : _core(std::make_shared<Core>(store, names, spool, std::move(tenants), std::move(executor), time, wall, std::move(new_id), std::move(log), options)) {}
 
 Uploads::~Uploads() { stop(); }
 

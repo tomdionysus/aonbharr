@@ -43,13 +43,14 @@ struct Served {
   size_t size = 1;
   uint64_t spool_principal = 2 << 20;
   uint64_t spool_overall = 4 << 20;
+  names::NamespaceOptions paths = {};
 };
 
 // Uploads and downloads of a cluster's namespace behind a real HTTP server, the spool on a simulated
 // disk.
 class Uploading : public HttpServing {
  public:
-  explicit Uploading(Served setup = {}) : HttpServing(setup.given, setup.size) {
+  explicit Uploading(Served setup = {}) : HttpServing(setup.given, setup.size, setup.paths) {
     const auto executor = cluster.world.io.get_executor();
     dannan::sched::WorkerPoolConfig config;
     config.threads = 3;
@@ -72,6 +73,11 @@ class Uploading : public HttpServing {
         cluster.stores.api(0), *cluster.names, [this] { return current; }, executor, dannan::status::ScopedLogger(log, "aonbharr.serve"), FilesOptions{});
     uploads = std::make_unique<Uploads>(
         cluster.stores.api(0), *cluster.names, *spool, [this] { return current; }, executor, cluster.time, wall,
+        [this] {
+          drawn.fill(0x77);
+          drawn[0] = ++draws;
+          return drawn;
+        },
         dannan::status::ScopedLogger(log, "aonbharr.uploads"), setup.options);
     dannan::http::Router router;
     files->add_routes(router);
@@ -113,6 +119,8 @@ class Uploading : public HttpServing {
   dannan::test::sim::Time time{cluster.world};
   dannan::test::sim::Disk disk{cluster.world.random};
   dannan::test::SteppedWall wall;
+  names::UploadId drawn{};  // the last upload's id
+  uint8_t draws = 0;
   dannan::sched::ClassGates gates{{}, {}, &time, [] { return 0.0; }};
   std::unique_ptr<dannan::sched::WorkerPool> pool;
   std::unique_ptr<Spool> spool;
