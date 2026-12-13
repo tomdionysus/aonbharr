@@ -79,8 +79,9 @@ the namespace, the command that adds a tenant and what takes its record up,
 all wired into the root, with what they say on the node's Status; GET and
 HEAD of a whole entry (`serve/files`), and uploads and deletes within one
 extent (`serve/uploads`), which the root does not construct yet (Decisions,
-"No listener until the root is complete"). Dannan 0.14.2 and Dagda 0.8.2 are
-linked as installed packages. `build/remote.sh` exits 0 on a failed build:
+"No listener until the root is complete"). Dannan 0.14.2 and Dagda 0.8.5 (on
+`feature/single-page-app`, not yet committed; 0.8.2 on `develop`) are linked
+as installed packages. `build/remote.sh` exits 0 on a failed build:
 read the log's `PASSED` line.
 
 Tom, directly (2026-12-10): carry on autonomously, commit and push as
@@ -140,42 +141,17 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
        - also in the tree since 2026-12-11, by `build/scratch/ask.py`: the
          intake on the witness, the root's wiring, the README, the command's
          message, and the intake's tests.
-       Steps, on neptune with 2 cores (release after each):
-       1. done: the red run, with the old intake (`intake-red3`,
-          2026-12-11): 63 of 66 pass; the three that fail are the three
-          expected (`ARetryComesUpToHalfItsWaitEarly`,
-          `AChangeOnTheCutOffSideIsNotMadeUntilTheClusterIsWhole`,
-          `AChangeIsNotMadeWhileOneMemberIsAway`);
-       2. the add on the same footing (Decisions, "Adding a tenant needs
-          every member"): written as `build/scratch/add.py <root>
-          tests|code|docs`; its tests are in the tree, its code and
-          documents only tried on a copy (`build/scratch/try/`). `docs` also puts this plan's
-          Decision, the README and the namespace note right, in the mend's
-          commit. Its forced tests: a member that was down with an old add
-          file; two adds of one id at once; a silent member named; a split
-          between the answers and the write; the cut-off node's add turned
-          round;
-       3. `ask.py .` and `add.py . tests` are applied in the tree and
-          formatted (`ci.sh check` 0, 108 sources). The first try stopped
-          at GCC's `-Wshadow` (a parameter `asked`, now `heard`); the
-          cores went to Ilmarinen. **Now**, when cores are had, the run
-          `intake-add-red` (same filter, `build/part.sh`): the add's
-          tests red on the old add (the six named `...NotAdded...`,
-          `OfTwoAddsOfOneIdAtOnceOneIsMade` and `AnAdd...`; any other
-          failure is a finding), the change's green. Then `add.py . code`
-          and the green run;
-       4. each forced order once more with its guard out
-          (`build/scratch/guard.py <guard> out|in`), to be seen red: the
-          lease (`AChangeWaitsForOneThatHasReadAndNotWritten`), the condition
-          on the write (`AChangeHeldPastItsLeaseDoesNotUndoAnothers`), the
-          second asking (`AChangeIsNotSaidToBeMadeUntilEveryMemberHoldsIt`),
-          the rosters' comparison (`AChangeIsNotMadeWhileTheRostersDiffer`),
-          the add's condition (`AnAddHeldPastItsLeaseDoesNotUndoAnothers`)
-          and its second asking
-          (`AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`).
-          `ChangesAtOnceOnTwoNodesAreBothMade` stays and says that it forces
-          nothing;
-       5. the red and green results and the list of files to the coordinator;
+       The steps and where they stand are "Resume here", item 1. Still to
+       do once the add's cases pass: each forced order once with its guard
+       out (`build/scratch/guard.py <guard> out|in`), seen red: the lease
+       (`AChangeWaitsForOneThatHasReadAndNotWritten`), the condition on the
+       write (`AChangeHeldPastItsLeaseDoesNotUndoAnothers`), the second
+       asking (`AChangeIsNotSaidToBeMadeUntilEveryMemberHoldsIt`), the
+       rosters' comparison (`AChangeIsNotMadeWhileTheRostersDiffer`), the
+       add's condition (`AnAddHeldPastItsLeaseDoesNotUndoAnothers`) and its
+       second asking (`AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`);
+       `ChangesAtOnceOnTwoNodesAreBothMade` stays and says it forces
+       nothing. Then the results and the list of files to the coordinator;
      - found by reading, not yet shown by a test: `Namespace::write` decides
        on a read whether a put takes a place under `entries_max`, and commits
        with no condition, so a delete between the two lets a tenant pass its
@@ -299,13 +275,10 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
   times. To measure when cores are free: how many paths a first count gets
   through in the time 256 history records take at a steady write rate. The
   number goes into the limit in the README.
-- Dannan 0.14.2 is on apt, both architectures. The nodes have 0.14.1
-  installed, shared by every session. Until they are
-  moved, a gate builds against 0.14.2 unpacked in our own directory:
-  `build/stack-prefix.sh <host-address> 0.14.2` under a claim, then
-  `AONBHARR_PREFIX=/home/tom/aonbharr/aonbharr/build/stack/usr
-  build/remote.sh ...`, with `build-ci/release` removed first on a node last
-  built without it.
+- Any free node, never a preferred one (Tom, through the coordinator,
+  2026-12-13), built cold where its tree is new; missing `-dev` packages are
+  installed by us. Jupiter has Dannan 0.14.2 and Dagda 0.8.5 installed;
+  neptune has Node for the dashboard.
 - The hosted x86-64 release job is in `ci.yml` (develop and main, beside the
   arm64 ones): `char` is signed there, and our pins are on apt for amd64. Its
   first result is read after the push that carries it. Our own code was read
@@ -387,8 +360,8 @@ links `libdannan-dev` and `libdagda-dev` at the pins by `find_package`;
 sanitized installs of the pinned tags into `build-ci/<step>-stack` until
 Dannan's and Dagda's sanitized packages reach apt.
 
-**From the dependency audit (2026-12-07).** The pin is Dagda 0.8.2
-(0.8.1 was never packaged), which carries the register-space collector, a claim
+**From the dependency audit (2026-12-07).** The pin was Dagda 0.8.2
+(0.8.1 was never packaged; 0.8.5 is being taken now), which carries the register-space collector, a claim
 taken before its commit surviving a pass included. Dagda's staged
 hold has no release and no settled shape yet; the upload does not wait
 for it, and wants it only to free what an abandoned upload wrote (G7). D1's default bound is
@@ -406,13 +379,13 @@ of its own, asked of Lugh with that step's design.
 suitable projects need to add plugin split and refactoring to their plan").
 Step 4 builds it from the start as a plugin that also runs standalone, on
 `tir-admin-ui` in place of `@lugh/admin-ui`: `../tir-admin/docs/plugins.md`
-and `../tir-admin-ui/docs/using.md`. `CLAUDE.md` and the specification still
-name `@lugh/admin-ui`; `CLAUDE.md` is Tom's to change.
+and `../tir-admin-ui/docs/using.md`. `CLAUDE.md` was changed to match with
+Tom's yes (2026-12-13); the specification still names `@lugh/admin-ui`.
 
 **L1 is out**: `lugh-dev` 0.8.0 is on apt for arm64, with `PathGrants`. It is
 Step 4's, with sign-in; the upload keys stay until then.
 
-**Open with Tom**: nothing.
+**Open with Tom**: nothing (his answers of 2026-12-13 are under Decisions).
 
 **Standing: the forge holds everything, and merged branches go** (Tom,
 2026-12-10, relayed by the coordinator): "ALL commits that exist on
@@ -437,6 +410,24 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+### Tom's answers of 2026-12-13
+
+- **Security headers.** The ten named headers stay, each set or turned off
+  per tenant, and a tenant may also add other response headers by name. A
+  refusal list keeps out those that would break HTTP (framing, connection
+  and caching fields the server owns). Why: "configurable per tenant" meant
+  more than values. Designed and tested first, its own commit, after the add.
+- **One Macha node, by hand, without asking again**, as soon as the
+  listeners pass their gate on Dannan 0.15.0; Tom is told the node and how
+  to reach it. Nothing packaged; the admin API refuses every request until
+  the 0.16.0 kit.
+- **The slow lease test is mended before the add is committed.** The
+  fixture gives Dagda's lease timing the stepped clock; if Dagda has no
+  seam for it, Dagda's session is asked. Why: time is stepped, never slept,
+  and an 11-minute case taxes every suite run.
+- **Pushing.** Once the full suite passes, merge into `develop` and push to
+  GitHub; then ask the coordinator for a forge slot.
 
 ### The admin API is the common shape (2026-12-13)
 
