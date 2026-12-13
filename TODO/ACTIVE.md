@@ -400,6 +400,19 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 
 ## Decisions
 
+### Post-quantum only where both ends are ours, in the next minor (2026-12-13)
+
+Tom, through the coordinator: "move all encryption that we control both ends
+of, and all certs we run, to PQE ASAP with minimal fallbacks, then retire the
+fallbacks." For Aonbharr this is the listeners' minor on Dannan 0.15.0: our
+listeners offer only X25519MLKEM768 and ML-DSA-65. Each fallback is a named
+relaxation with a refusing setting, a WARN on each use and a retirement step:
+the browsers' WebPKI ECDSA certificate (retired when a WebPKI CA issues ML-DSA
+that browsers accept), X25519 alone for browsers (retired when those we serve
+offer the hybrid), plain HTTP on loopback (retired when the proxy speaks our
+TLS). Node-to-node is Dannan's and comes with the repin; upload keys are a
+keyed hash. Outside origins and S3 clients (SigV4, HMAC) are external.
+
 ### Tom's answers of 2026-12-13
 
 - **Security headers.** The ten named headers stay, each set or turned off
