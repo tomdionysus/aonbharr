@@ -339,10 +339,12 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   coordinator, 2026-12-13, correcting a relay that had it backwards): "we
   only plan one minor version ahead." Leaving a feature out is a deliberate
   descope, proposed to the coordinator with its reason, who takes it to Tom.
-  Proposed (2026-12-13), waiting on Tom: what needs Dannan 0.16.0 (the browser
-  fallbacks with the dual listener and dannan-ca certificates, the admin kit's
-  real credential check, D14) leaves 0.1.0, so that 0.1.0 can release on
-  Dannan 0.15.0 and Dagda 0.9.0, as Tom's "Serve on 0.15" asks.
+  Settled (Tom's rule, through the coordinator, 2026-12-13: "if they need
+  functionality that isn't there, they hold. If they can build on 0.15.0,
+  they should, now."): the browser fallbacks (the dual listener, dannan-ca
+  certificates), the admin kit's real credential check and D14 wait for
+  Dannan 0.16.0; 0.1.0 releases on Dannan 0.15.0 with the rest, once Dagda
+  0.9.0 is out (later than first planned: its scope grew).
 - **A release only for new functionality or a need** (Tom, through the
   coordinator, 2026-12-13): "there should only ever be a release if we have
   new functionality or something needs it." Fixes alone wait for the next
