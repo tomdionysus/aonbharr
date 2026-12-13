@@ -22,7 +22,15 @@ In progress, in order:
      ours): `add_acme()` returned when the file went, before the add's round
      gave the lease back; the split that followed failed the release, whose
      warning took the streak's one WARN, and "did not answer" went to debug.
-     `add_acme()` now waits for the lease's zero holder too (not yet run).
+     `add_acme()` now waits for the lease's zero holder too. `add2` (jupiter,
+     the add's seven cases once): 2 of 7, and the cut-off case failed the same
+     way with that wait passing, so the lease was given back before the split
+     and that reading was wrong. What is known: on the cut-off side the round
+     ends with no failure of its own, the change is not written, and giving
+     back the lease (generation 4) fails for want of a majority; so the lease
+     was had on the side of one. Next: the case once with its whole log
+     printed, to see which step ends the round. The fixture's wait stays: the
+     file does go before the lease does.
    - Four cases wait on a change dagda-ee is making; the forced test is
      theirs, and no seam is asked of us. Not rerun (Tom's rule).
    - Next: run the cut-off case and the add's cases once; each guard out once
@@ -50,8 +58,19 @@ Findings: `NamesTenantIntakeOfThree.AChangeHeldPastItsLeaseDoesNotUndoAnothers`
 waits for Dagda's ten-minute lease in real time (661 s); time is to be
 stepped, and the missing seam is the lease's clock in the fixture.
 
-Waiting on Tom: whether the ten fixed security headers are what "configurable
-per tenant" meant; his yes for the Macha install. On Dagda: the four cases' mend. On the coordinator: the forge slot.
+Tom, by interactive answers (2026-12-13):
+- Security headers: keep the ten, and also let a tenant add other response
+  headers by name, with a refusal list for those that would break HTTP.
+  Designed and tested first; its own commit, after the add.
+- The Macha node: yes, install by hand on one as soon as the listeners pass
+  their gate, without asking again; tell him the node and how to reach it.
+- The slow lease test: fix it now, before the add is committed. The test
+  setup is to give Dagda's lease timing the stepped test clock; if Dagda has
+  no seam for that, ask Dagda's session for one.
+- Pushing: merge into `develop` and push to GitHub once the full suite
+  passes, then ask the coordinator for a forge slot.
+
+Waiting on Dagda: the four cases' mend. On the coordinator: the forge slot.
 
 **State.** Steps 0 and 1 are done. Of Step 2, done and gated (228 of 228,
 2026-12-11): the path normaliser, the fuzz harness, the entry and tenant
