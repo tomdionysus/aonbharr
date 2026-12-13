@@ -2,6 +2,37 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## The dashboard tested against a stand-in held to the contract (2026-12-13)
+
+`17f1152`. The stand-in (`dashboard/standin/standin.ts`) is a pure handler,
+request in and answer out, with its state, `uptime` and bearer tokens handed
+in and no Node types; `dashboard/standin/plugin.ts` adapts Vite's requests to
+it for `npm run dev`, where a request without a credential is the page's
+session. It answers as `../tir-admin/docs/admin-api.md` says: 401
+`unauthorized` with `WWW-Authenticate: Bearer realm="aonbharr"`, 403
+`forbidden`, `aonbharr:read` to read and `aonbharr:admin` to change; `/health`,
+`/ready` and `/api/v1/openapi.json`; lists sorted, filtered (by value, any of
+several, ranges) and searched whole, nulls last, listed values in their order,
+the id breaking ties, the cursor carrying the query and refused with another;
+If-Match 428 and 412 changing nothing; unknown fields, wrong kinds and bodies
+past 64 KiB refused; no-store on every answer.
+
+`aonbharr/admin/openapi.json` (OpenAPI 3.1, Manannan's layout) is the
+operations API in the common shape, and the daemon will be held to it.
+
+Gate, on venus (one core), Vitest 5.1.2 with Chromium through Playwright
+1.63.0, our vite 7 and TypeScript 5.9 kept (vitest 5 accepts them):
+
+- `tsc` clean; `npm test` once: 28 of 28 (the `contract` project 22 in Node,
+  the `screens` project 6 in Chromium); `npm run build` clean.
+- Written with the code, so each test was seen to bite by mutation, once
+  each: the contract tests went red on five stand-in mutations (the cursor's
+  query check removed, the Bearer challenge dropped, nulls sorted first, an
+  extra field in whoami, no-store dropped) and the screens tests on three
+  (Change offered without `aonbharr:admin`, a file's row opened as a
+  directory, a change sent with a fresh ETag instead of the one read).
+- `ci.sh check` 0 (108 sources).
+
 ## The header line is the operator's, bound where we store or key (2026-12-13)
 
 The coordinator's rule 3, accepted: nginx bounds a request line and each

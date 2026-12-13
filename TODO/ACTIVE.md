@@ -27,45 +27,17 @@ In progress, in order:
    2026-12-13). Both wait for the listeners, as nothing wires the uploads
    yet. LLMS.yaml is brought current and rationalised before any release
    (Tom's standing order, relayed 2026-12-13).
-2. **The dashboard's tests** against a stand-in checked by the contract
-   (`../tir-admin/docs/admin-api.md`, normative) and by our OpenAPI. The
-   shared Overview replaces ours when tir-admin-ui tags it: ask the
-   coordinator its version then. Design (from Lugh's `dashboard/` and Tir
-   Admin's `spike/e2e/apiShape.test.ts`, the stack's models):
-   - Vitest in browser mode, Chromium through Playwright, at tir-admin-ui's
-     versions (vitest and `@vitest/browser-playwright` 5.1.2,
-     `@testing-library/react` 16.3.3, Playwright 1.63.0, whose Chromium 1255
-     is already on saturn and neptune); our vite 7.3.8 and TypeScript 5.9
-     move to tir-admin-ui's (8.4.2, 7.0.2) only if vitest 5 needs it.
-     `npm install` and the runs happen on saturn or neptune, never the Mac;
-     the lock file comes back.
-   - The stand-in becomes a pure handler, `StandIn` (request in, answer
-     out, its own state, `uptime` and its tokens handed in), with no Node
-     types; the Vite plugin adapts Node's request to it for `npm run dev`
-     (where a request without a credential is the page's session), and
-     each test makes a fresh one and hands `AonbharrApi` a fetch that calls
-     it. No module state (the IoC rule).
-   - The stand-in is brought to the contract: bearer tokens with scopes
-     (401 `unauthorized` with `WWW-Authenticate: Bearer realm="aonbharr"`,
-     403 `forbidden`; read needs `aonbharr:read`, changes `aonbharr:admin`),
-     `/health`, `/ready`, `/api/v1/openapi.json`, and lists sorted, filtered
-     and searched whole (`sort`, `filter[f]`, `filter[f][gt..]`, `q`), the
-     cursor carrying them, refused when sent with others. CORS is Dannan's
-     kit's, and not in the stand-in.
-   - The contract file is `aonbharr/admin/openapi.json` (Manannan's
-     layout): the whole operations API in the common shape. The daemon
-     serves it once the admin routes are wired; until then `paths_api.cpp`
-     serves its own partial document. Found: the daemon's listing is the
-     older shape (`after`, `{tenant, under, paths, next}`, upload keys); it
-     moves to `cursor`, `limit` and `{items, next}` with the error table, a
-     daemon change, red first, after these tests.
-   - Tests: `standin.test.ts` (Node project), the stand-in by admin-api.md
-     and each answer by the OpenAPI's schema (a small validator written
-     here: type, required, properties, additionalProperties, items, enum,
-     `$ref`), and every route `AonbharrApi` calls named in the document;
-     `app/screens.test.tsx` (browser project): the Overview, the tenants,
-     adding one, a change refused as `changed` after another's, the Change
-     button only with `aonbharr:admin`, and the paths a directory at a time.
+2. **The daemon's listing in the common shape** (the dashboard's tests are
+   done: `COMPLETED.md`). `GET /api/v1/tenants/{tenant}/paths` in
+   `aonbharr/serve/paths_api.cpp` still answers the older shape (`after`,
+   `{tenant, under, paths, next}`, upload-key auth, its own embedded partial
+   document). It moves to `aonbharr/admin/openapi.json`: `cursor`, `limit`
+   cut to 1000, `{items, next}`, `sort`, `filter`, `q`, the error table and
+   the scopes, tests first and seen red. Its auth waits for Dannan 0.16.0's
+   admin kit (the verifier port); what does not is written now. The Tenants
+   screen still filters one page in the browser (`filterText`): it moves to
+   the service's `q` with tir-admin-ui's list screens, once tagged. The
+   shared Overview replaces ours when tir-admin-ui tags it.
 3. **The tenant change's guards**, once the add's cases pass: each forced
    order once with its guard out (`build/scratch/guard.py <guard> out|in`),
    seen red: the lease (`AChangeWaitsForOneThatHasReadAndNotWritten`), the
@@ -76,6 +48,14 @@ In progress, in order:
    asking (`AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`).
    `ChangesAtOnceOnTwoNodesAreBothMade` stays and says it forces nothing.
    Then the results and the files to the coordinator.
+
+Dannan's two-certificate listener landed on its develop (`aa420c14`, the
+coordinator, 2026-12-13): `listen::CertificatePaths` gains `classical_chain`
+and `classical_key` (ECDSA only), served only to clients that need it under
+the relaxation `ClassicalTls::certificate`, counted in
+`ListenerCounters::classical_certificates`; node settings
+`<name>.tls.classical_certificate` and `.classical_key`. `feature/listeners`
+designs against it; it still waits on Dagda 2b.
 
 Waiting on Dagda, in its order (no dates; it reports each step):
 
