@@ -2,6 +2,19 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+
+## 2026-12-13 handoff: the add, the 0.8.5 tree, the dashboard built
+
+- Moved to jupiter at the coordinator's word (no node preferred); the cold
+  tree there is on Dagda 0.8.5, so the repin went with it (uncommitted).
+- `away2`: the away case 0 of 1, node 2's fresh `caught_up` false with an empty
+  `why`. dagda-ee: within the contract, Dagda's to mend (an ask backing off
+  past the deadline after a heal). `away3`: passed, 5.3 s.
+- The add's code applied; `add-green` 71 of 76: four Dagda's, one ours
+  (`add_acme()` left before the lease was given back; mended, not yet run).
+- The dashboard built on neptune (typecheck clean, both builds, tir-admin-ui
+  0.1.6 at `8f73496`), committed `d09ab02`; Tir Admin mounted it in the console.
+
 ## 2026-12-11: the lock the hosted clang job could not see
 
 - `serve/uploads.cpp`: `receive()` and `whole()` take the upload's lock in

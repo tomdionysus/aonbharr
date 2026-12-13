@@ -1,87 +1,57 @@
 # Aonbharr - Active Work
 
-Last updated: 2026-12-11. `COMPLETED.md` is the record. The specification
+Last updated: 2026-12-13. `COMPLETED.md` is the record. The specification
 is [`2026-12-06-spec.md`](2026-12-06-spec.md); the asks of the other
 projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
 **Resumed** (Tom, directly, 2026-12-13: carry on autonomously, commit and
-push as required). All feature code is still uncommitted on
-`feature/single-page-app`.
+push as required; serving today waits for Dannan 0.15.0). On
+`feature/single-page-app`: the dashboard is committed (`d09ab02`); the tenant
+pieces, the add and the Dagda 0.8.5 repin are not. Nothing is pushed since
+`develop` at `134c430`; the forge hold stands.
 
-- The hang of 2026-12-11 is mended: the fixture's pool ran its work on the
-  world's thread, so a gate held the test itself; `hold_on_threads()` gives a
-  case that holds a step a pool with threads. `intake-add-red2` (neptune,
-  2026-12-13, `NamesTenant*:FuzzSmoke*`): 70 passed, 7 failed. Six are the add's
-  tests, red on the old add as expected. The seventh is a finding:
-  `NamesTenantIntakeOfThree.AChangeIsNotMadeWhileOneMemberIsAway`. After the
-  heal, node 2 does not join the change
-  within 30 s (`away1`, the reason now logged at debug on each later try and
-  shown by `told()`). Read so far: the witness already asks
-  `caught_up(fresh)` before it answers, with a quarter of its deadline, and
-  Dagda's contract says a fresh query waits for this node to catch up by its
-  deadline. So the test now waits, after the heal, for node 2's own fresh
-  `caught_up` (25 s) before it expects the change. If node 2 still does not
-  catch up, the cause is in Dagda (a rejoined member not brought up to date)
-  and goes to Dagda's session as a question, not a stopgap here. Waiting for
-  neptune's cores to run it once. Then `add.py . code`, the green run, the
-  guards (step 4 below).
-- The dashboard is written, not yet built: `dashboard/` (Lugh's layout), the
-  node, the tenants, one tenant changed in place by its ETag, adding one, and
-  a tenant's paths by the listing's cursor; standalone (`app/main.tsx`) and as
-  the plugin (`app/plugin.tsx`, the manifest from `vite.plugin.config.ts`).
-  `standin.ts` answers the API under `npm run dev`, in the common admin shape
-  every Tir service is to answer (the coordinator, 2026-12-13,
-  `../lir-develop-cluster/TODO/2026-12-13-admin-plugins.md`): `whoami`,
-  `cluster` and `node` alike everywhere; pages of `{items, next}` by
-  `?cursor=&limit=` with a ceiling; errors on Lugh's code table
-  (`invalid`, `not_found`, `duplicate`, `changed` 412, `if_match_required`
-  428, ...), our own only as `aonbharr.<code>`; a strong ETag on every read of
-  a tenant and If-Match required on every change; `Cache-Control: no-store`.
-  The first screen is an Overview from the three, until tir-admin-ui's shared
-  one replaces it.
-- What that asks of the server side, in order once Dannan 0.15.0 is linked:
-  the tenant API (`/api/v1/tenants`, `/api/v1/tenants/{id}`) in place of the
-  command; `whoami`, `cluster`, `node`, `/health` and `/ready`; the listing
-  moved from `under`/`after` and `{tenant, under, paths, next}` to
-  `?under=&cursor=&limit=` and `{items, next}`, with its errors on the code
-  table (tests first). Tom's ruling (passed on by the coordinator): auth is
-  always plugin-based and Lugh is only a plugin, so the API runs on Dannan's
-  minimal token adapter without Lugh; built on 0.15.0 now, moved to Dannan
-  0.16.0's kit (CORS, the auth ports, error writer, page writer, manifest
-  serving, health) when it comes, keeping none of ours.
-  Agreed with the coordinator, 2026-12-13: on 0.15.0 the routes, scopes and
-  tests are built against a credential-check interface the root fills in; no
-  token adapter and no CORS of ours. Until the kit lands the only real check
-  the root may wire refuses every request (401 or 403 on every route); the
-  fake that grants scopes lives in tests only. No build serves the admin API
-  open, and nothing with these routes is packaged or deployed before the move
-  to the kit. Tir Admin's `docs/admin-api.md` (tir-admin `1f3f79c`)
-  is the normative copy, and the dashboard and stand-in now follow it:
-  `whoami {subject, name|null, scopes}`, `cluster {id, items, next}` with
-  states up, down, joining and leaving, `node {id, version, uptime_s,
-  checks:[{name, ok, detail}]}`; a limit cut to a ceiling of at most 1000 and
-  400 when not a whole number from 1; unknown fields 400, a body past the
-  bound 413, no-store on every answer. Next: build on neptune (below). Next: on neptune, under a claim,
-  `npm install --save-exact github:tomdionysus/tir-admin-ui#0.1.6`, check the
-  lock's commit is `8f73496`, then typecheck and build; then its tests, and
-  tell Tir Admin where the build is. `part.sh` and `remote.sh` keep the
-  dashboard's `node_modules` and `build` out of their `--delete` sync.
-- Sent 2026-12-13: Tir Admin has the scopes and what blocks the real API; the
-  coordinator has the 0.8.5 acknowledgement and the state of the change.
-- Dagda 0.8.5 is on apt (the coordinator, 2026-12-13): repin after the tenant
-  change, with a fresh build tree. The large-tenant count still waits for a later Dagda.
-- Tom, 2026-12-13, Aonbharr's Tir Admin plugin (passed on by Tir Admin,
-  then answered here): build it now, in the gaps while cores are awaited; the
-  tenant change keeps first call. Read and write, standalone and as a plugin,
-  on `tir-admin-ui` 0.1.6 (`../tir-admin/docs/plugins.md`; worked example
-  `../tir-admin/spike/service/`; Lugh's dashboard on its develop worktree).
-  Scopes `aonbharr:read` and `aonbharr:admin` (sent). CLAUDE.md's
-  `@lugh/admin-ui` line and the specification's are changed to that (Tom's yes;
-  the specification's in the next records commit). The API behind it (Lugh tokens, scopes per route,
-  CORS from Dannan 0.16.0, a tenant API in place of the command) does not exist
-  yet: screens are built against stand-ins.
+In progress, in order:
+
+1. **The add** (the coordinator's ruling: every member answers, the change
+   lease first, an id never used again). Its code is applied, formatted and
+   checked. `add-green` (jupiter, cold tree on Dagda 0.8.5,
+   `NamesTenant*:FuzzSmoke*` less the away case): 71 of 76.
+   - `AChangeOnTheCutOffSideIsNotMadeUntilTheClusterIsWhole` (failed twice,
+     ours): `add_acme()` returned when the file went, before the add's round
+     gave the lease back; the split that followed failed the release, whose
+     warning took the streak's one WARN, and "did not answer" went to debug.
+     `add_acme()` now waits for the lease's zero holder too (not yet run).
+   - Four cases wait on a change dagda-ee is making; the forced test is
+     theirs, and no seam is asked of us. Not rerun (Tom's rule).
+   - Next: run the cut-off case and the add's cases once; each guard out once
+     (`build/scratch/guard.py`) and back in; `add.py . docs`; our witness to
+     name behind and unheard (`tenant_witness.cpp:104`) once Dagda answers.
+   - Then commit the tenant pieces (nothing of the add's old fault in pushed
+     text), then the repin on its own.
+2. **Dagda 0.8.5 repin** (uncommitted): CMake's EXACT pin and the README's apt
+   line; hosted CI follows through `ci.sh stack`, each library beside its
+   `-dev`. Dannan stays 0.14.2. The large-tenant count waits for a later Dagda.
+3. **The dashboard**: Tir Admin mounted it in the console (headless Chromium,
+   its content policy): right routes, bearer token, no errors. React Router is
+   aliased to its production module in both builds (`vite.shared.ts`,
+   uncommitted, to rebuild once). The shared Overview replaces ours when
+   tir-admin-ui tags it. Its tests, against a stand-in from its OpenAPI, are
+   to come.
+4. Path put and the upload's second try, its own commit; gates; merge into
+   `develop`; held-word check; push to origin; ask for a forge slot.
+5. Dannan 0.15.0, then our repin, the listeners, the loopback plain-HTTP
+   relaxation and the admin API behind a refuse-all credential check
+   (Decisions, "The admin API is the common shape"). Then one Macha node by
+   hand, with Tom's yes.
+
+Findings: `NamesTenantIntakeOfThree.AChangeHeldPastItsLeaseDoesNotUndoAnothers`
+waits for Dagda's ten-minute lease in real time (661 s); time is to be
+stepped, and the missing seam is the lease's clock in the fixture.
+
+Waiting on Tom: whether the ten fixed security headers are what "configurable
+per tenant" meant; his yes for the Macha install. On Dagda: the four cases' mend. On the coordinator: the forge slot.
 
 **State.** Steps 0 and 1 are done. Of Step 2, done and gated (228 of 228,
 2026-12-11): the path normaliser, the fuzz harness, the entry and tenant
