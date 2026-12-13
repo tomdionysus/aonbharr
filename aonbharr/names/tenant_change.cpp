@@ -19,14 +19,14 @@ constexpr uint8_t field_fallback = 1;
 constexpr uint8_t field_fallback_except = 2;
 constexpr uint8_t field_cache = 3;
 constexpr uint8_t field_base = 4;
-constexpr uint8_t field_header = 16;  // and the header's code
+constexpr uint8_t field_headers = 16;
 
 // Of what the change asks: its base asks nothing.
 std::size_t field_count(const TenantChange& change) {
-  return (change.fallback ? 1u : 0u) + (change.fallback_except ? 1u : 0u) + (change.cache ? 1u : 0u) + change.headers.size();
+  return (change.fallback ? 1u : 0u) + (change.fallback_except ? 1u : 0u) + (change.cache ? 1u : 0u) + (change.headers.empty() ? 0u : 1u);
 }
 
-std::string held_value(const Tenant& tenant, SecurityHeader name) {
+std::string held_value(const Tenant& tenant, const std::string& name) {
   for (const auto& header : tenant.headers) {
     if (header.name == name) return header.value;
   }
@@ -44,7 +44,7 @@ std::string field_names(const TenantChange& change, Is is) {
   if (change.fallback_except) add("fallback_except", [](const Tenant& tenant) { return tenant.fallback_except; });
   if (change.cache) add("cache", [](const Tenant& tenant) { return tenant.cache; });
   for (const auto& header : change.headers) {
-    add(header_name(header.name), [name = header.name](const Tenant& tenant) { return held_value(tenant, name); });
+    add(header.name, [name = header.name](const Tenant& tenant) { return held_value(tenant, name); });
   }
   return out;
 }
@@ -53,7 +53,7 @@ void check(const TenantChange& change) {
   if (change.left < 0) throw BadTenant("tenant change: left before the epoch");
   if (field_count(change) == 0) throw BadTenant("tenant change: a change of nothing");
   for (std::size_t i = 0; i < change.headers.size(); ++i) {
-    if (header_name(change.headers[i].name).empty()) throw BadTenant("tenant change: an unknown header");
+    if (!is_tenant_header_name(change.headers[i].name)) throw BadTenant("tenant change: a header name outside the grammar, or one HTTP answers for");
     if (i > 0 && change.headers[i - 1].name >= change.headers[i].name) throw BadTenant("tenant change: headers out of order or repeated");
   }
   // The record's own rules, on a tenant that has nothing but what the exceptions need.
@@ -76,11 +76,17 @@ void read_field(dannan::net::Reader& in, uint8_t field, TenantChange& change) {
     auto& base = change.base.emplace();
     base.stamp = in.u64();
     base.node.bytes = in.fixed<16>();
-  } else if (field > field_header) {
-    TenantHeader header;
-    header.name = static_cast<SecurityHeader>(field - field_header);
-    header.value = in.string(header_value_max_bytes);
-    change.headers.push_back(std::move(header));
+  } else if (field == field_headers) {
+    const uint16_t headers = in.u16();
+    if (headers == 0) throw BadTenant("tenant change: a headers field of none");
+    // Each header takes at least its two lengths.
+    if (headers > in.remaining() / 8) throw BadTenant("tenant change: more headers than bytes");
+    for (uint16_t i = 0; i < headers; ++i) {
+      TenantHeader header;
+      header.name = in.string(header_name_max_bytes);
+      header.value = in.string(header_value_max_bytes);
+      change.headers.push_back(std::move(header));
+    }
   } else {
     throw BadTenant("tenant change: an unknown field");
   }
@@ -112,9 +118,14 @@ dannan::net::Bytes encode(const TenantChange& change) {
     out.u64(change.base->stamp);
     out.fixed(change.base->node.bytes);
   }
-  for (const auto& header : change.headers) {
-    out.u8(static_cast<uint8_t>(field_header + static_cast<uint8_t>(header.name)));
-    out.string(header.value);
+  if (!change.headers.empty()) {
+    if (change.headers.size() > UINT16_MAX) throw BadTenant("tenant change: past the bound");
+    out.u8(field_headers);
+    out.u16(static_cast<uint16_t>(change.headers.size()));
+    for (const auto& header : change.headers) {
+      out.string(header.name);
+      out.string(header.value);
+    }
   }
   if (out.data().size() > tenant_change_max_bytes) throw BadTenant("tenant change: past the bound");
   return out.take();
@@ -152,7 +163,7 @@ Tenant applied(const TenantChange& change, Tenant tenant) {
   if (change.cache) tenant.cache = *change.cache;
   for (const auto& header : change.headers) {
     const auto at = std::lower_bound(tenant.headers.begin(), tenant.headers.end(), header.name,
-                                     [](const TenantHeader& held, SecurityHeader name) { return held.name < name; });
+                                     [](const TenantHeader& held, const std::string& name) { return held.name < name; });
     const bool held = at != tenant.headers.end() && at->name == header.name;
     if (header.value.empty()) {
       if (held) tenant.headers.erase(at);

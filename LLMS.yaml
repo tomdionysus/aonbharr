@@ -129,8 +129,9 @@ interfaces:
     direction: provides
     description: >-
       Changes what a tenant's answers carry: the file that answers for a path
-      that has none, the caching of files uploaded without any, and the
-      security headers. Only what is named changes. The daemon makes the change
+      that has none, the caching of files uploaded without any, the security
+      headers, and other response headers by name, less those HTTP answers
+      for. Only what is named changes. The daemon makes the change
       when it reloads or starts.
     specification:
       path: README.md

@@ -31,7 +31,7 @@ void check(std::span<const uint8_t> data) {
   if (!std::equal(again.begin(), again.end(), data.begin(), data.end())) throw std::logic_error("tenant change: a second encoding");
   Tenant tenant;
   tenant.fallback = "/index.html";
-  tenant.headers = {{SecurityHeader::referrer_policy, "no-referrer"}};
+  tenant.headers = {{"referrer-policy", "no-referrer"}, {"x-robots-tag", "noindex"}};
   const Tenant once = applied(change, tenant);
   if (applied(change, once) != once) throw std::logic_error("tenant change: a second application changed more");
   if (!unmet_fields(change, once).empty()) throw std::logic_error("tenant change: made, and not met");
@@ -43,13 +43,13 @@ std::vector<dannan::net::Bytes> seeds() {
   clears.left = 1765411200;
   clears.fallback = "";
   clears.cache = CachePolicy{};
-  clears.headers = {{SecurityHeader::referrer_policy, ""}};
+  clears.headers = {{"referrer-policy", ""}, {"x-robots-tag", ""}};
 
   TenantChange sets;
   sets.fallback = "/index.html";
   sets.fallback_except = {"/.well-known/", "/assets/"};
   sets.cache = CachePolicy{.no_cache = true};
-  sets.headers = {{SecurityHeader::content_security_policy, "default-src 'self'"}, {SecurityHeader::content_type_options, "nosniff"}};
+  sets.headers = {{"content-security-policy", "default-src 'self'"}, {"link", "</a.css>; rel=preload"}, {"x-content-type-options", "nosniff"}};
   TenantChange begun = sets;
   begun.base.emplace().stamp = 1765411200;
   return {encode(clears), encode(sets), encode(begun)};

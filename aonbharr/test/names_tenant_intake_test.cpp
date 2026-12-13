@@ -78,7 +78,7 @@ std::string record(const TenantChange& change) {
 
 TenantChange referrer(const std::string& value) {
   TenantChange change;
-  change.headers = {{SecurityHeader::referrer_policy, value}};
+  change.headers = {{"referrer-policy", value}};
   return change;
 }
 
@@ -520,7 +520,7 @@ TEST_F(NamesTenantIntake, StopsTrying) {
 TEST_F(NamesTenantIntake, AChangeAltersWhatItNamesAndNothingElse) {
   auto before = serving("acme.org");
   before.fallback = "/index.html";
-  before.headers = {{SecurityHeader::content_security_policy, "default-src 'self'"}};
+  before.headers = {{"content-security-policy", "default-src 'self'"}};
   write("acme", record(before));
   auto change = referrer("no-referrer");
   change.left = static_cast<int64_t>(wall.unix_ms() / 1000) - 90;
@@ -528,10 +528,10 @@ TEST_F(NamesTenantIntake, AChangeAltersWhatItNamesAndNothingElse) {
   intake->take_up();
   ASSERT_TRUE(until([&] { return !waits("acme.change") && log->count(LogLevel::info, "acme") == 1; }));
   auto after = before;
-  after.headers.push_back({SecurityHeader::referrer_policy, "no-referrer"});
+  after.headers.push_back({"referrer-policy", "no-referrer"});
   EXPECT_EQ(written("acme"), record(after));
   EXPECT_EQ(warnings(), 0u);
-  EXPECT_EQ(log->count(LogLevel::info, "Referrer-Policy"), 1u);
+  EXPECT_EQ(log->count(LogLevel::info, "referrer-policy"), 1u);
   EXPECT_EQ(log->count(LogLevel::info, " 90 s"), 1u) << "how long it waited";
   EXPECT_EQ(log->count(LogLevel::info, "no-referrer"), 0u) << "never a value";
   disk.crash();
@@ -762,7 +762,7 @@ TEST_F(NamesTenantIntake, AChangeBegunOnAnotherRecordIsLeftAndItsDifferencesName
   leave("acme.change", record(change));
   intake->take_up();
   ASSERT_TRUE(until([&] { return warnings() == 1; }));
-  EXPECT_EQ(log->count(LogLevel::warn, "Referrer-Policy"), 1u) << told();
+  EXPECT_EQ(log->count(LogLevel::warn, "referrer-policy"), 1u) << told();
   EXPECT_EQ(log->count(LogLevel::warn, "no-referrer"), 0u) << "never a value";
   EXPECT_TRUE(waits("acme.change"));
   EXPECT_EQ(written("acme"), record(serving("acme.org")));
@@ -827,7 +827,7 @@ TEST_F(NamesTenantIntakeOfThree, AChangeHeldPastItsLeaseDoesNotUndoAnothers) {
   gate.open();
   EXPECT_TRUE(until([&] {
     retries();
-    return log->count(LogLevel::warn, "Referrer-Policy") == 1;
+    return log->count(LogLevel::warn, "referrer-policy") == 1;
   })) << told();
   EXPECT_TRUE(waits("acme.change"));
   EXPECT_EQ(written("acme"), record(applied(second, serving("acme.org"))));

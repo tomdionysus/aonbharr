@@ -95,9 +95,9 @@ TEST(NamesTenant, KnowsAHostName) {
   for (const auto& host : refused) EXPECT_FALSE(is_host(host)) << host;
 }
 
-TEST(NamesTenant, LaysOutFormatTwoAsTheDesignNoteSays) {
+TEST(NamesTenant, LaysOutFormatThreeAsTheDesignNoteSays) {
   const std::vector<std::pair<std::string, Bytes>> fields = {
-      {"format", {0x02}},
+      {"format", {0x03}},
       {"hosts: u16 count", {0x00, 0x02}},
       {"host", concat({{0x00, 0x00, 0x00, 0x0B}, text("example.org")})},
       {"host", concat({{0x00, 0x00, 0x00, 0x0F}, text("www.example.org")})},
@@ -111,9 +111,11 @@ TEST(NamesTenant, LaysOutFormatTwoAsTheDesignNoteSays) {
       {"fallback except: u16 count", {0x00, 0x02}},
       {"prefix", concat({{0x00, 0x00, 0x00, 0x0D}, text("/.well-known/")})},
       {"prefix", concat({{0x00, 0x00, 0x00, 0x08}, text("/assets/")})},
-      {"headers: u8 count", {0x02}},
-      {"header: Content-Security-Policy", concat({{0x01, 0x00, 0x00, 0x00, 0x12}, text("default-src 'self'")})},
-      {"header: X-Content-Type-Options", concat({{0x03, 0x00, 0x00, 0x00, 0x07}, text("nosniff")})},
+      {"headers: u16 count", {0x00, 0x02}},
+      {"header name", concat({{0x00, 0x00, 0x00, 0x17}, text("content-security-policy")})},
+      {"header value", concat({{0x00, 0x00, 0x00, 0x12}, text("default-src 'self'")})},
+      {"header name", concat({{0x00, 0x00, 0x00, 0x16}, text("x-content-type-options")})},
+      {"header value", concat({{0x00, 0x00, 0x00, 0x07}, text("nosniff")})},
       {"upload keys: u16 count", {0x00, 0x01}},
       {"key id", concat({{0x00, 0x00, 0x00, 0x06}, text("deploy")})},
       {"key verifier: raw 32", repeat(32, 0x66)},
@@ -306,23 +308,79 @@ TEST(NamesTenant, NamesEachHeader) {
 // redirection and authentication (RFC 9110 10.2.2, 11), cookies (RFC 6265), digests (RFC 9530),
 // Alt-Svc (RFC 7838), CORS (Fetch, Dannan's); anything else is the tenant's.
 TEST(NamesTenant, RefusesTheHeadersHttpAnswersFor) {
-  const std::vector<std::string_view> refused = {
-      "accept-ranges", "age", "allow", "alt-svc", "alt-used", "authorization", "cache-control", "connection", "content-disposition",
-      "content-encoding", "content-language", "content-length", "content-location", "content-md5", "content-range", "content-type",
-      "content-digest", "cookie", "date", "digest", "etag", "expect", "expires", "host", "http2-settings", "keep-alive", "last-modified",
-      "location", "pragma", "range", "repr-digest", "retry-after", "server", "set-cookie", "set-cookie2", "te", "trailer",
-      "transfer-encoding", "upgrade", "vary", "want-content-digest", "want-digest", "want-repr-digest", "www-authenticate",
-      "proxy-authenticate", "proxy-authorization", "proxy-connection", "proxy-x", "access-control-allow-origin",
-      "access-control-allow-credentials", "access-control-x", "sec-websocket-accept", "sec-x"};
+  const std::vector<std::string_view> refused = {"accept-ranges",
+                                                 "age",
+                                                 "allow",
+                                                 "alt-svc",
+                                                 "alt-used",
+                                                 "authorization",
+                                                 "cache-control",
+                                                 "connection",
+                                                 "content-disposition",
+                                                 "content-encoding",
+                                                 "content-language",
+                                                 "content-length",
+                                                 "content-location",
+                                                 "content-md5",
+                                                 "content-range",
+                                                 "content-type",
+                                                 "content-digest",
+                                                 "cookie",
+                                                 "date",
+                                                 "digest",
+                                                 "etag",
+                                                 "expect",
+                                                 "expires",
+                                                 "host",
+                                                 "http2-settings",
+                                                 "keep-alive",
+                                                 "last-modified",
+                                                 "location",
+                                                 "pragma",
+                                                 "range",
+                                                 "repr-digest",
+                                                 "retry-after",
+                                                 "server",
+                                                 "set-cookie",
+                                                 "set-cookie2",
+                                                 "te",
+                                                 "trailer",
+                                                 "transfer-encoding",
+                                                 "upgrade",
+                                                 "vary",
+                                                 "want-content-digest",
+                                                 "want-digest",
+                                                 "want-repr-digest",
+                                                 "www-authenticate",
+                                                 "proxy-authenticate",
+                                                 "proxy-authorization",
+                                                 "proxy-connection",
+                                                 "proxy-x",
+                                                 "access-control-allow-origin",
+                                                 "access-control-allow-credentials",
+                                                 "access-control-x",
+                                                 "sec-websocket-accept",
+                                                 "sec-x"};
   for (const auto name : refused) {
     EXPECT_FALSE(is_tenant_header_name(name)) << name;
     Tenant tenant = sample();
     tenant.headers = {{std::string(name), "a"}};
     EXPECT_THROW(encode(tenant), BadTenant) << name;
   }
-  const std::vector<std::string_view> allowed = {"x-robots-tag", "link", "report-to", "reporting-endpoints", "nel", "origin-agent-cluster",
-                                                 "x-dns-prefetch-control", "x-permitted-cross-domain-policies", "content-security-policy",
-                                                 "proxy", "sec", "access-control", "x-access-control-allow-origin", "x-set-cookie"};
+  const std::vector<std::string_view> allowed = {"x-robots-tag",
+                                                 "link",
+                                                 "report-to",
+                                                 "reporting-endpoints",
+                                                 "nel",
+                                                 "origin-agent-cluster",
+                                                 "x-dns-prefetch-control",
+                                                 "x-permitted-cross-domain-policies",
+                                                 "content-security-policy",
+                                                 "proxy",
+                                                 "sec",
+                                                 "access-control",
+                                                 "x-access-control-allow-origin",
+                                                 "x-set-cookie"};
   for (const auto name : allowed) {
     EXPECT_TRUE(is_tenant_header_name(name)) << name;
     Tenant tenant = sample();

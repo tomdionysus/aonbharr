@@ -262,8 +262,7 @@ TEST(NodeSettings, ANewTenantMayBeGivenWhatAPageNeeds) {
   EXPECT_EQ(asked.fallback, "/index.html");
   EXPECT_EQ(asked.fallback_except, (std::vector<std::string>{"/.well-known/", "/assets/"}));
   EXPECT_EQ(asked.cache, names::CachePolicy{.no_cache = true});
-  EXPECT_EQ(asked.headers, (std::vector<names::TenantHeader>{{names::SecurityHeader::content_security_policy, "default-src 'self'"},
-                                                             {names::SecurityHeader::referrer_policy, "no-referrer"}}));
+  EXPECT_EQ(asked.headers, (std::vector<names::TenantHeader>{{"content-security-policy", "default-src 'self'"}, {"referrer-policy", "no-referrer"}}));
   EXPECT_THROW((void)new_tenant(read(a_tenant_and({"--tenant-fallback-except", "/assets/"}))), config::ConfigError);
 }
 
@@ -271,8 +270,28 @@ TEST(NodeSettings, AChangeIsWhatIsNamedAndNothingElse) {
   const auto asked = tenant_change(read({"--tenant-id", "acme", "--tenant-content-security-policy", "default-src 'self'"}));
   EXPECT_EQ(asked.id, "acme");
   names::TenantChange expected;
-  expected.headers = {{names::SecurityHeader::content_security_policy, "default-src 'self'"}};
+  expected.headers = {{"content-security-policy", "default-src 'self'"}};
   EXPECT_EQ(asked.change, expected);
+}
+
+// "Response headers by name": tenant.headers, a list of `Name: value`, each from a repeated flag
+// whole, a name in any case kept in lower case, sorted beside the ten's own settings.
+TEST(NodeSettings, ATenantMayBeGivenHeadersByName) {
+  const auto asked = new_tenant(read(a_tenant_and({"--tenant-headers", "X-Robots-Tag: noindex, nofollow", "--tenant-headers", "Link:</a.css>; rel=preload",
+                                                   "--tenant-referrer-policy", "no-referrer"})))
+                         .tenant;
+  EXPECT_EQ(asked.headers,
+            (std::vector<names::TenantHeader>{{"link", "</a.css>; rel=preload"}, {"referrer-policy", "no-referrer"}, {"x-robots-tag", "noindex, nofollow"}}));
+  const auto change = tenant_change(read({"--tenant-id", "acme", "--tenant-headers", "x-robots-tag:", "--tenant-headers", "NEL: {}"}));
+  names::TenantChange expected;
+  expected.headers = {{"nel", "{}"}, {"x-robots-tag", ""}};
+  EXPECT_EQ(change.change, expected) << "a name alone takes the header away";
+}
+
+// A list split on commas would cut a value in two: tenant.headers is no variable.
+TEST(NodeSettings, HeadersByNameAreNoVariable) {
+  EXPECT_THROW((void)tenant_change(read({"--tenant-id", "acme"}, FakeEnvironment({{"AONBHARR_TENANT_HEADERS", "x-robots-tag: noindex"}}))), config::ConfigError)
+      << "a change of nothing";
 }
 
 // "An empty value clears it": told from a setting not given, whichever layer gives it.
@@ -281,13 +300,13 @@ TEST(NodeSettings, AnEmptyValueIsAChangeThatClears) {
   expected.fallback = "";
   expected.fallback_except.emplace();
   expected.cache = names::CachePolicy{};
-  expected.headers = {{names::SecurityHeader::referrer_policy, ""}};
+  expected.headers = {{"referrer-policy", ""}};
   EXPECT_EQ(tenant_change(
                 read({"--tenant-id", "acme", "--tenant-fallback", "", "--tenant-fallback-except", "", "--tenant-cache", "", "--tenant-referrer-policy", ""}))
                 .change,
             expected);
   names::TenantChange one;
-  one.headers = {{names::SecurityHeader::referrer_policy, ""}};
+  one.headers = {{"referrer-policy", ""}};
   EXPECT_EQ(tenant_change(read({"--tenant-id", "acme", "--tenant-referrer-policy="})).change, one);
   EXPECT_EQ(tenant_change(read({"--tenant-id", "acme"}, FakeEnvironment({{"AONBHARR_TENANT_REFERRER_POLICY", ""}}))).change, one);
 }
@@ -305,6 +324,13 @@ TEST(NodeSettings, AChangeThatCannotBeUsedIsRefusedByKey) {
       {"tenant.cache", {"--tenant-cache", "public"}},
       {"tenant.x_content_type_options", {"--tenant-x-content-type-options", "sniff"}},
       {"tenant.content_security_policy", {"--tenant-content-security-policy", std::string(names::header_value_max_bytes + 1, 'a')}},
+      {"tenant.headers", {"--tenant-headers", "x-robots-tag"}},
+      {"tenant.headers", {"--tenant-headers", ": a"}},
+      {"tenant.headers", {"--tenant-headers", "x robots: a"}},
+      {"tenant.headers", {"--tenant-headers", "Set-Cookie: a=b"}},
+      {"tenant.headers", {"--tenant-headers", "x-a: a\tb"}},
+      {"tenant.headers", {"--tenant-headers", "x-a: a", "--tenant-headers", "X-A: b"}},
+      {"tenant.headers", {"--tenant-headers", "Referrer-Policy: no-referrer", "--tenant-referrer-policy", "no-referrer"}},
   };
   for (const auto& [key, more] : cases) {
     std::vector<std::string> arguments{"--tenant-id", "acme"};

@@ -163,7 +163,7 @@ TEST(Aonbharrd, SetTenantLeavesAChangeAndSaysItIsLeft) {
   const dannan::test::TempDir state;
   const std::string at = "set-tenant --cluster-state " + state.path().string() + " --tenant-id acme";
   const auto before = std::chrono::system_clock::now();
-  const auto [code, printed] = run(at + " --tenant-fallback /index.html --tenant-referrer-policy=");
+  const auto [code, printed] = run(at + " --tenant-fallback /index.html --tenant-referrer-policy= --tenant-headers=X-Robots-Tag:noindex");
   ASSERT_EQ(code, 0) << printed;
   EXPECT_NE(printed.find("left for the daemon"), std::string::npos) << printed;
   EXPECT_NE(printed.find("reload"), std::string::npos) << printed;
@@ -174,7 +174,7 @@ TEST(Aonbharrd, SetTenantLeavesAChangeAndSaysItIsLeft) {
   const auto change = aonbharr::names::decode_tenant_change(bytes);
   EXPECT_EQ(change.fallback, "/index.html");
   EXPECT_FALSE(change.cache);
-  EXPECT_EQ(change.headers, (std::vector<aonbharr::names::TenantHeader>{{aonbharr::names::SecurityHeader::referrer_policy, ""}}));
+  EXPECT_EQ(change.headers, (std::vector<aonbharr::names::TenantHeader>{{"referrer-policy", ""}, {"x-robots-tag", "noindex"}}));
   EXPECT_GE(change.left, std::chrono::duration_cast<std::chrono::seconds>(before.time_since_epoch()).count());
 
   // One waits for a tenant: a second is refused, naming the file.

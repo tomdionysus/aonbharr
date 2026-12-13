@@ -43,7 +43,7 @@ std::vector<dannan::net::Bytes> seeds() {
   full.cache.max_age = 3600;
   full.fallback = "/index.html";
   full.fallback_except = {"/.well-known/", "/assets/"};
-  full.headers = {{SecurityHeader::content_security_policy, "default-src 'self'"}, {SecurityHeader::content_type_options, "nosniff"}};
+  full.headers = {{"content-security-policy", "default-src 'self'"}, {"x-content-type-options", "nosniff"}, {"x-robots-tag", "noindex"}};
   full.upload_keys = {UploadKey{"deploy", {}, "/site/"}, UploadKey{"z", {}, "/caf%C3%A9/"}};
   return {encode(least), encode(full)};
 }

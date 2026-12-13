@@ -53,6 +53,23 @@ void require_alone(const std::string& key, const names::TenantChange& field) {
   }
 }
 
+// `Name: value`, the name in any case, the colon's whitespace dropped (RFC 9110 5.6.3); `Name:`
+// alone is the header taken away. The name and value are the record's to judge.
+names::TenantHeader by_name(const std::string& item) {
+  const auto colon = item.find(':');
+  if (colon == std::string::npos) throw config::ConfigError("tenant.headers cannot be used: an item without a colon");
+  names::TenantHeader header;
+  header.name = item.substr(0, colon);
+  for (char& c : header.name)
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  if (!names::is_tenant_header_name(header.name))
+    throw config::ConfigError("tenant.headers cannot be used: a name outside RFC 9110's token, or one HTTP answers for");
+  std::size_t at = colon + 1;
+  while (at < item.size() && (item[at] == ' ' || item[at] == '\t')) ++at;
+  header.value = item.substr(at);
+  return header;
+}
+
 // The fields add-tenant and set-tenant share, each checked alone; none named is an empty change.
 names::TenantChange shared_fields(const config::Settings& settings) {
   names::TenantChange out;
@@ -75,15 +92,26 @@ names::TenantChange shared_fields(const config::Settings& settings) {
     if (!asked.refused.empty()) throw config::ConfigError("tenant.cache cannot be used: " + asked.refused);
     out.cache = asked.policy.value_or(names::CachePolicy{});
   }
-  for (const auto header : names::security_headers) {
-    const auto key = header_setting(header);
+  for (const auto name : names::security_headers) {
+    const auto key = header_setting(name);
     const auto value = settings.text(key);
     if (!value) continue;
     names::TenantChange field;
-    field.headers = {{header, *value}};
+    field.headers = {{std::string(name), *value}};
     require_alone(key, field);
-    out.headers.push_back({header, *value});
+    out.headers.push_back(std::move(field.headers.front()));
   }
+  if (settings.find("tenant.headers")) {
+    for (const auto& item : settings.list("tenant.headers")) {
+      names::TenantChange field;
+      field.headers = {by_name(item)};
+      require_alone("tenant.headers", field);
+      for (const auto& held : out.headers)
+        if (held.name == field.headers.front().name) throw config::ConfigError("tenant.headers cannot be used: " + held.name + " is given twice");
+      out.headers.push_back(std::move(field.headers.front()));
+    }
+  }
+  std::sort(out.headers.begin(), out.headers.end(), [](const names::TenantHeader& a, const names::TenantHeader& b) { return a.name < b.name; });
   if (out.fallback && out.fallback->empty() && out.fallback_except && !out.fallback_except->empty())
     throw config::ConfigError("tenant.fallback_except needs a fallback, and tenant.fallback is given as none");
   return out;
@@ -91,9 +119,9 @@ names::TenantChange shared_fields(const config::Settings& settings) {
 
 }  // namespace
 
-std::string header_setting(names::SecurityHeader header) {
+std::string header_setting(std::string_view name) {
   std::string key = "tenant.";
-  for (const char c : names::header_name(header)) key += c == '-' ? '_' : (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+  for (const char c : name) key += c == '-' ? '_' : c;
   return key;
 }
 
@@ -120,9 +148,10 @@ void add_settings(config::Reader& reader) {
   reader.settings.push_back(tenant_setting("tenant.fallback", Kind::value, "add-tenant, set-tenant: the file that answers for a path with none"));
   reader.settings.push_back(tenant_setting("tenant.fallback_except", Kind::list, "add-tenant, set-tenant: the path prefixes the fallback does not answer for"));
   reader.settings.push_back(tenant_setting("tenant.cache", Kind::value, "add-tenant, set-tenant: the Cache-Control of files uploaded without one"));
-  for (const auto header : names::security_headers)
-    reader.settings.push_back(
-        tenant_setting(header_setting(header), Kind::value, "add-tenant, set-tenant: the " + std::string(names::header_name(header)) + " of every answer"));
+  for (const auto name : names::security_headers)
+    reader.settings.push_back(tenant_setting(header_setting(name), Kind::value, "add-tenant, set-tenant: the " + std::string(name) + " of every answer"));
+  // A value may hold a comma, which a variable would split on: from YAML or the repeated flag alone.
+  reader.settings.push_back({"tenant.headers", Kind::list, "--tenant-headers", "", "add-tenant, set-tenant: more headers of every answer, as Name: value"});
 }
 
 config::Reader program_reader(const config::Environment& environment) {
