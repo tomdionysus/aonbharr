@@ -40,6 +40,13 @@ In progress, in order:
 5. **The dashboard's** tests against a stand-in from its OpenAPI; the shared
    Overview replaces ours when tir-admin-ui tags it.
 
+Dagda's order for us (the coordinator, 2026-12-13; no dates, each step
+reported as it passes): its commit 3; the wrap2 step on Dannan 0.15.0, whose
+commit and count it names to us; the mend for our four cases; the rest of its
+part 1. Behind and unheard is answered between steps. The shared Overview's
+tir-admin-ui version is cut when a release takes it: ask the coordinator then.
+`admin-api.md` is settled with Tir Admin directly.
+
 Waiting: Dagda (the four cases' mend; 0.9.0 on Dannan 0.15.x); Dannan
 (0.16.0, for browsers); the coordinator (a yes for any version step); Tir
 Admin (told when the listeners are merged and packaged; its `admin-api.md`
