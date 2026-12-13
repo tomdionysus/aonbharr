@@ -5,14 +5,17 @@
 // Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 //
 
-// The tenant record, format 2: TODO/2026-12-07-namespace-and-entries.md, "The tenant record,
-// format 1" with the fields "A single-page app" adds, byte for byte; every value it does not define
-// refused, format 1 among them; one encoding for each record.
+// The tenant record, format 3: TODO/2026-12-07-namespace-and-entries.md, "The tenant record,
+// format 1" with the fields "A single-page app" adds and the headers by name of "Response headers by
+// name", byte for byte; every value it does not define refused, formats 1 and 2 among them; one
+// encoding for each record. A header's name is an RFC 9110 5.1 token, compared without case and so
+// kept in lower case; those HTTP and Aonbharr answer for are refused.
 // Host names are RFC 1035 2.3.1's labels, lower-case (RFC 9110 4.2.3 compares them without case),
 // IDNA A-labels among them (RFC 5890 2.3.2.1); a wildcard is RFC 6125 6.4.3's whole left label.
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
@@ -50,7 +53,7 @@ Tenant sample() {
   tenant.index = "index.html";
   tenant.fallback = "/index.html";
   tenant.fallback_except = {"/.well-known/", "/assets/"};
-  tenant.headers = {{SecurityHeader::content_security_policy, "default-src 'self'"}, {SecurityHeader::content_type_options, "nosniff"}};
+  tenant.headers = {{"content-security-policy", "default-src 'self'"}, {"x-content-type-options", "nosniff"}};
   UploadKey key;
   key.id = "deploy";
   key.verifier.fill(0x66);
@@ -135,7 +138,10 @@ TEST(NamesTenant, RoundTripsEverythingItCarries) {
   most.fallback = "/" + std::string(path_max_bytes - 1, 'f');
   most.fallback_except = {"/", "/caf%C3%A9", "/" + std::string(scope_max_bytes - 1, 'x')};
   most.headers.clear();
-  for (uint8_t code = 1; code <= 10; ++code) most.headers.push_back({static_cast<SecurityHeader>(code), code == 3 ? "nosniff" : "a !~\"b"});
+  for (const auto name : security_headers) most.headers.push_back({std::string(name), name == "x-content-type-options" ? "nosniff" : "a !~\"b"});
+  most.headers.push_back({"!#$%&'*+-.^_`|~09az", "a"});
+  most.headers.push_back({std::string(header_name_max_bytes, 'x'), "a"});
+  std::sort(most.headers.begin(), most.headers.end(), [](const TenantHeader& a, const TenantHeader& b) { return a.name < b.name; });
   most.entries_max = UINT64_MAX;
   most.upload_max = UINT64_MAX;
   most.upload_keys.push_back(UploadKey{"site-2", {}, "/"});
@@ -143,14 +149,14 @@ TEST(NamesTenant, RoundTripsEverythingItCarries) {
   EXPECT_EQ(decode_tenant(encode(most)), most);
 }
 
-// Every field written as raw values, so each can be set to what format 2 does not define.
+// Every field written as raw values, so each can be set to what format 3 does not define.
 struct RawKey {
   std::string id;
   std::string scope;
 };
 
 struct Raw {
-  uint8_t format = 2;
+  uint8_t format = 3;
   std::vector<std::string> hosts = {"example.org", "www.example.org"};
   uint8_t durability = 2;
   uint8_t flags = 0x10;
@@ -158,7 +164,7 @@ struct Raw {
   std::string index = "index.html";
   std::string fallback = "/index.html";
   std::vector<std::string> except = {"/.well-known/", "/assets/"};
-  std::vector<std::pair<uint8_t, std::string>> headers = {{1, "default-src 'self'"}, {3, "nosniff"}};
+  std::vector<std::pair<std::string, std::string>> headers = {{"content-security-policy", "default-src 'self'"}, {"x-content-type-options", "nosniff"}};
   std::vector<RawKey> keys = {{"deploy", "/site/"}};
   Bytes trailing;
 };
@@ -177,9 +183,9 @@ Bytes write(const Raw& raw) {
   out.string(raw.fallback);
   out.u16(static_cast<uint16_t>(raw.except.size()));
   for (const auto& prefix : raw.except) out.string(prefix);
-  out.u8(static_cast<uint8_t>(raw.headers.size()));
-  for (const auto& [code, value] : raw.headers) {
-    out.u8(code);
+  out.u16(static_cast<uint16_t>(raw.headers.size()));
+  for (const auto& [name, value] : raw.headers) {
+    out.string(name);
     out.string(value);
   }
   out.u16(static_cast<uint16_t>(raw.keys.size()));
@@ -192,12 +198,13 @@ Bytes write(const Raw& raw) {
   return out.take();
 }
 
-TEST(NamesTenant, RefusesWhatFormatTwoDoesNotDefine) {
+TEST(NamesTenant, RefusesWhatFormatThreeDoesNotDefine) {
   ASSERT_EQ(decode_tenant(write(Raw{})), sample());
   const std::vector<std::pair<std::string, std::function<void(Raw&)>>> refused = {
       {"format 0", [](Raw& r) { r.format = 0; }},
       {"format 1", [](Raw& r) { r.format = 1; }},
-      {"format 3", [](Raw& r) { r.format = 3; }},
+      {"format 2", [](Raw& r) { r.format = 2; }},
+      {"format 4", [](Raw& r) { r.format = 4; }},
       {"hosts out of order", [](Raw& r) { r.hosts = {"www.example.org", "example.org"}; }},
       {"a host twice", [](Raw& r) { r.hosts = {"example.org", "example.org"}; }},
       {"an upper-case host", [](Raw& r) { r.hosts = {"Example.org"}; }},
@@ -226,19 +233,24 @@ TEST(NamesTenant, RefusesWhatFormatTwoDoesNotDefine) {
       {"an empty exception", [](Raw& r) { r.except = {""}; }},
       {"an exception not in normal form", [](Raw& r) { r.except = {"/a%7e"}; }},
       {"a 1025-byte exception", [](Raw& r) { r.except = {"/" + std::string(scope_max_bytes, 's')}; }},
-      {"header 0", [](Raw& r) { r.headers = {{0, "a"}}; }},
-      {"header 11", [](Raw& r) { r.headers = {{11, "a"}}; }},
-      {"headers out of order", [](Raw& r) { r.headers = {{4, "a"}, {1, "a"}}; }},
-      {"a header twice", [](Raw& r) { r.headers = {{1, "a"}, {1, "a"}}; }},
-      {"an empty header", [](Raw& r) { r.headers = {{1, ""}}; }},
-      {"a header with a space before it", [](Raw& r) { r.headers = {{1, " a"}}; }},
-      {"a header with a space after it", [](Raw& r) { r.headers = {{1, "a "}}; }},
-      {"a header with a line end", [](Raw& r) { r.headers = {{1, "a\r\nSet-Cookie: b"}}; }},
-      {"a header with a tab", [](Raw& r) { r.headers = {{1, "a\tb"}}; }},
-      {"a header with a DEL", [](Raw& r) { r.headers = {{1, "a\x7f"}}; }},
-      {"a header outside ASCII", [](Raw& r) { r.headers = {{1, "caf\xc3\xa9"}}; }},
-      {"a 4097-byte header", [](Raw& r) { r.headers = {{1, std::string(header_value_max_bytes + 1, 'a')}}; }},
-      {"a content type option but nosniff", [](Raw& r) { r.headers = {{3, "sniff"}}; }},
+      {"a header without a name", [](Raw& r) { r.headers = {{"", "a"}}; }},
+      {"an upper-case header name", [](Raw& r) { r.headers = {{"Content-Security-Policy", "a"}}; }},
+      {"a header name with a space", [](Raw& r) { r.headers = {{"x a", "a"}}; }},
+      {"a header name with a colon", [](Raw& r) { r.headers = {{"x:a", "a"}}; }},
+      {"a header name outside ASCII", [](Raw& r) { r.headers = {{"caf\xc3\xa9", "a"}}; }},
+      {"a 65-byte header name", [](Raw& r) { r.headers = {{std::string(header_name_max_bytes + 1, 'x'), "a"}}; }},
+      {"a header HTTP answers for", [](Raw& r) { r.headers = {{"set-cookie", "a=b"}}; }},
+      {"headers out of order", [](Raw& r) { r.headers = {{"referrer-policy", "a"}, {"content-security-policy", "a"}}; }},
+      {"a header twice", [](Raw& r) { r.headers = {{"x-a", "a"}, {"x-a", "a"}}; }},
+      {"an empty header", [](Raw& r) { r.headers = {{"x-a", ""}}; }},
+      {"a header with a space before it", [](Raw& r) { r.headers = {{"x-a", " a"}}; }},
+      {"a header with a space after it", [](Raw& r) { r.headers = {{"x-a", "a "}}; }},
+      {"a header with a line end", [](Raw& r) { r.headers = {{"x-a", "a\r\nSet-Cookie: b"}}; }},
+      {"a header with a tab", [](Raw& r) { r.headers = {{"x-a", "a\tb"}}; }},
+      {"a header with a DEL", [](Raw& r) { r.headers = {{"x-a", "a\x7f"}}; }},
+      {"a header outside ASCII", [](Raw& r) { r.headers = {{"x-a", "caf\xc3\xa9"}}; }},
+      {"a 4097-byte header", [](Raw& r) { r.headers = {{"x-a", std::string(header_value_max_bytes + 1, 'a')}}; }},
+      {"a content type option but nosniff", [](Raw& r) { r.headers = {{"x-content-type-options", "sniff"}}; }},
       {"an upper-case key id", [](Raw& r) { r.keys = {{"Deploy", "/"}}; }},
       {"no key id", [](Raw& r) { r.keys = {{"", "/"}}; }},
       {"keys out of order", [](Raw& r) { r.keys = {{"b", "/"}, {"a", "/"}}; }},
@@ -260,11 +272,11 @@ TEST(NamesTenant, RefusesWhatFormatTwoDoesNotDefine) {
 
 // "The bound of 8 KiB is on all of them together, as `name: value` and its line end."
 TEST(NamesTenant, BoundsTheHeadersTogether) {
-  // "Content-Security-Policy: " and "Referrer-Policy: ", with a line end each: 27 and 19 bytes.
+  // "content-security-policy: " and "referrer-policy: ", with a line end each: 27 and 19 bytes.
   const std::size_t second = headers_max_bytes - header_value_max_bytes - 27 - 19;
   ASSERT_LT(second, header_value_max_bytes);
   Raw raw;
-  raw.headers = {{1, std::string(header_value_max_bytes, 'a')}, {4, std::string(second, 'a')}};
+  raw.headers = {{"content-security-policy", std::string(header_value_max_bytes, 'a')}, {"referrer-policy", std::string(second, 'a')}};
   const Tenant full = decode_tenant(write(raw));
   EXPECT_EQ(encode(full), write(raw));
 
@@ -275,16 +287,47 @@ TEST(NamesTenant, BoundsTheHeadersTogether) {
   EXPECT_THROW(encode(past), BadTenant);
 }
 
+// The ten a single-page app needs, each with its own setting, and each a name a tenant may set.
 TEST(NamesTenant, NamesEachHeader) {
-  const std::vector<std::string_view> names = {"Content-Security-Policy",      "Content-Security-Policy-Report-Only",
-                                               "X-Content-Type-Options",       "Referrer-Policy",
-                                               "Permissions-Policy",           "X-Frame-Options",
-                                               "Strict-Transport-Security",    "Cross-Origin-Opener-Policy",
-                                               "Cross-Origin-Embedder-Policy", "Cross-Origin-Resource-Policy"};
+  const std::vector<std::string_view> names = {"content-security-policy",      "content-security-policy-report-only",
+                                               "x-content-type-options",       "referrer-policy",
+                                               "permissions-policy",           "x-frame-options",
+                                               "strict-transport-security",    "cross-origin-opener-policy",
+                                               "cross-origin-embedder-policy", "cross-origin-resource-policy"};
   ASSERT_EQ(names.size(), security_headers.size());
   for (std::size_t i = 0; i < names.size(); ++i) {
-    EXPECT_EQ(static_cast<std::size_t>(security_headers[i]), i + 1);
-    EXPECT_EQ(header_name(security_headers[i]), names[i]);
+    EXPECT_EQ(security_headers[i], names[i]);
+    EXPECT_TRUE(is_tenant_header_name(names[i])) << names[i];
+  }
+}
+
+// "Refused, because HTTP, Aonbharr or Dannan answer for them": framing (RFC 9112 6, RFC 9110 7.6.1),
+// representation metadata (RFC 9110 8), validators and caching (RFC 9110 8.8, RFC 9111 5),
+// redirection and authentication (RFC 9110 10.2.2, 11), cookies (RFC 6265), digests (RFC 9530),
+// Alt-Svc (RFC 7838), CORS (Fetch, Dannan's); anything else is the tenant's.
+TEST(NamesTenant, RefusesTheHeadersHttpAnswersFor) {
+  const std::vector<std::string_view> refused = {
+      "accept-ranges", "age", "allow", "alt-svc", "alt-used", "authorization", "cache-control", "connection", "content-disposition",
+      "content-encoding", "content-language", "content-length", "content-location", "content-md5", "content-range", "content-type",
+      "content-digest", "cookie", "date", "digest", "etag", "expect", "expires", "host", "http2-settings", "keep-alive", "last-modified",
+      "location", "pragma", "range", "repr-digest", "retry-after", "server", "set-cookie", "set-cookie2", "te", "trailer",
+      "transfer-encoding", "upgrade", "vary", "want-content-digest", "want-digest", "want-repr-digest", "www-authenticate",
+      "proxy-authenticate", "proxy-authorization", "proxy-connection", "proxy-x", "access-control-allow-origin",
+      "access-control-allow-credentials", "access-control-x", "sec-websocket-accept", "sec-x"};
+  for (const auto name : refused) {
+    EXPECT_FALSE(is_tenant_header_name(name)) << name;
+    Tenant tenant = sample();
+    tenant.headers = {{std::string(name), "a"}};
+    EXPECT_THROW(encode(tenant), BadTenant) << name;
+  }
+  const std::vector<std::string_view> allowed = {"x-robots-tag", "link", "report-to", "reporting-endpoints", "nel", "origin-agent-cluster",
+                                                 "x-dns-prefetch-control", "x-permitted-cross-domain-policies", "content-security-policy",
+                                                 "proxy", "sec", "access-control", "x-access-control-allow-origin", "x-set-cookie"};
+  for (const auto name : allowed) {
+    EXPECT_TRUE(is_tenant_header_name(name)) << name;
+    Tenant tenant = sample();
+    tenant.headers = {{std::string(name), "a"}};
+    EXPECT_EQ(decode_tenant(encode(tenant)), tenant) << name;
   }
 }
 
@@ -305,9 +348,10 @@ TEST(NamesTenant, WritesNothingItCouldNotRead) {
       {"a fallback that is a directory", [](Tenant& t) { t.fallback = "/app/"; }},
       {"exceptions without a fallback", [](Tenant& t) { t.fallback.clear(); }},
       {"exceptions out of order", [](Tenant& t) { t.fallback_except = {"/b/", "/a/"}; }},
-      {"an unknown header", [](Tenant& t) { t.headers = {{static_cast<SecurityHeader>(11), "a"}}; }},
-      {"headers out of order", [](Tenant& t) { t.headers = {{SecurityHeader::referrer_policy, "a"}, {SecurityHeader::content_security_policy, "a"}}; }},
-      {"a header with a line end", [](Tenant& t) { t.headers = {{SecurityHeader::referrer_policy, "a\n"}}; }},
+      {"a header HTTP answers for", [](Tenant& t) { t.headers = {{"content-length", "1"}}; }},
+      {"an upper-case header name", [](Tenant& t) { t.headers = {{"X-Robots-Tag", "a"}}; }},
+      {"headers out of order", [](Tenant& t) { t.headers = {{"referrer-policy", "a"}, {"content-security-policy", "a"}}; }},
+      {"a header with a line end", [](Tenant& t) { t.headers = {{"referrer-policy", "a\n"}}; }},
       {"keys out of order", [](Tenant& t) { t.upload_keys = {UploadKey{"b", {}, "/"}, UploadKey{"a", {}, "/"}}; }},
       {"a bad key id", [](Tenant& t) { t.upload_keys = {UploadKey{"a_b", {}, "/"}}; }},
       {"a scope not in normal form", [](Tenant& t) { t.upload_keys = {UploadKey{"a", {}, "/a/./b"}}; }},
