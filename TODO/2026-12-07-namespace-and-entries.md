@@ -61,8 +61,8 @@ RFC 9110 4.2.3):
 - Refused (400): a NUL or control byte, decoded or not; an escape that is
   not two hex digits; a raw character a path may not carry, or a raw
   non-ASCII byte; an empty segment (`//`); a `..` above the root; an input
-  over three times the bound, or a path over 4096 bytes in normal form
-  (well under Dagda's 8192). The query is not part of the key.
+  over three times the bound, or a path over 8192 bytes in normal form
+  (Dagda's tree key, "The bounds, by the capability principle"). The query is not part of the key.
 - Case is kept: `/A` and `/a` are two paths, as on any HTTP server.
 - `/docs/` and `/docs` are two keys. How a path ending in `/` is served is
   the index rule under "Reads, writes and bounds".
@@ -257,8 +257,8 @@ checks it.
   `Expect: 100-continue` never sends it.
   - In order: the Host and path as for a GET; the key; a conditional field
     (501, Decisions); `Content-Range` (400, RFC 9110 9.3.4);
-    `Content-Encoding`, which an entry cannot record (415); no
-    `Content-Length` (411); a length past the tenant's upload max or one
+    `Content-Encoding`, which an entry cannot record (415); neither
+    `Content-Length` nor a body sent in chunks (411), or both (400); a length past the tenant's upload max or one
     extent (413); a bad digest field or media type (400); the tenant's
     space not writable yet (503) or at its bound with the path new (507);
     then the spool's own refusals.
@@ -337,11 +337,10 @@ each new set of tenants.
   while it retries, and a WARN is logged on the first failure of a run
   and INFO on recovery.
 - **Bounds** (law 4, discipline 5). Pages of `page_operations` (256)
-  keys. At most `tenants_max` (1000) records: a load or catch-up that
-  would pass it is abandoned, the earlier snapshot kept, the state "over
+  keys. At most `tenants.bytes` (256 MiB, an operator setting) of keys and
+  values, and no count of tenants: a load or catch-up that would pass it is abandoned, the earlier snapshot kept, the state "over
   its bound" logged ERROR, and the next notice tries again; no timer,
-  since only a change to the records can cure it. A record is at most
-  16 KiB, so the bound holds the set to 16 MiB at worst.
+  since only a change to the records can cure it.
 - **Lifecycle.** The root starts it once the store is open and stops it
   before the store stops: `stop()` withdraws the watch, cancels a pending
   retry, and drops any completion still to come. It never stops the
@@ -784,3 +783,27 @@ clash with a header's own setting.
 4. **Switching a whole set of files comes later**, once the console is live.
 5. **A tenant is changed by an `aonbharrd` command**, as it is added, until
    Step 4; never by an upload key.
+
+## The bounds, by the capability principle (2026-12-13)
+
+Tom's capability principle (`CLAUDE.md`) makes nginx the reference for
+files: a bound comes from the reference or from a protection it lacks, never
+from our internals. The bounds earlier in this note that came from neither
+are replaced as below; where a table above still gives the earlier figure,
+this section wins.
+
+| Bound | Was | Now | The reference's equivalent |
+|---|---|---|---|
+| A path in normal form | 4096 | 8192 (`path_max_bytes`) | nginx: a request line in `large_client_header_buffers`, 8 KiB; Dagda's tree key, 8192 |
+| An index name, a fallback exception, a key's scope | 255, 1024, 1024 | a path's | nginx: none of its own |
+| A header's name and value | 64 and 4096, 8 KiB together | only the record's | nginx `add_header`: none; a proxy's head buffer is the operator's |
+| The tenant record, the change, the entry | 16 KiB, 16 KiB, a few KiB | one register value (`RegisterMap::value_max_bytes`) | none: Dagda's own bound |
+| The entry's text fields | 4096 | 8192 (`entry_text_max_bytes`) | nginx: a header line, 8 KiB |
+| Cache-Control and a digest field read | 4096 | 8192 | nginx: a header line, 8 KiB |
+| The tenants loaded | 1000 records | `tenants.bytes`, 256 MiB, at least one record | none: a protection, set by the operator |
+| An upload's length | `Content-Length` only (411 otherwise) | also sent in chunks (RFC 9112 7.1), up to the tenant's upload max and one extent | nginx takes chunked request bodies, bounded by `client_max_body_size` |
+
+A body sent in chunks is admitted to the spool for the most it may be, its
+length unknown until its last chunk; finished, it keeps only what it holds and
+gives the rest back. Past the most it is refused 413 once that much has come.
+
