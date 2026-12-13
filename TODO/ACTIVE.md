@@ -27,12 +27,13 @@ In progress, in order:
    end, a debug line written once the lease's release is confirmed), and the
    slow lease case (the fixture sets Dagda's `LeaseOptions::absence` to 60 s
    through `SimStoreOptions::configure`: 661 s became 61.5 s).
-   - Next: commit the tenant pieces with the add (local), then the repin on
-     its own; each guard out once (`build/scratch/guard.py`) and back in; our
+   - Committed locally: `e874360` (x86-64 CI job), `c9de9f1` (the
+     single-page app, the change and the add), `2b711ea` (Dagda 0.8.5).
+   - Next: each guard out once (`build/scratch/guard.py`) and back in; our
      witness to name behind and unheard (`tenant_witness.cpp:104`) once Dagda
      answers. The merge into `develop` waits for the four, so for Dagda's
      mend, unless Tom rules otherwise.
-2. **Dagda 0.8.5 repin** (uncommitted): CMake's EXACT pin and the README's apt
+2. **Dagda 0.8.5 repin** (`2b711ea`): CMake's EXACT pin and the README's apt
    line; hosted CI follows through `ci.sh stack`, each library beside its
    `-dev`. Dannan stays 0.14.2. The large-tenant count waits for a later Dagda.
 3. **The dashboard**: Tir Admin mounted it in the console (headless Chromium,
