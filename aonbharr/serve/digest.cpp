@@ -44,8 +44,8 @@ std::optional<Hash256> hash_of(const Bytes& bytes) {
 }
 
 // RFC 9651 4.2.2, a dictionary whose every value is a byte sequence with no parameters.
-AskedDigest read_content_digest(const std::vector<std::string_view>& lines) {
-  const auto field = combined(lines, digest_field_max_bytes);
+AskedDigest read_content_digest(const std::vector<std::string_view>& lines, std::size_t max_bytes) {
+  const auto field = combined(lines, max_bytes);
   if (!field) return refuse("Content-Digest is too long");
   const auto malformed = [] { return refuse("Content-Digest is not a list of algorithm=:base64: (RFC 9530)"); };
   AskedDigest out;
@@ -75,8 +75,8 @@ AskedDigest read_content_digest(const std::vector<std::string_view>& lines) {
 }
 
 // RFC 3230 4.3.2, a list of algorithm=value, its empty elements ignored (RFC 9110 5.6.1.2).
-AskedDigest read_old_digest(const std::vector<std::string_view>& lines) {
-  const auto field = combined(lines, digest_field_max_bytes);
+AskedDigest read_old_digest(const std::vector<std::string_view>& lines, std::size_t max_bytes) {
+  const auto field = combined(lines, max_bytes);
   if (!field) return refuse("Digest is too long");
   AskedDigest out;
   std::string_view rest = *field;
@@ -99,10 +99,10 @@ AskedDigest read_old_digest(const std::vector<std::string_view>& lines) {
 
 }  // namespace
 
-AskedDigest read_digest(const std::vector<std::string_view>& content_digest, const std::vector<std::string_view>& digest) {
-  AskedDigest now = read_content_digest(content_digest);
+AskedDigest read_digest(const std::vector<std::string_view>& content_digest, const std::vector<std::string_view>& digest, std::size_t max_bytes) {
+  AskedDigest now = read_content_digest(content_digest, max_bytes);
   if (!now.refused.empty()) return now;
-  AskedDigest old = read_old_digest(digest);
+  AskedDigest old = read_old_digest(digest, max_bytes);
   if (!old.refused.empty() || !now.sha256) return old;
   if (old.sha256 && *old.sha256 != *now.sha256) return refuse("Content-Digest and Digest give different values for SHA-256");
   return now;

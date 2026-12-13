@@ -170,6 +170,23 @@ TEST(ServeFiles, WhatIsNotThereIs404AndAPathWithNoNormalForm400) {
   for (const std::string target : {"/../a", "/a//b", "/a%00b", "/a%0Ab"}) EXPECT_EQ(serving.get(target).result_int(), 400u) << target;
 }
 
+// RFC 9110 15.5.15: as nginx answers a request line past one of large_client_header_buffers, 8 KiB by
+// default and the operator's to set, a target past the line is 414, its query counted.
+TEST(ServeFiles, ATargetPastTheHeaderLineIs414) {
+  Serving serving;
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  EXPECT_EQ(serving.get("/" + std::string(8191, 'a')).result_int(), 404u);
+  EXPECT_EQ(serving.get("/" + std::string(8192, 'a')).result_int(), 414u);
+  EXPECT_EQ(serving.get("/a?" + std::string(8190, 'q')).result_int(), 414u);
+
+  FilesOptions options;
+  options.line_bytes = 100;
+  Serving narrow(tenants({{"acme", 10}}), options);
+  ASSERT_TRUE(narrow.cluster.serves("acme")) << narrow.cluster.describe("acme");
+  EXPECT_EQ(narrow.get("/" + std::string(99, 'a')).result_int(), 404u);
+  EXPECT_EQ(narrow.get("/" + std::string(100, 'a')).result_int(), 414u);
+}
+
 TEST(ServeFiles, TheHostNamesTheTenant) {
   Serving serving(tenants({{"acme", 10}, {"other", 10}}));
   ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
@@ -375,5 +392,8 @@ TEST(ServeFiles, RefusesOptionsOutOfBounds) {
   EXPECT_THROW(make(options), std::invalid_argument);
   options = {};
   options.read_deadline = std::chrono::milliseconds(0);
+  EXPECT_THROW(make(options), std::invalid_argument);
+  options = {};
+  options.line_bytes = 0;
   EXPECT_THROW(make(options), std::invalid_argument);
 }

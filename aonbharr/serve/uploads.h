@@ -36,6 +36,7 @@
 
 #include "aonbharr/names/namespace.h"
 #include "aonbharr/names/tenant_loader.h"
+#include "aonbharr/serve/field_text.h"
 #include "aonbharr/serve/spool.h"
 #include "dagda/context.h"
 #include "dannan/contract/time_source.h"
@@ -54,6 +55,9 @@ struct UploadsOptions {
   // connection. Far below the 5 minutes at which the store may collect an object not yet named.
   std::chrono::milliseconds write_deadline{45000};
   std::chrono::milliseconds idle{60000};  // the routes' idle bound; past `write_deadline`
+  // What an upload stores or keys of its head (its target, Content-Type, Cache-Control and digests),
+  // each within one line; at least 1.
+  std::size_t line_bytes = header_line_default_bytes;
 };
 
 class Uploads {

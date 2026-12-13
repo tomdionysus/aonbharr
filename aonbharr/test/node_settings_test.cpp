@@ -23,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include "aonbharr/names/path.h"
 #include "aonbharr/node/settings.h"
 
 namespace aonbharr::node {
@@ -83,6 +84,7 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"https.listen.port", {"--https-listen-port", "AONBHARR_HTTPS_LISTEN_PORT"}},
       {"operations.listen.port", {"--operations-listen-port", "AONBHARR_OPERATIONS_LISTEN_PORT"}},
       {"spool.path", {"--spool-path", "AONBHARR_SPOOL_PATH"}},
+      {"http.header_line_bytes", {"--http-header-line-bytes", "AONBHARR_HTTP_HEADER_LINE_BYTES"}},
       {"spool.limit", {"--spool-limit", "AONBHARR_SPOOL_LIMIT"}},
       {"spool.principal_limit", {"--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT"}},
       {"tenant.id", {"--tenant-id", "AONBHARR_TENANT_ID"}},
@@ -165,6 +167,30 @@ TEST(NodeSettings, TheTenantsAreBoundedByTheirBytes) {
   EXPECT_EQ(tenant_loader_options(read({"--tenants-bytes", "1000000"})).tenants_bytes, 1000000u);
   EXPECT_THROW((void)tenant_loader_options(read({"--tenants-bytes", std::to_string(names::tenant_max_bytes - 1)})), config::ConfigError);
   EXPECT_NO_THROW((void)tenant_loader_options(read({"--tenants-bytes", std::to_string(names::tenant_max_bytes)})));
+}
+
+// nginx's large_client_header_buffers: one line in 8 KiB by default, the operator's to set. A path is
+// read with it and Dagda keys the path, so it is never past Dagda's tree key bound, which the refusal
+// names; nor is it nothing.
+TEST(NodeSettings, TheHeaderLineIsTheOperatorsUpToWhatDagdaKeys) {
+  EXPECT_EQ(header_line_bytes(read({})), 8192u);
+  EXPECT_EQ(header_line_bytes(read({"--http-header-line-bytes", "4096"})), 4096u);
+  EXPECT_EQ(header_line_bytes(read({"--http-header-line-bytes", std::to_string(names::path_max_bytes)})), names::path_max_bytes);
+  EXPECT_THROW((void)header_line_bytes(read({"--http-header-line-bytes", "0"})), config::ConfigError);
+  try {
+    (void)header_line_bytes(read({"--http-header-line-bytes", std::to_string(names::path_max_bytes + 1)}));
+    ADD_FAILURE() << "a line past what Dagda keys is taken";
+  } catch (const config::ConfigError& error) {
+    EXPECT_NE(std::string(error.what()).find("http.header_line_bytes"), std::string::npos) << error.what();
+    EXPECT_NE(std::string(error.what()).find("Dagda"), std::string::npos) << error.what();
+  }
+}
+
+// The tenant's Cache-Control is read as the field is, within the operator's line.
+TEST(NodeSettings, ATenantsCacheIsReadWithinTheHeaderLine) {
+  const std::string cache = "max-age=1," + std::string(200, ' ');
+  EXPECT_NO_THROW((void)tenant_change(read({"--tenant-id", "acme", "--tenant-cache", cache})));
+  EXPECT_THROW((void)tenant_change(read({"--tenant-id", "acme", "--http-header-line-bytes", "100", "--tenant-cache", cache})), config::ConfigError);
 }
 
 TEST(NodeSettings, TheStoresDataDirectoryIsRequired) {

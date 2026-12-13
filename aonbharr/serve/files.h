@@ -35,6 +35,7 @@
 
 #include "aonbharr/names/namespace.h"
 #include "aonbharr/names/tenant_loader.h"
+#include "aonbharr/serve/field_text.h"
 #include "dagda/context.h"
 #include "dannan/http/server.h"
 #include "dannan/status/log.h"
@@ -45,7 +46,8 @@ struct FilesOptions {
   // The read of an object. With the namespace's own deadline it stays under the route's idle bound
   // of 30 s, so a store too slow is a 503 and not a closed connection.
   std::chrono::milliseconds read_deadline{15000};
-  std::size_t piece_bytes = 256 * 1024;  // written to the client at once; at least 1
+  std::size_t piece_bytes = 256 * 1024;                // written to the client at once; at least 1
+  std::size_t line_bytes = header_line_default_bytes;  // the request target's bound, past it 414; at least 1
 };
 
 class Files {

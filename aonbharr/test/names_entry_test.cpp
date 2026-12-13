@@ -131,15 +131,14 @@ TEST(NamesEntry, RoundTripsEverythingItCarries) {
   wide.access = Access::authorised;
   wide.cache = {.inherit = true};
   wide.media_type = "text/plain; charset=utf-8";
-  wide.principal = std::string(entry_text_max_bytes, 'p');
-  // As long as nginx takes a request line by default: a media type with its parameters.
-  EXPECT_EQ(entry_text_max_bytes, 8192u);
+  // Bound only by what Dagda holds: past nginx's 8 KiB header line, which bounds what is read.
+  wide.principal = std::string(20000, 'p');
   EXPECT_EQ(entry_max_bytes, dagda::heads::RegisterMap::value_max_bytes);
   wide.modified = entry_modified_max;
   EXPECT_EQ(decode_entry(encode(wide)), wide);
 
   Entry least = sample();
-  least.media_type = std::string(entry_text_max_bytes, 'm');
+  least.media_type = std::string(20000, 'm');
   least.modified = 0;
   least.content.length = 0;
   least.cache = {};
@@ -203,7 +202,7 @@ TEST(NamesEntry, RefusesWhatFormatTwoDoesNotDefine) {
       {"a 33-byte id", [](Raw& r) { r.id = repeat(33, 0x11); }},
       {"a 64-byte id", [](Raw& r) { r.id = repeat(64, 0x11); }},
       {"no media type", [](Raw& r) { r.media_type = ""; }},
-      {"a media type past its bound", [](Raw& r) { r.media_type = std::string(entry_text_max_bytes + 1, 'm'); }},
+      {"a media type past its bound", [](Raw& r) { r.media_type = std::string(entry_max_bytes, 'm'); }},
       {"CR LF in the media type", [](Raw& r) { r.media_type = "text/html\r\nX: y"; }},
       {"NUL in the media type", [](Raw& r) { r.media_type = std::string("text\0html", 9); }},
       {"DEL in the media type", [](Raw& r) { r.media_type = "text/html\x7f"; }},
@@ -220,7 +219,7 @@ TEST(NamesEntry, RefusesWhatFormatTwoDoesNotDefine) {
       {"a 31-byte gzip id", [](Raw& r) { r.gzip = 1, r.gzip_id = repeat(31, 0x44); }},
       {"a gzip id wider than the content's", [](Raw& r) { r.gzip = 1, r.gzip_id = repeat(48, 0x44); }},
       {"no principal", [](Raw& r) { r.principal = ""; }},
-      {"a principal past its bound", [](Raw& r) { r.principal = std::string(entry_text_max_bytes + 1, 'p'); }},
+      {"a principal past its bound", [](Raw& r) { r.principal = std::string(entry_max_bytes, 'p'); }},
       {"a space in the principal", [](Raw& r) { r.principal = "key deploy"; }},
       {"a control byte in the principal", [](Raw& r) { r.principal = "key:\ndeploy"; }},
       {"an upload id of zeros", [](Raw& r) { r.upload = repeat(16, 0x00); }},
@@ -248,7 +247,7 @@ TEST(NamesEntry, WritesNothingItCouldNotRead) {
       {"no content id", [](Entry& e) { e.content.id = {}; }},
       {"a 31-byte id", [](Entry& e) { e.content.id = repeat(31, 0x11); }},
       {"no media type", [](Entry& e) { e.media_type = ""; }},
-      {"a media type past its bound", [](Entry& e) { e.media_type = std::string(entry_text_max_bytes + 1, 'm'); }},
+      {"a media type past its bound", [](Entry& e) { e.media_type = std::string(entry_max_bytes, 'm'); }},
       {"LF in the media type", [](Entry& e) { e.media_type = "text/html\nX: y"; }},
       {"modified before the epoch", [](Entry& e) { e.modified = -1; }},
       {"modified past the last HTTP-date", [](Entry& e) { e.modified = entry_modified_max + 1; }},

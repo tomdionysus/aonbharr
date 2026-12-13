@@ -70,7 +70,7 @@ void Reply::add_headers(dannan::http::Headers& headers) const {
 
 std::string entity_tag(const names::Entry& entry) { return "\"" + dannan::encoding::hex(entry.content.id) + "\""; }
 
-std::optional<Target> read_target(const std::shared_ptr<Exchange>& exchange, std::shared_ptr<const names::Tenants> tenants) {
+std::optional<Target> read_target(const std::shared_ptr<Exchange>& exchange, std::shared_ptr<const names::Tenants> tenants, std::size_t line_bytes) {
   const auto refused = [&exchange](Status status, std::string_view reason) {
     refuse(*exchange, status, reason);
     return std::nullopt;
@@ -79,6 +79,7 @@ std::optional<Target> read_target(const std::shared_ptr<Exchange>& exchange, std
   if (head.count(Field::host) != 1) return refused(Status::bad_request, "a request names its Host exactly once");
   const std::string_view host(head[Field::host].data(), head[Field::host].size());
   const std::string_view target(head.target().data(), head.target().size());
+  if (target.size() > line_bytes) return refused(Status::uri_too_long, "the request's target is longer than is taken here");
 
   const auto question = target.find('?');
   std::string path;

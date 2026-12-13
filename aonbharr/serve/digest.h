@@ -27,10 +27,6 @@
 
 namespace aonbharr::serve {
 
-// The lines of one field together, as RFC 9110 5.3 combines them: as long as nginx takes one
-// request header line by default.
-inline constexpr std::size_t digest_field_max_bytes = 8192;
-
 // What the client asked the body to be. `refused` is empty unless the request is a 400, then why,
 // in words fit for the answer: it repeats nothing the client sent.
 struct AskedDigest {
@@ -41,7 +37,8 @@ struct AskedDigest {
 };
 
 // Each argument is that field's lines in the order received, none when it was not sent. When both
-// name a SHA-256 they must agree.
-AskedDigest read_digest(const std::vector<std::string_view>& content_digest, const std::vector<std::string_view>& digest);
+// name a SHA-256 they must agree. A field's lines together (RFC 9110 5.3) are at most `max_bytes`,
+// the operator's header line.
+AskedDigest read_digest(const std::vector<std::string_view>& content_digest, const std::vector<std::string_view>& digest, std::size_t max_bytes);
 
 }  // namespace aonbharr::serve
