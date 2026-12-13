@@ -6,6 +6,33 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
+**Resumed** (Tom, directly, 2026-12-13: carry on autonomously, commit and
+push as required). All feature code is still uncommitted on
+`feature/single-page-app`.
+
+- The hang of 2026-12-11 is mended: the fixture's pool ran its work on the
+  world's thread, so a gate held the test itself; `hold_on_threads()` gives a
+  case that holds a step a pool with threads. `intake-add-red2` (neptune,
+  2026-12-13, `NamesTenant*:FuzzSmoke*`): 70 passed, 7 failed. Six are the add's
+  tests, red on the old add as expected. The seventh is a finding:
+  `NamesTenantIntakeOfThree.AChangeIsNotMadeWhileOneMemberIsAway`. After the
+  heal, node 2 does not join the change
+  within 30 s (`away1`, the reason now logged at debug on each later try and
+  shown by `told()`). Next: find out what it waits on. Then `add.py .
+  code`, the green run, the guards (step 4 below).
+- Dagda 0.8.5 is on apt (the coordinator, 2026-12-13): repin after the tenant
+  change, with a fresh build tree. The large-tenant count still waits for a later Dagda.
+- Tom, 2026-12-13, Aonbharr's Tir Admin plugin (passed on by Tir Admin,
+  then answered here): build it now, in the gaps while cores are awaited; the
+  tenant change keeps first call. Read and write, standalone and as a plugin,
+  on `tir-admin-ui` 0.1.6 (`../tir-admin/docs/plugins.md`; worked example
+  `../tir-admin/spike/service/`; Lugh's dashboard on its develop worktree).
+  Scopes `aonbharr:read` and `aonbharr:admin`, to be sent to Tir Admin. CLAUDE.md's
+  `@lugh/admin-ui` line and the specification's are to be changed to that, in a
+  records commit (Tom's yes). The API behind it (Lugh tokens, scopes per route,
+  CORS from Dannan 0.16.0, a tenant API in place of the command) does not exist
+  yet: screens are built against stand-ins.
+
 **State.** Steps 0 and 1 are done. Of Step 2, done and gated (228 of 228,
 2026-12-11): the path normaliser, the fuzz harness, the entry and tenant
 record codecs, the host table, read plan and scope rule; the tenant loader,
@@ -45,6 +72,9 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
        not), and the root's test of a missing operations certificate;
      - an ECDSA certificate starts and then serves no one: refuse it at the
        start, if 0.15.0's rule for classical certificates does not already;
+     - the loopback plain-HTTP listener (Decisions, "Plain HTTP on loopback
+       is a named relaxation"): a setting that refuses it, a WARN on each start,
+       and a refusal of any address that is not loopback; tests first;
      - `build/try-node.sh <aonbharrd> <scratch directory>` on a node, which
        drives one member with `curl` (OpenSSL 3.5). The README and `LLMS.yaml`
        on the branch already say what that run has to prove: correct them by
@@ -53,24 +83,165 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
      2026-12-11): what a single-page app needs (the namespace note, "A
      single-page app"). Tests first, in this order:
      - built on `feature/single-page-app`, not committed: all of it, the
-       README and `LLMS.yaml` (RFC 9111 added) included. Release build and
-       suite on Dannan 0.14.2 and Dagda 0.8.2 (neptune, `spa-release`): 271 of
-       272;
-     - the one that fails, `AChangeIsMadeToWhatThePeersHold`, is right and the
-       intake is not (Decisions, "A change is made on a caught-up node").
-       Before a change, `names/tenant_intake` asks `Heads::caught_up` with
-       `Freshness::fresh`, then reads the head; not caught up is a failure and
-       is tried again. The log says how many peers were compared;
-     - then the release and clang steps, the commits (tenant record, fallback,
-       headers, Cache-Control, the change, the documents), the merge into
-       `develop`, the push.
-     - Not proven: a conflict on the write, which no test can force on one
-       node; the tests of the parts written together with their code were not
-       each watched failing.
+       README and `LLMS.yaml` (RFC 9111 added) included. The intake asks
+       `caught_up(fresh)` before a change, and
+       `AChangeIsMadeToWhatThePeersHold` passes (30 s: why is not looked at);
+     - release suite on neptune (`spa-release`): 271 of 272. The failure,
+       `AChangeAltersWhatItNamesAndNothingElse`, was timing in the test: it
+       read node 1 before the new head had reached it. It now waits for node
+       1 to be caught up, and passes;
+     - **now**: the tenant change's rules (Decisions, "A change needs every
+       member and a lease"; how it works: the namespace note, "Changing a
+       tenant"). Compiled with the old intake; the new one is not yet:
+       - in the tree: what a member says it holds and the pure judgement of
+         the answers (`names/tenant_holding`), the part that asks and answers
+         (`names/tenant_witness`, message type 1024, dropped when G9 comes),
+         the base in a change (`names/tenant_change`), each with its test;
+         the first and last with fuzz targets;
+       - also in the tree since 2026-12-11, by `build/scratch/ask.py`: the
+         intake on the witness, the root's wiring, the README, the command's
+         message, and the intake's tests.
+       Steps, on neptune with 2 cores (release after each):
+       1. done: the red run, with the old intake (`intake-red3`,
+          2026-12-11): 63 of 66 pass; the three that fail are the three
+          expected (`ARetryComesUpToHalfItsWaitEarly`,
+          `AChangeOnTheCutOffSideIsNotMadeUntilTheClusterIsWhole`,
+          `AChangeIsNotMadeWhileOneMemberIsAway`);
+       2. the add on the same footing (Decisions, "Adding a tenant needs
+          every member"): written as `build/scratch/add.py <root>
+          tests|code|docs`; its tests are in the tree, its code and
+          documents only tried on a copy (`build/scratch/try/`). `docs` also puts this plan's
+          Decision, the README and the namespace note right, in the mend's
+          commit. Its forced tests: a member that was down with an old add
+          file; two adds of one id at once; a silent member named; a split
+          between the answers and the write; the cut-off node's add turned
+          round;
+       3. `ask.py .` and `add.py . tests` are applied in the tree and
+          formatted (`ci.sh check` 0, 108 sources). The first try stopped
+          at GCC's `-Wshadow` (a parameter `asked`, now `heard`); the
+          cores went to Ilmarinen. **Now**, when cores are had, the run
+          `intake-add-red` (same filter, `build/part.sh`): the add's
+          tests red on the old add (the six named `...NotAdded...`,
+          `OfTwoAddsOfOneIdAtOnceOneIsMade` and `AnAdd...`; any other
+          failure is a finding), the change's green. Then `add.py . code`
+          and the green run;
+       4. each forced order once more with its guard out
+          (`build/scratch/guard.py <guard> out|in`), to be seen red: the
+          lease (`AChangeWaitsForOneThatHasReadAndNotWritten`), the condition
+          on the write (`AChangeHeldPastItsLeaseDoesNotUndoAnothers`), the
+          second asking (`AChangeIsNotSaidToBeMadeUntilEveryMemberHoldsIt`),
+          the rosters' comparison (`AChangeIsNotMadeWhileTheRostersDiffer`),
+          the add's condition (`AnAddHeldPastItsLeaseDoesNotUndoAnothers`)
+          and its second asking
+          (`AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`).
+          `ChangesAtOnceOnTwoNodesAreBothMade` stays and says that it forces
+          nothing;
+       5. the red and green results and the list of files to the coordinator;
+     - found by reading, not yet shown by a test: `Namespace::write` decides
+       on a read whether a put takes a place under `entries_max`, and commits
+       with no condition, so a delete between the two lets a tenant pass its
+       bound by one and gives 200 for 201. The
+       put names the version read, and a conflict reads again, a bounded
+       number of times, then 503 with nothing written; a commit tried again
+       (`serve/uploads.cpp`) carries the first try's condition and on a
+       conflict writes nothing: success only if the record found is this
+       upload's own (by what identifies it, not by equal content), else 503,
+       with a test of each, and one of a DELETE between the tries.
+       How, settled by reading 2026-12-11, nothing written yet:
+       - an unfinished commit carries no version (`Registers::commit` fills
+         `written` only when finished), and no field of an entry identifies
+         an upload. So **the entry goes to format 2**: format 1 and the
+         upload's id, 16 random bytes (`dannan::identity::random_bytes`, in
+         `dannan/identity/crypto.h`, handed to `Uploads` as a function), all
+         zeros refused. No entry exists outside the tests. Touches
+         `names/entry.{h,cpp}`, its test and fuzz seed, the fixture's
+         `entry()`, and the namespace note ("The entry, format 1", and "The
+         entry stays at format 1"). Tell the coordinator with the results;
+       - `PathWrite` gives back the base its commit was conditioned on (the
+         version read, or that nothing had been written; and whether it was
+         live), and `put` takes one. `write` reads, and on a conflict reads
+         again, at most 3 times in all, then unavailable. With a base given:
+         the record's upload id is ours, committed, at the version found,
+         `replaced` by the base; else the version is not the base's,
+         unavailable with nothing written. Own record is judged before the
+         bound on paths;
+       - `RegisterExpect::absent()` also passes over a tombstone, so with a
+         base of nothing a tombstone found by the read is a DELETE come
+         between, and a conflict. The read is enough: Dagda runs a space's
+         work on one thread and starts nothing whose deadline has answered,
+         so once the second try has read, the first has landed or never will;
+       - corrected while writing: a register read answers from the view the
+         last head read left, a commit is judged on the head. So a conflict
+         is judged on the register the commit reports (`found`), and a put
+         with a base reads the head (`local`) before its path;
+       - tests force it without a race: at the namespace, `put` again with
+         the first put's base (own found; another's found; a DELETE between,
+         over a path that existed and one that did not); a commit that does
+         not finish is had by holding the space's thread with a job given to
+         `node.spaces()->submit` (`dagda/heads/spaces.h`; check that the
+         fixture reaches it).
+       `names/namespace.cpp` `write` and `commit`, `serve/uploads.cpp`
+       `was_written` and `was_committed`.
+       Written in `build/scratch/path/`, a copy of the files it touches, until
+       the tenant runs are done (each run syncs the tree); read through once
+       2026-12-11, never compiled. There so far: `names/entry.{h,cpp}`,
+       `names/namespace.{h,cpp}`, `serve/uploads.{h,cpp}`. Left, in order:
+       - (found and mended in the copy: `Registers::get` hides a tombstone, so
+         a DELETE between the tries would have read as "never written"; the
+         put reads with `get_register`. Its test is the DELETE case over a
+         path that did not exist before, seen red with `get`);
+       - the root builds no `Uploads` on `develop`, so its random source goes
+         in with `feature/listeners`: `dannan::identity::random_bytes(16)`;
+       - written in the copy 2026-12-11, not compiled: the entry's tests and
+         seed at format 2; the fixtures (an upload id for each entry and each
+         upload; `ToldTime`, a clock of the namespace's that tells a test of
+         each reading; `queue`, which hands the store another's write without
+         waiting); the namespace's tests (a put made again: its own record,
+         another's, a DELETE come between, its base; a write or a DELETE
+         between a put's read and its commit); the upload's three cases, the
+         spaces' thread held from the third reading, which is the commit's;
+       - to bring it into the tree: copy `build/scratch/path/aonbharr` over
+         `aonbharr` once the tenant change is committed, checking first that
+         `names/namespace.*`, `serve/uploads.*` and the fixtures have not
+         changed since; `ci.sh check`; `build/part.sh` with
+         `NamesNamespace*:NamesEntry*:ServeUploads*:FuzzSmoke*`. Then red once
+         each: `get` for `get_register`, `expect` left out in `put_over`,
+         `upload->base` not carried;
+       - the note's changes are a script, as the tenant change's documents
+         go into the same file first: `python3 build/scratch/path-docs.py .`,
+         tried on a copy after `add.py docs`. `LLMS.yaml` says nothing of it.
+       Agreed with the coordinator; its own commit,
+       after the tenant change;
+     - before live, not for the trial (agreed with the coordinator):
+       - a key withdrawn while an upload runs does not stop that upload: the
+         key is checked at the request's head only. To be settled with the
+         shut-off;
+       - shutting a tenant off, which no command does today. Off is a state in
+         the record, not a removal; allowed with a member down, naming who
+         confirmed and who may still serve it; a member back from being cut
+         off reads the current record before it serves the tenant again, if
+         it reaches a majority (else a stated limit); on again is an ordinary
+         change; while off the answer carries nothing of the tenant's and is
+         not cached;
+       - the operator's command for a dead member, on Dannan 0.15.0's
+         `stand_down`. `retire` in 0.14.2 acts only on the node it is called
+         on, as the agreed roster is each node's own, and a retired node that
+         starts again is a member again under its id. `stand_down` is local
+         too, so the command shows which members have not done it yet;
+     - this gate also runs the suite once built with `-fsigned-char`;
+     - then the release and clang steps, `ci.sh check`, the commits (tenant
+       record, fallback, headers, Cache-Control, the change, the documents),
+       the merge into `develop`, the push to `origin`. **Nothing to the forge**
+       until the coordinator says its live swap is finished; then push there.
+     - Not proven: a file replaced between the intake's last look and its removal;
+       the tests of the parts written together with their code were not each
+       watched failing.
      Dannan puts no bound of its own on a response head (0.14.2, read), so
      ours is the only one. Clearing the fallback clears its exceptions too, as a
      record may not have them alone.
-     When built, the coordinator gets the test counts and the list of files.
+     When built, the coordinator gets the test counts, the list of files, the
+     answers on majority and on two changes at once, and the failing test's
+     cause.
      Its first user is the Tir Admin console: a trial on a throwaway cluster,
      then live on Tom's further word, which also needs Step 3's certificate
      for browsers, D14 and a Debian package.
@@ -82,14 +253,24 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
   deployment. Its test fails until then, so it is on the branch
   `feature/one-client-bound`, not on `develop`. Many ranges wait on D1.
 - A download holds its whole object, up to 16 MiB, until G2 (Decisions).
-- The hosted clang job was red at least since `18811e9`; the mend is in and
-  passes on neptune. Read the hosted run of its push once, when it has ended.
-- The nodes have 0.14.1 installed, shared by every session. Until they are
+- A new tenant's first count of its paths may not end while the tenant is
+  written to steadily: it starts again at the newer head. Nothing is built
+  round it. Its mend is a later Dagda's (a hold on a head that each
+  page renews), tested there with a tenant large enough to be cut several
+  times. To measure when cores are free: how many paths a first count gets
+  through in the time 256 history records take at a steady write rate. The
+  number goes into the limit in the README.
+- Dannan 0.14.2 is on apt, both architectures. The nodes have 0.14.1
+  installed, shared by every session. Until they are
   moved, a gate builds against 0.14.2 unpacked in our own directory:
   `build/stack-prefix.sh <host-address> 0.14.2` under a claim, then
   `AONBHARR_PREFIX=/home/tom/aonbharr/aonbharr/build/stack/usr
   build/remote.sh ...`, with `build-ci/release` removed first on a node last
   built without it.
+- The hosted x86-64 release job is in `ci.yml` (develop and main, beside the
+  arm64 ones): `char` is signed there, and our pins are on apt for amd64. Its
+  first result is read after the push that carries it. Our own code was read
+  for a plain `char` compared or used as an unsigned byte: none.
 - The store starts with its data directory absent, offline and degraded. The
   README says the directory has to exist; nothing more is planned.
 - An upload's 201 can rest on an entry that one node alone holds (requests,
@@ -218,15 +399,53 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 
 ## Decisions
 
+- **The Tir Admin plugin now, read and write** (Tom, directly, 2026-12-13).
+  Built while cores are awaited, the tenant change first. Scopes
+  `aonbharr:read` and `aonbharr:admin` (read-only screens need the first,
+  changes the second). CLAUDE.md names `tir-admin-ui`, by his yes.
+- **First serving is on one Macha node; the listeners still wait** (Tom,
+  directly, 2026-12-13, asked to see Aonbharr serving that day). He chose:
+  one live Macha node rather than a trial on the build Pis first; no
+  loopback listener ahead of Dannan 0.15.0 ("The listeners wait" stands);
+  and the tenant change finished and committed before the serving work. So
+  serving comes after Dannan 0.15.0 ships, our repin and the listeners. Until
+  there is a package it is a hand install on that node, with his yes in the
+  installing session and the coordinator's rules (one node, a way back,
+  nothing that restarts Mimir).
+- **Plain HTTP on loopback is a named relaxation** (Tom, directly,
+  2026-12-13). A listener bound to loopback behind the node's own TLS front
+  (HAProxy, which holds 443) may serve plain HTTP. Like every relaxation it is
+  logged WARN on each start, and a setting refuses it. A listener on any other
+  address stays post-quantum TLS only. It is built with the listeners on Dannan
+  0.15.0, not before. Until then the console's files are returned by HAProxy
+  itself (Tom, in Tir Admin's session), and Tir Admin is told when the
+  listeners are merged and packaged.
 - **A change is made on a caught-up node** (2026-12-11). Dagda's `converged`
   read is the newest generation this node knows of and asks no peer (its
   `heads/space.h`); just after a partition a change made to it undid a peer's
-  write. `caught_up(fresh)` asks every active holder. It cannot see a member
-  that is not in the roster: a node that is cut off, or has just started and
-  met nobody, compares none and goes on, as a cluster of one must. So the log
-  gives the count, and the README says to change a tenant on a member that has
-  joined. Adding a tenant does not ask, as a cut-off node may add one (its
-  test); of two added under one id on two such nodes the later stands.
+  write. `caught_up(fresh)` asks every active holder, and a partly answered
+  one is refused. Adding a tenant does not ask, as a cut-off node may add one
+  (its test); of two added under one id on two such nodes the later stands.
+- **A race is shown by a test that forces it** (Tom, 2026-12-11): found by
+  reading, run once, never by repeated runs or many seeds. An order that cannot
+  be forced is a missing seam, and the seam is the work.
+- **A change needs every member and a lease** (the coordinator, 2026-12-11,
+  for the trial; decided again before the console is live). `caught_up` alone
+  compares nobody once the roster has dropped the peers, a register's
+  condition is checked on this node's view only, and a register commit ends
+  when the writer alone holds it. So a change is made under a Dagda lease,
+  only when every member of the agreed roster answers; it is "changed" only
+  when every member holds it; and a rerun never puts an older value over a
+  newer one. The limit that stays, until G3 and G9: a holder paused or cut
+  off for over 10 minutes between its read and its write can still write. So
+  the operator makes one change at a time. Each node keeps its own agreed
+  roster and it is not gossiped, so the members must also agree on the roster,
+  or a node with a shorter one would ask too few. No `retire` command: it is
+  local to a node and undone by the machine's return; the operator's command
+  is built on Dannan 0.15.0's `stand_down`, and until then the member is
+  brought back. A failed round's wait is shortened by up to half by an injected
+  draw, so that two nodes that failed together do not retry together. A check of the clock before the
+  write was turned down: it narrows the window and does not close it.
 - **Home and name** (Tom, 2026-12-06): the file server and CDN edge is
   Aonbharr, its own project; Macha keeps media serving and moves its
   range and extent code down.
@@ -343,6 +562,10 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   nothing is released or deployed, needs G2. A bound until then would be a
   stopgap, and would refuse the readers of one popular file. If anything is
   to be deployed before G2, this is settled first.
+- **An entry carries its upload's id** (2026-12-11), format 2: a commit that
+  did not finish says no version, and equal content is no proof of whose
+  record is found, so only an id of the upload's own tells a second try that
+  its first landed. Format 1 is then refused: no entry exists outside tests.
 - **A DELETE of nothing is a 200** (2026-12-10), so that a client repeating
   one whose answer it lost is not told 404.
 - **An upload past the tenant's entry bound is a 507** (2026-12-10),
@@ -368,9 +591,12 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   coordinator and confirmed by him): a minor or patch release is merged to
   `main`, tagged and pushed as soon as its full gate passes; a major bump
   waits for his word. 0.2.0 tags when Step 4's gate passes.
-- **arm64 only** (Tom, 2026-12-07): releases and hosted CI build for arm64
-  alone; hosted CI stays (his answer: drop amd64, keep hosted CI), and
-  the 0.2.0 package is `aonbharr` and its dbgsym for arm64.
+- **amd64 packages as well as arm64** (Tom, 2026-12-10, through the
+  coordinator: "we need intel versions of all the packages", in place of
+  arm64 only, 2026-12-07). Built by a workflow started by hand for a version
+  on GitHub's runner, never on the nodes or the Mac; the order is
+  `../lir-develop-cluster/build/intel-packages-order.md`. Ours comes with the
+  first package. The nodes and their gates stay arm64.
 - **Phase 3 uploads are capped at one extent** until G1, rather than
   cutting content here.
 - **Namespace and entries** (Tom, 2026-12-07, the design note's
