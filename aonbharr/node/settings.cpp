@@ -13,10 +13,89 @@
 #include <string>
 #include <utility>
 
+#include "aonbharr/serve/cache_control.h"
+
 namespace aonbharr::node {
 
 namespace config = dannan::config;
 using Kind = config::Setting::Kind;
+
+namespace {
+
+constexpr const char* id_rule = "lower-case letters, digits and inner hyphens, at most 63";
+
+// Dannan's docs/config.md rule: `.` and `_` become `-` in a flag and `_` in a variable.
+config::Setting tenant_setting(const std::string& key, Kind kind, const std::string& what) {
+  std::string flag = "--" + key;
+  std::string variable = std::string(settings_prefix) + "_" + key;
+  for (char& c : flag)
+    if (c == '.' || c == '_') c = '-';
+  for (char& c : variable) {
+    if (c == '.') c = '_';
+    if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+  }
+  return {key, kind, flag, variable, what};
+}
+
+std::string tenant_id(const config::Settings& settings, const char* what) {
+  const auto id = settings.text("tenant.id");
+  if (!id) throw config::ConfigError(std::string("tenant.id is required: ") + what);
+  if (!names::is_tenant_id(*id)) throw settings.refuse("tenant.id", id_rule);
+  return *id;
+}
+
+// Refuses, by its setting, a field no record could carry.
+void require_alone(const std::string& key, const names::TenantChange& field) {
+  try {
+    (void)names::encode(field);
+  } catch (const names::BadTenant& bad) {
+    throw config::ConfigError(key + " cannot be used: " + bad.what());
+  }
+}
+
+// The fields add-tenant and set-tenant share, each checked alone; none named is an empty change.
+names::TenantChange shared_fields(const config::Settings& settings) {
+  names::TenantChange out;
+  if (const auto fallback = settings.text("tenant.fallback")) {
+    names::TenantChange field;
+    out.fallback = field.fallback = *fallback;
+    require_alone("tenant.fallback", field);
+  }
+  if (settings.find("tenant.fallback_except")) {
+    auto except = settings.list("tenant.fallback_except");
+    if (except.size() == 1 && except.front().empty()) except.clear();  // given as nothing: none
+    std::sort(except.begin(), except.end());
+    except.erase(std::unique(except.begin(), except.end()), except.end());
+    names::TenantChange field;
+    out.fallback_except = field.fallback_except = std::move(except);
+    require_alone("tenant.fallback_except", field);
+  }
+  if (const auto cache = settings.text("tenant.cache")) {
+    const auto asked = serve::read_cache_control({*cache});
+    if (!asked.refused.empty()) throw config::ConfigError("tenant.cache cannot be used: " + asked.refused);
+    out.cache = asked.policy.value_or(names::CachePolicy{});
+  }
+  for (const auto header : names::security_headers) {
+    const auto key = header_setting(header);
+    const auto value = settings.text(key);
+    if (!value) continue;
+    names::TenantChange field;
+    field.headers = {{header, *value}};
+    require_alone(key, field);
+    out.headers.push_back({header, *value});
+  }
+  if (out.fallback && out.fallback->empty() && out.fallback_except && !out.fallback_except->empty())
+    throw config::ConfigError("tenant.fallback_except needs a fallback, and tenant.fallback is given as none");
+  return out;
+}
+
+}  // namespace
+
+std::string header_setting(names::SecurityHeader header) {
+  std::string key = "tenant.";
+  for (const char c : names::header_name(header)) key += c == '-' ? '_' : (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+  return key;
+}
 
 // Each flag and variable is made from its key by Dannan's docs/config.md rule.
 void add_settings(config::Reader& reader) {
@@ -32,12 +111,18 @@ void add_settings(config::Reader& reader) {
   reader.settings.push_back({"spool.limit", Kind::value, "--spool-limit", "AONBHARR_SPOOL_LIMIT", "the most bytes uploads hold in the spool"});
   reader.settings.push_back({"spool.principal_limit", Kind::value, "--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT",
                              "the most bytes one principal's uploads hold in the spool"});
-  reader.settings.push_back({"tenant.id", Kind::value, "--tenant-id", "AONBHARR_TENANT_ID", "add-tenant: the new tenant's id"});
+  reader.settings.push_back({"tenant.id", Kind::value, "--tenant-id", "AONBHARR_TENANT_ID", "add-tenant, set-tenant: the tenant's id"});
   reader.settings.push_back({"tenant.hosts", Kind::list, "--tenant-hosts", "AONBHARR_TENANT_HOSTS", "add-tenant: the host names it answers"});
   reader.settings.push_back({"tenant.entries_max", Kind::value, "--tenant-entries-max", "AONBHARR_TENANT_ENTRIES_MAX", "add-tenant: the most paths it holds"});
   reader.settings.push_back(
       {"tenant.upload_max", Kind::value, "--tenant-upload-max", "AONBHARR_TENANT_UPLOAD_MAX", "add-tenant: the most bytes one upload to it carries"});
   reader.settings.push_back({"tenant.key", Kind::value, "--tenant-key", "AONBHARR_TENANT_KEY", "add-tenant: the id of its upload key (default first)"});
+  reader.settings.push_back(tenant_setting("tenant.fallback", Kind::value, "add-tenant, set-tenant: the file that answers for a path with none"));
+  reader.settings.push_back(tenant_setting("tenant.fallback_except", Kind::list, "add-tenant, set-tenant: the path prefixes the fallback does not answer for"));
+  reader.settings.push_back(tenant_setting("tenant.cache", Kind::value, "add-tenant, set-tenant: the Cache-Control of files uploaded without one"));
+  for (const auto header : names::security_headers)
+    reader.settings.push_back(
+        tenant_setting(header_setting(header), Kind::value, "add-tenant, set-tenant: the " + std::string(names::header_name(header)) + " of every answer"));
 }
 
 config::Reader program_reader(const config::Environment& environment) {
@@ -102,12 +187,9 @@ serve::NewTenant new_tenant(const config::Settings& settings) {
     return *given;
   };
   serve::NewTenant out;
-  const auto id = settings.text("tenant.id");
-  if (!id) throw config::ConfigError("tenant.id is required: the new tenant's id");
-  if (!names::is_tenant_id(*id)) throw settings.refuse("tenant.id", "lower-case letters, digits and inner hyphens, at most 63");
-  out.id = *id;
+  out.id = tenant_id(settings, "the new tenant's id");
   out.key_id = settings.text("tenant.key").value_or("first");
-  if (!names::is_tenant_id(out.key_id)) throw settings.refuse("tenant.key", "lower-case letters, digits and inner hyphens, at most 63");
+  if (!names::is_tenant_id(out.key_id)) throw settings.refuse("tenant.key", id_rule);
   out.tenant.hosts = settings.list("tenant.hosts");
   if (out.tenant.hosts.empty()) throw config::ConfigError("tenant.hosts is required: the host names the tenant answers");
   for (const auto& host : out.tenant.hosts)
@@ -116,6 +198,20 @@ serve::NewTenant new_tenant(const config::Settings& settings) {
   out.tenant.hosts.erase(std::unique(out.tenant.hosts.begin(), out.tenant.hosts.end()), out.tenant.hosts.end());
   out.tenant.entries_max = required("tenant.entries_max", "the most paths the tenant holds");
   out.tenant.upload_max = required("tenant.upload_max", "the most bytes one upload carries");
+  const auto shared = shared_fields(settings);
+  if (shared.fallback_except && !shared.fallback_except->empty() && !shared.fallback) throw config::ConfigError("tenant.fallback_except needs tenant.fallback");
+  out.tenant = names::applied(shared, std::move(out.tenant));
+  return out;
+}
+
+AskedChange tenant_change(const config::Settings& settings) {
+  AskedChange out;
+  out.id = tenant_id(settings, "the tenant to change");
+  // Passed over in silence, they would be thought changed.
+  for (const char* key : {"tenant.hosts", "tenant.entries_max", "tenant.upload_max", "tenant.key"})
+    if (settings.find(key)) throw config::ConfigError(std::string(key) + " is not changed by set-tenant");
+  out.change = shared_fields(settings);
+  if (names::changed_fields(out.change).empty()) throw config::ConfigError("set-tenant is given nothing to change: name a setting, empty to clear it");
   return out;
 }
 

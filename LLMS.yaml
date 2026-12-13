@@ -97,7 +97,7 @@ integration:
     name: Run a node
     description: Build aonbharrd from source and join it to a cluster. It runs as a node with its store open, and serves nothing.
     use_when: You are developing Aonbharr. There is no route for a consumer of files until it serves them.
-    interfaces: [aonbharrd settings, aonbharrd add-tenant]
+    interfaces: [aonbharrd settings, aonbharrd add-tenant, aonbharrd set-tenant]
     entry_point: tools/aonbharrd.cpp
     documentation: README.md
     requirements:
@@ -121,6 +121,17 @@ interfaces:
       Adds a tenant, the host names files are served under, and prints its
       upload key once. The daemon writes it to the cluster when it reloads or
       starts. It only adds, and nothing accepts the key yet.
+    specification:
+      path: README.md
+      authority: reference
+  - name: aonbharrd set-tenant
+    kind: command-line
+    direction: provides
+    description: >-
+      Changes what a tenant's answers carry: the file that answers for a path
+      that has none, the caching of files uploaded without any, and the
+      security headers. Only what is named changes. The daemon makes the change
+      when it reloads or starts.
     specification:
       path: README.md
       authority: reference
@@ -154,6 +165,16 @@ standards:
     references:
       - path: aonbharr/test/fixtures/rfc9110_cases.h
         description: Cases written from the clauses on ranges and conditional requests, for when those are built.
+  - name: HTTP Caching
+    title: HTTP Caching
+    publisher: IETF
+    identifier: RFC 9111
+    url: https://www.rfc-editor.org/rfc/rfc9111
+    relationship: implements
+    conformance: >-
+      Partial, and in a part aonbharrd does not start yet. Cache-Control is sent
+      with a file, and read on an upload for no-store, no-cache, immutable and
+      max-age; any other directive is refused. Nothing is cached yet.
   - name: Digest Fields
     title: Digest Fields
     publisher: IETF
@@ -216,7 +237,7 @@ components:
   - name: Daemon
     description: The program, and the one place its parts are made and joined.
     path: tools/aonbharrd.cpp
-    interfaces: [aonbharrd settings, aonbharrd add-tenant, Dannan node API]
+    interfaces: [aonbharrd settings, aonbharrd add-tenant, aonbharrd set-tenant, Dannan node API]
   - name: Names
     description: Tenants, their host names, and the paths that name files.
     path: aonbharr/names/

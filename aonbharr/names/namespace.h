@@ -148,8 +148,8 @@ class Namespace {
   // thread; waits on nothing.
   void stop();
 
-  // What a GET or HEAD of `path`, in normal form, finds, by the index rule (plan_read). Any thread;
-  // waits on nothing.
+  // What a GET or HEAD of `path`, in normal form, finds, by the index rule and then the
+  // tenant's fallback (plan_read). Any thread; waits on nothing.
   void lookup(const std::string& tenant, const std::string& path, boost::asio::any_io_executor executor, std::function<void(Lookup)> done);
   // Writes `entry` at `path`, in normal form, naming its objects, which the caller keeps claimed
   // until this answers committed. Throws BadEntry for an entry that cannot be stored or whose ids

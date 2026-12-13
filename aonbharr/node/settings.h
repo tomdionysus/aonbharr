@@ -26,16 +26,22 @@
 //     spool.principal_limit (default 256 MiB, or the limit if that is less): where uploads wait, and
 //     the most they hold, in all and for one principal. Neither may be under one whole upload.
 //   tenant.id, tenant.hosts, tenant.entries_max, tenant.upload_max, tenant.key (default "first"):
-//     the tenant `aonbharrd add-tenant` leaves for the daemon, and the id of its upload key. The
-//     daemon itself reads none of them.
+//     the tenant `aonbharrd add-tenant` leaves for the daemon, and the id of its upload key.
+//   tenant.fallback, tenant.fallback_except, tenant.cache (as Cache-Control has it), and one for each
+//     header a tenant may set, named after it (tenant.content_security_policy): what `aonbharrd
+//     set-tenant` changes of the tenant tenant.id, an empty value clearing it, and what add-tenant
+//     may give a new one. The daemon itself reads no setting of a tenant.
 //
 // The Dagda store is the stack's (its state in "dagda" under the node's state directory, its key
 // derived from the cluster key, heads on). Every refusal is a dannan::config::ConfigError naming
 // the key, so a setting that cannot be used stops the start (exit 2).
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 
+#include "aonbharr/names/tenant.h"
+#include "aonbharr/names/tenant_change.h"
 #include "aonbharr/serve/new_tenant.h"
 #include "aonbharr/serve/spool.h"
 #include "dagda/node.h"
@@ -80,8 +86,19 @@ dagda::NodeOptions store_options(const dannan::config::Settings& settings, const
 // The spool uploads wait in, as the header says; `extent_bytes` is the store's, the largest upload.
 serve::SpoolOptions spool_options(const dannan::config::Settings& settings, const dannan::NodeConfig& node, uint64_t extent_bytes);
 
-// The tenant the command was asked for. Its bounds have no default: nothing can edit a record yet,
+// The tenant add-tenant was asked for. Its bounds have no default: set-tenant does not change them,
 // and a bound of nothing would refuse every upload.
 serve::NewTenant new_tenant(const dannan::config::Settings& settings);
+
+// The setting of a header a tenant may set: "tenant." and its name in lower case, `_` for `-`.
+std::string header_setting(names::SecurityHeader header);
+
+struct AskedChange {
+  std::string id;
+  names::TenantChange change;  // `left` is the caller's to say
+};
+
+// The change set-tenant was asked for. Refuses one of nothing, and the settings it cannot change.
+AskedChange tenant_change(const dannan::config::Settings& settings);
 
 }  // namespace aonbharr::node

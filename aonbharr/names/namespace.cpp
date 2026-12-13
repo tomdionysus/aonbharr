@@ -56,7 +56,7 @@ bool live(const std::optional<Register>& value, int64_t now_ns) { return value &
 // What a lookup needs of a readable space, published so no lookup waits on the strand.
 struct Readable {
   SpaceId space;
-  std::string index;
+  std::shared_ptr<const ReadRules> rules;
 };
 using ReadableSpaces = std::map<std::string, Readable>;  // by tenant id
 
@@ -67,7 +67,7 @@ struct Space {
   std::string name;
   std::optional<SpaceId> space;
   bool followed = false;  // the tenant is there
-  std::string index;
+  std::shared_ptr<const ReadRules> rules;
   uint64_t entries_max = 0;
 
   bool open_running = false;  // an open is outstanding, followed or not
@@ -173,7 +173,7 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
         space->id = id;
         space->name = paths_space(id);
       }
-      space->index = tenant.index;
+      space->rules = std::make_shared<const ReadRules>(rules_of(tenant));
       space->entries_max = tenant.entries_max;
       if (space->followed) continue;
       space->followed = true;
@@ -414,7 +414,7 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
   void publish_readable() {
     ReadableSpaces next;
     for (const auto& [id, space] : spaces)
-      if (space->followed && space->state.readable) next.emplace(id, Readable{*space->space, space->index});
+      if (space->followed && space->state.readable) next.emplace(id, Readable{*space->space, space->rules});
     readable.publish(std::make_shared<const ReadableSpaces>(std::move(next)));
   }
 
@@ -443,7 +443,8 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
     return found->second;
   }
 
-  // One GET or HEAD: the plan's first key, then its second on a miss.
+  // One GET or HEAD: the plan's first key, then on each miss the next it has.
+  enum class Step : uint8_t { first, second, fallback };
   struct Lookups {
     SpaceId space;
     std::string path;
@@ -453,7 +454,7 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
     std::function<void(Lookup)> done;
   };
 
-  void look_up(std::shared_ptr<Lookups> asked, bool second) {
+  void look_up(std::shared_ptr<Lookups> asked, Step step) {
     const auto answer = [&](std::string why) {
       Lookup out;
       out.why = std::move(why);
@@ -462,8 +463,9 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
     if (is_stopped()) return answer(stopping);
     const auto rest = left(asked->until);
     if (!rest) return answer(too_late);
-    const auto& key = second ? *asked->plan.second : asked->plan.first;
-    store.registers().get(asked->space, key, *rest, asked->executor, [core = shared_from_this(), asked, second, key](dagda::RegisterRead read) {
+    const auto& plan = asked->plan;
+    const auto& key = step == Step::first ? plan.first : step == Step::second ? *plan.second : *plan.fallback;
+    store.registers().get(asked->space, key, *rest, asked->executor, [core = shared_from_this(), asked, step, key](dagda::RegisterRead read) {
       Lookup out;
       out.key = key;
       if (!read.finished) {
@@ -471,7 +473,8 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
         return asked->done(std::move(out));
       }
       if (!read.value || read.value->tombstone) {
-        if (!second && asked->plan.second) return core->look_up(asked, true);
+        if (step == Step::first && asked->plan.second) return core->look_up(asked, Step::second);
+        if (step != Step::fallback && asked->plan.fallback) return core->look_up(asked, Step::fallback);
         out.outcome = LookupOutcome::absent;
         out.key = asked->path;
         return asked->done(std::move(out));
@@ -479,7 +482,7 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
       out.version = read.value->version();
       try {
         out.entry = entry_of(*read.value);
-        out.outcome = second && asked->plan.second_redirects ? LookupOutcome::redirect : LookupOutcome::found;
+        out.outcome = step == Step::second && asked->plan.second_redirects ? LookupOutcome::redirect : LookupOutcome::found;
       } catch (const BadEntry& bad) {
         out.outcome = LookupOutcome::refused;
         out.why = bad.what();
@@ -603,8 +606,8 @@ void Namespace::lookup(const std::string& tenant, const std::string& path, asio:
     return asio::post(executor, [done = std::move(done), out = std::move(out)]() mutable { done(std::move(out)); });
   }
   auto asked = std::make_shared<Core::Lookups>(
-      Core::Lookups{found->space, path, plan_read(path, found->index), _core->time.now() + _core->options.deadline, std::move(executor), std::move(done)});
-  _core->look_up(std::move(asked), false);
+      Core::Lookups{found->space, path, plan_read(path, *found->rules), _core->time.now() + _core->options.deadline, std::move(executor), std::move(done)});
+  _core->look_up(std::move(asked), Core::Step::first);
 }
 
 void Namespace::put(const std::string& tenant, const std::string& path, const Entry& entry, asio::any_io_executor executor,

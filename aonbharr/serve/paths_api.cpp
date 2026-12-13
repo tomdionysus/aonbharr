@@ -178,7 +178,7 @@ struct PathsApi::Core : std::enable_shared_from_this<Core> {
       return refuse(*exchange, Status::bad_request, why.what());
     }
     const auto tenant = exchange->parameters().at("tenant");
-    if (const auto key = check(exchange->head(), *all, tenant, query.under); key.end != KeyEnd::granted) return refuse_key(*exchange, key.end);
+    if (const auto key = check(exchange->head(), *all, tenant, query.under); key.end != KeyEnd::granted) return exchange->respond(key_refused(key.end));
 
     const bool asking = unless_stopped([&] {
       names.list(tenant, query.under, {query.after}, executor,

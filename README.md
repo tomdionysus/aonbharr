@@ -100,8 +100,57 @@ aonbharrd add-tenant --cluster-state <the node's state directory> --tenant-id ex
 
 It prints the tenant's upload key to stdout, once: only a verifier of it is
 kept. The running daemon writes the tenant to the cluster when it is sent
-`SIGHUP`, and otherwise when it next starts. The command only adds a tenant;
-one that exists is left as it is, and the daemon logs that it was.
+`SIGHUP`, and otherwise when it next starts. It needs every member of the
+cluster to answer; until then the tenant waits, and the journal names the member
+to bring back. The journal says that the tenant is added once every member holds
+it.
+
+A tenant's id is used once, and stays taken after the tenant is retired. Adding
+an id that is taken changes nothing: the journal says so, and the waiting file
+is yours to remove.
+
+## Changing a tenant
+
+What a single-page app needs of its tenant is changed by name, and what is not
+named stays as it is; an empty value clears a setting:
+
+```sh
+aonbharrd set-tenant --cluster-state <the node's state directory> --tenant-id example \
+  --tenant-fallback /index.html --tenant-fallback-except /assets/ --tenant-fallback-except /.well-known/ \
+  --tenant-cache no-cache --tenant-content-security-policy "default-src 'self'" \
+  --tenant-x-content-type-options nosniff
+```
+
+- `tenant.fallback` is the file that answers for a path that has none, and
+  `tenant.fallback_except` the path prefixes it leaves at 404.
+- `tenant.cache` is the `Cache-Control` of the files uploaded without one.
+- The other settings are the security headers of the tenant's answers, each
+  named after its header; `aonbharrd --help` lists them. They may be 8 KiB
+  together. A proxy in front must not set the same headers again.
+  `Strict-Transport-Security` with `includeSubDomains` or `preload` binds every
+  other site under the name, and browsers remember it.
+
+`add-tenant` takes the same settings. The command leaves the change for the
+daemon, which makes it when it is sent `SIGHUP`, and otherwise when it next
+starts; the journal says what came of it. One change waits at a time: a second
+is refused, naming the file that waits, and a change no longer wanted is taken
+back by removing that file.
+
+A change is made only when every member of the cluster answers and all hold the
+same record; until then it waits, and the journal names the member to bring
+back. The journal says that the tenant is changed once every member holds the
+new record. If one stops in between, it says that the outcome is not known: the
+change is kept, and settled when that member is back. A change that another has
+written over meanwhile is not made again: the journal names the fields that
+differ, and the file is yours to remove or leave anew.
+
+Make one change at a time. Two made at once on two members are made one after
+the other, but a member that stands still for more than ten minutes in the
+middle of a change can undo one made meanwhile.
+
+A member counts a new tenant's paths before it takes new ones for it. While the
+tenant is written to steadily from elsewhere, that first count may not end;
+pause the writes until its `aonbharr.paths` check is ready.
 
 ## For other projects and agents
 

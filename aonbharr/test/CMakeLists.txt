@@ -13,14 +13,18 @@ add_executable(aonbharr_tests
   names_path_test.cpp
   names_paths_health_test.cpp
   names_route_test.cpp
+  names_tenant_change_test.cpp
+  names_tenant_holding_test.cpp
   names_tenant_intake_test.cpp
   names_tenant_loader_test.cpp
+  names_tenant_witness_test.cpp
   names_tenant_test.cpp
   node_ioc_check_test.cpp
   node_settings_test.cpp
   node_status_test.cpp
   node_versions_test.cpp
   rfc9110_tables_test.cpp
+  serve_cache_control_test.cpp
   serve_digest_test.cpp
   serve_drain_test.cpp
   serve_fairness_test.cpp

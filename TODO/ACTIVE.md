@@ -15,29 +15,23 @@ pieces, the add and the Dagda 0.8.5 repin are not. Nothing is pushed since
 In progress, in order:
 
 1. **The add** (the coordinator's ruling: every member answers, the change
-   lease first, an id never used again). Its code is applied, formatted and
-   checked. `add-green` (jupiter, cold tree on Dagda 0.8.5,
-   `NamesTenant*:FuzzSmoke*` less the away case): 71 of 76.
-   - `AChangeOnTheCutOffSideIsNotMadeUntilTheClusterIsWhole` (failed twice,
-     ours): `add_acme()` returned when the file went, before the add's round
-     gave the lease back; the split that followed failed the release, whose
-     warning took the streak's one WARN, and "did not answer" went to debug.
-     `add_acme()` now waits for the lease's zero holder too. `add2` (jupiter,
-     the add's seven cases once): 2 of 7, and the cut-off case failed the same
-     way with that wait passing, so the lease was given back before the split
-     and that reading was wrong. What is known: on the cut-off side the round
-     ends with no failure of its own, the change is not written, and giving
-     back the lease (generation 4) fails for want of a majority; so the lease
-     was had on the side of one. Next: the case once with its whole log
-     printed, to see which step ends the round. The fixture's wait stays: the
-     file does go before the lease does.
-   - Four cases wait on a change dagda-ee is making; the forced test is
-     theirs, and no seam is asked of us. Not rerun (Tom's rule).
-   - Next: run the cut-off case and the add's cases once; each guard out once
-     (`build/scratch/guard.py`) and back in; `add.py . docs`; our witness to
-     name behind and unheard (`tenant_witness.cpp:104`) once Dagda answers.
-   - Then commit the tenant pieces (nothing of the add's old fault in pushed
-     text), then the repin on its own.
+   lease first, an id never used again): code, tests and documents in the
+   tree, formatted, `ci.sh check` 0; the held lease finding scrubbed from all
+   outgoing text. `add3` (jupiter, `NamesTenantIntake*` once): 29 of 33. The
+   four that fail wait on a change dagda-ee is making (theirs is the forced
+   test): `ATenantIsNotAddedWhileItsNodeIsCutOff`,
+   `AChangeIsMadeToWhatThePeersHold`,
+   `AnIdRetiredWhileItsMemberWasDownIsNotAddedAgain`,
+   `NamesTenantIntakeOfThree.AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`.
+   Mended in `add3`: the cut-off case (the fixture now waits for the round's
+   end, a debug line written once the lease's release is confirmed), and the
+   slow lease case (the fixture sets Dagda's `LeaseOptions::absence` to 60 s
+   through `SimStoreOptions::configure`: 661 s became 61.5 s).
+   - Next: commit the tenant pieces with the add (local), then the repin on
+     its own; each guard out once (`build/scratch/guard.py`) and back in; our
+     witness to name behind and unheard (`tenant_witness.cpp:104`) once Dagda
+     answers. The merge into `develop` waits for the four, so for Dagda's
+     mend, unless Tom rules otherwise.
 2. **Dagda 0.8.5 repin** (uncommitted): CMake's EXACT pin and the README's apt
    line; hosted CI follows through `ci.sh stack`, each library beside its
    `-dev`. Dannan stays 0.14.2. The large-tenant count waits for a later Dagda.
@@ -54,19 +48,13 @@ In progress, in order:
    (Decisions, "The admin API is the common shape"). Then one Macha node by
    hand, with Tom's yes.
 
-Findings: `NamesTenantIntakeOfThree.AChangeHeldPastItsLeaseDoesNotUndoAnothers`
-waits for Dagda's ten-minute lease in real time (661 s); time is to be
-stepped, and the missing seam is the lease's clock in the fixture.
-
 Tom, by interactive answers (2026-12-13):
 - Security headers: keep the ten, and also let a tenant add other response
   headers by name, with a refusal list for those that would break HTTP.
   Designed and tested first; its own commit, after the add.
 - The Macha node: yes, install by hand on one as soon as the listeners pass
   their gate, without asking again; tell him the node and how to reach it.
-- The slow lease test: fix it now, before the add is committed. The test
-  setup is to give Dagda's lease timing the stepped test clock; if Dagda has
-  no seam for that, ask Dagda's session for one.
+- The slow lease test: mended (see item 1).
 - Pushing: merge into `develop` and push to GitHub once the full suite
   passes, then ask the coordinator for a forge slot.
 
@@ -422,9 +410,9 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
   listeners pass their gate on Dannan 0.15.0; Tom is told the node and how
   to reach it. Nothing packaged; the admin API refuses every request until
   the 0.16.0 kit.
-- **The slow lease test is mended before the add is committed.** The
-  fixture gives Dagda's lease timing the stepped clock; if Dagda has no
-  seam for it, Dagda's session is asked. Why: time is stepped, never slept,
+- **The slow lease test is mended before the add is committed.** Done:
+  the fixture sets Dagda's own lease term (`LeaseOptions::absence`) to a
+  minute; nothing was asked of Dagda. Why: time is stepped, never slept,
   and an 11-minute case taxes every suite run.
 - **Pushing.** Once the full suite passes, merge into `develop` and push to
   GitHub; then ask the coordinator for a forge slot.
@@ -461,12 +449,13 @@ routes is packaged or deployed before the kit.
   0.15.0, not before. Until then the console's files are returned by HAProxy
   itself (Tom, in Tir Admin's session), and Tir Admin is told when the
   listeners are merged and packaged.
-- **A change is made on a caught-up node** (2026-12-11). Dagda's `converged`
-  read is the newest generation this node knows of and asks no peer (its
-  `heads/space.h`); just after a partition a change made to it undid a peer's
-  write. `caught_up(fresh)` asks every active holder, and a partly answered
-  one is refused. Adding a tenant does not ask, as a cut-off node may add one
-  (its test); of two added under one id on two such nodes the later stands.
+- **Adding a tenant needs every member, as a change does** (the coordinator,
+  2026-12-11). It is written only when every agreed member answers and none
+  holds a record of the id, under the lease for changes, and is said to be added
+  only when all hold it. A retired tenant's record is emptied and stays for good,
+  so an id is never used again. Why: a write made without asking could be the
+  later of two and so stand over a retirement. The answers protect, and the
+  lease only puts writes in order.
 - **A race is shown by a test that forces it** (Tom, 2026-12-11): found by
   reading, run once, never by repeated runs or many seeds. An order that cannot
   be forced is a missing seam, and the seam is the work.

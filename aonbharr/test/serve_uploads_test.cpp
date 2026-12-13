@@ -113,6 +113,19 @@ TEST(ServeUploads, AnEmptyBodyWithNoTypeIsAnEntry) {
   EXPECT_EQ(field(got, Field::content_type), "application/octet-stream");
 }
 
+// "A single-page app", "Cache-Control on an upload": the file's own from then on, and the tenant's
+// again once it is put without one.
+TEST(ServeUploads, TheCacheControlSentIsTheOneServed) {
+  Served setup;
+  setup.given = keyed({{"acme", 10}}, [](Tenant& tenant) { tenant.cache.max_age = 60; });
+  Uploading serving(setup);
+  ASSERT_SERVES(serving, "acme");
+  ASSERT_EQ(serving.upload("/a", "one", root_key + "Cache-Control: max-age=31536000\r\nCache-Control: Immutable\r\n").result_int(), 201u);
+  EXPECT_EQ(field(serving.get("/a"), Field::cache_control), "immutable, max-age=31536000");
+  ASSERT_EQ(serving.upload("/a", "two").result_int(), 200u);
+  EXPECT_EQ(field(serving.get("/a"), Field::cache_control), "max-age=60");
+}
+
 TEST(ServeUploads, ABodyLongerThanAPieceArrivesWholeUpToTheExtent) {
   Served setup;
   setup.options.piece_bytes = 1000;
@@ -181,6 +194,7 @@ TEST(ServeUploads, WhatCanRefuseAnUploadRefusesItBeforeItsBody) {
       {"past one extent", head(root_key, 512 * 1024 + 1), 413},
       {"a digest field that is not one", head(root_key + "Content-Digest: sha-256=nonsense\r\n"), 400},
       {"a media type that is not one", head(root_key + "Content-Type: nonsense\r\n"), 400},
+      {"a directive that is not kept", head(root_key + "Cache-Control: public, max-age=60\r\n"), 400},
       {"two media types", head(root_key + "Content-Type: text/plain\r\nContent-Type: text/html\r\n"), 400},
   };
   for (const auto& one : cases) {
@@ -191,6 +205,28 @@ TEST(ServeUploads, WhatCanRefuseAnUploadRefusesItBeforeItsBody) {
   }
   EXPECT_EQ(serving.spool->used(), 0u);
   EXPECT_EQ(serving.cluster.lookup("acme", "/a").outcome, LookupOutcome::absent);
+}
+
+// "A single-page app", "The headers": an upload's answers are the tenant's as much as a file's are.
+TEST(ServeUploads, TheTenantsHeadersAreOnEveryAnswerOfItsOwn) {
+  Served setup;
+  setup.given = keyed({{"acme", 1}}, [](Tenant& tenant) { tenant.headers = {{SecurityHeader::content_type_options, "nosniff"}}; });
+  Uploading serving(setup);
+  ASSERT_SERVES(serving, "acme");
+  const auto carries = [](const Answer& got, unsigned status) {
+    EXPECT_EQ(got.result_int(), status) << got.body();
+    EXPECT_EQ(std::string(got["X-Content-Type-Options"]), "nosniff") << status;
+  };
+  carries(serving.upload("/a", "one"), 201);
+  ASSERT_TRUE(serving.cluster.counts("acme", 1)) << serving.cluster.describe("acme");
+  carries(serving.refused(Uploading::head("/b", 3)), 507);
+  carries(serving.refused(Uploading::head("/a", 3, "")), 401);
+  carries(serving.refused(Uploading::head("/a", 3, bearer("ci", 1))), 403);
+  carries(serving.refused(Uploading::head("/a", 3, root_key + "If-Match: *\r\n")), 501);
+  carries(serving.refused(Uploading::head("/a", 512 * 1024 + 1)), 413);
+  carries(serving.remove("/a"), 200);
+  serving.uploads->stop();
+  EXPECT_EQ(serving.refused(Uploading::head("/a", 3)).count("X-Content-Type-Options"), 0u) << "stopped: no tenant is looked for";
 }
 
 TEST(ServeUploads, ALengthPastTheTenantsUploadMaxIsA413) {
@@ -230,6 +266,18 @@ TEST(ServeUploads, ANewPathPastTheEntryBoundIsA507AndAReplaceIsNot) {
   ASSERT_TRUE(serving.cluster.counts("acme", 1)) << serving.cluster.describe("acme");
   EXPECT_EQ(serving.refused(Uploading::head("/b", 3)).result_int(), 507u) << "before its body";
   EXPECT_EQ(serving.upload("/a", "two").result_int(), 200u);
+}
+
+// A lookup that ends at the fallback has not found the path asked for.
+TEST(ServeUploads, TheFallbackMakesNoRoomInAFullTenant) {
+  Served setup;
+  setup.given = keyed({{"acme", 1}}, [](Tenant& tenant) { tenant.fallback = "/app.html"; });
+  Uploading serving(setup);
+  ASSERT_SERVES(serving, "acme");
+  ASSERT_EQ(serving.upload("/app.html", "one").result_int(), 201u);
+  ASSERT_TRUE(serving.cluster.counts("acme", 1)) << serving.cluster.describe("acme");
+  EXPECT_EQ(serving.refused(Uploading::head("/b", 3)).result_int(), 507u);
+  EXPECT_EQ(serving.upload("/app.html", "two").result_int(), 200u);
 }
 
 TEST(ServeUploads, TheSpoolsBoundsRefuseBeforeTheBody) {

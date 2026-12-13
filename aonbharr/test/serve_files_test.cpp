@@ -237,6 +237,64 @@ TEST(ServeFiles, CacheControlIsTheEntrysOrTheTenantsItInherits) {
   EXPECT_EQ(serving.get("/a").count(Field::cache_control), 0u);
 }
 
+// "A single-page app", "The fallback": a 200 with the file's own fields, whatever the path was.
+TEST(ServeFiles, APathWithNoFileIsTheFallbackWithItsOwnFields) {
+  auto given = std::make_shared<Tenants>(*tenants({{"acme", 10}}));
+  given->records.at("acme").fallback = "/index.html";
+  given->records.at("acme").fallback_except = {"/assets/"};
+  Serving serving(given);
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  auto app = serving.cluster.entry("the app");
+  app.media_type = "text/html";
+  app.cache.no_cache = true;
+  serving.put("/index.html", app);
+  for (const std::string method : {"GET", "HEAD"}) {
+    const auto got = serving.ask(method, "/users/j.smith?tab=2");
+    EXPECT_EQ(got.result_int(), 200u) << method;
+    EXPECT_EQ(got.body(), method == "GET" ? "the app" : "") << method;
+    EXPECT_EQ(field(got, Field::content_type), "text/html") << method;
+    EXPECT_EQ(field(got, Field::cache_control), "no-cache") << method;
+    EXPECT_EQ(field(got, Field::etag), etag_of(app)) << method;
+  }
+  EXPECT_EQ(serving.get("/assets/gone.js").result_int(), 404u);
+}
+
+// "A single-page app", "The headers": on every answer once the Host has named the tenant, and on
+// none before.
+TEST(ServeFiles, TheTenantsHeadersAreOnEveryAnswerOfItsOwn) {
+  auto given = std::make_shared<Tenants>(*tenants({{"acme", 10}, {"other", 10}}));
+  given->records.at("acme").headers = {{SecurityHeader::content_security_policy, "default-src 'self'"}, {SecurityHeader::content_type_options, "nosniff"}};
+  Serving serving(given, {}, 2);
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  ASSERT_TRUE(serving.cluster.serves("other")) << serving.cluster.describe("other");
+  const auto space = serving.cluster.open(1, "acme");
+  serving.cluster.commit(1, space, {RegisterOp::put("/garbage", bytes("garbage"))});
+  ASSERT_TRUE(serving.cluster.counts("acme", 1)) << serving.cluster.describe("acme");
+  serving.put("/a", serving.cluster.entry("here"));
+  serving.put("/docs/index.html", serving.cluster.entry("the docs"));
+  auto secret = serving.cluster.entry("the secret");
+  secret.access = Access::authorised;
+  serving.put("/private", secret);
+
+  const auto carries = [&](const Answer& got, unsigned status, const std::string& what) {
+    EXPECT_EQ(got.result_int(), status) << what;
+    EXPECT_EQ(std::string(got["Content-Security-Policy"]), "default-src 'self'") << what;
+    EXPECT_EQ(std::string(got["X-Content-Type-Options"]), "nosniff") << what;
+  };
+  carries(serving.get("/a"), 200, "a file");
+  carries(serving.ask("HEAD", "/a"), 200, "its head");
+  carries(serving.get("/docs"), 301, "a directory");
+  carries(serving.get("/private"), 401, "a file not for everyone");
+  carries(serving.get("/nothing"), 404, "nothing");
+  carries(serving.get("/garbage"), 500, "no entry");
+
+  EXPECT_EQ(serving.ask("GET", "/a", "other.org").count("Content-Security-Policy"), 0u);
+  EXPECT_EQ(serving.ask("GET", "/a", "nobody.org").count("Content-Security-Policy"), 0u);
+
+  serving.cluster.names->stop();
+  carries(serving.get("/a"), 503, "a lookup not answered");
+}
+
 TEST(ServeFiles, WhatCannotBeAnsweredYetIs503AndSaysWhenToAskAgain) {
   Serving serving(nullptr);
   const auto unavailable = [&](const std::string& when) {
