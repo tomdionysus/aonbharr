@@ -27,9 +27,9 @@
 
 namespace aonbharr::serve {
 
-// The lines of one field together, as RFC 9110 5.3 combines them. A digest of every registered
-// algorithm fits several times over.
-inline constexpr std::size_t digest_field_max_bytes = 2048;
+// The lines of one field together, as RFC 9110 5.3 combines them: as long as nginx takes one
+// request header line by default.
+inline constexpr std::size_t digest_field_max_bytes = 8192;
 
 // What the client asked the body to be. `refused` is empty unless the request is a 400, then why,
 // in words fit for the answer: it repeats nothing the client sent.

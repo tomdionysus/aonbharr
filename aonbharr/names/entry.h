@@ -25,13 +25,16 @@
 #include <stdexcept>
 #include <string>
 
+#include "dagda/heads/register_map.h"
 #include "dannan/net/codec.h"
 
 namespace aonbharr::names {
 
 inline constexpr uint8_t entry_format = 2;
-inline constexpr std::size_t entry_max_bytes = 4096;
-inline constexpr std::size_t entry_text_max_bytes = 255;
+// One value of Dagda's register map. A media type or a principal is as long as nginx takes a
+// request line by default.
+inline constexpr std::size_t entry_max_bytes = dagda::heads::RegisterMap::value_max_bytes;
+inline constexpr std::size_t entry_text_max_bytes = 8192;
 // 9999-12-31T23:59:59Z, the last second an HTTP-date can carry (RFC 9110 5.6.7).
 inline constexpr int64_t entry_modified_max = 253402300799;
 

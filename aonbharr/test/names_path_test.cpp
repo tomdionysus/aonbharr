@@ -81,7 +81,7 @@ TEST(NamesPath, RefusesWhatThePathMayNotBe) {
       "/a#b",
       "/a\\b",
       "/caf\xc3\xa9",
-      "/" + std::string(4096, 'a'),  // 4097 bytes in normal form
+      "/" + std::string(path_max_bytes, 'a'),  // one byte past the longest normal form
       "/" + std::string(3 * path_max_bytes, 'a'),
   };
   for (const auto& input : refused) EXPECT_THROW(normalise_path(input), BadPath) << input;
@@ -89,6 +89,9 @@ TEST(NamesPath, RefusesWhatThePathMayNotBe) {
 
 // The bound is on the normal form: escapes that decode count once.
 TEST(NamesPath, BoundsTheNormalForm) {
+  // The longest is Dagda's register key bound, past nginx's default request line of 8 KiB.
+  EXPECT_EQ(path_max_bytes, 8192u);
+  EXPECT_EQ(normalise_path("/" + std::string(8191, 'a')), "/" + std::string(8191, 'a'));
   std::string input = "/";
   for (int i = 0; i < 4095; ++i) input += "%7E";
   EXPECT_EQ(normalise_path(input), "/" + std::string(4095, '~'));

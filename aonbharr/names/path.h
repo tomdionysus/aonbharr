@@ -26,8 +26,9 @@
 
 namespace aonbharr::names {
 
-// The longest normal form, well under Dagda's register key bound.
-inline constexpr std::size_t path_max_bytes = 4096;
+// The longest normal form: Dagda's tree key bound, the namespace's key being the path, and past
+// nginx's default request line of 8 KiB, which carries a method and a version as well.
+inline constexpr std::size_t path_max_bytes = 8192;
 
 // A path refused: the message says why, never the bytes themselves.
 class BadPath : public std::invalid_argument {

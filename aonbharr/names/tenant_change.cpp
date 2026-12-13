@@ -69,7 +69,7 @@ void read_field(dannan::net::Reader& in, uint8_t field, TenantChange& change) {
     const uint16_t prefixes = in.u16();
     if (prefixes > in.remaining() / 4) throw BadTenant("tenant change: more fallback exceptions than bytes");
     auto& except = change.fallback_except.emplace();
-    for (uint16_t i = 0; i < prefixes; ++i) except.push_back(in.string(scope_max_bytes));
+    for (uint16_t i = 0; i < prefixes; ++i) except.push_back(in.string(path_max_bytes));
   } else if (field == field_cache) {
     change.cache = read_cache(in);
   } else if (field == field_base) {
@@ -83,8 +83,8 @@ void read_field(dannan::net::Reader& in, uint8_t field, TenantChange& change) {
     if (headers > in.remaining() / 8) throw BadTenant("tenant change: more headers than bytes");
     for (uint16_t i = 0; i < headers; ++i) {
       TenantHeader header;
-      header.name = in.string(header_name_max_bytes);
-      header.value = in.string(header_value_max_bytes);
+      header.name = in.string(tenant_change_max_bytes);
+      header.value = in.string(tenant_change_max_bytes);
       change.headers.push_back(std::move(header));
     }
   } else {

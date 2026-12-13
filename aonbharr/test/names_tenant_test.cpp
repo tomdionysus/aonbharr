@@ -26,6 +26,7 @@
 
 #include "aonbharr/names/path.h"
 #include "aonbharr/names/tenant.h"
+#include "dagda/heads/register_map.h"
 #include "dannan/net/codec.h"
 
 namespace aonbharr::names {
@@ -138,11 +139,11 @@ TEST(NamesTenant, RoundTripsEverythingItCarries) {
   most.cache = {.no_store = true, .no_cache = true, .immutable = true, .max_age = 0};
   most.index = "default%20page.htm";
   most.fallback = "/" + std::string(path_max_bytes - 1, 'f');
-  most.fallback_except = {"/", "/caf%C3%A9", "/" + std::string(scope_max_bytes - 1, 'x')};
+  most.fallback_except = {"/", "/caf%C3%A9", "/" + std::string(path_max_bytes - 1, 'x')};
   most.headers.clear();
   for (const auto name : security_headers) most.headers.push_back({std::string(name), name == "x-content-type-options" ? "nosniff" : "a !~\"b"});
   most.headers.push_back({"!#$%&'*+-.^_`|~09az", "a"});
-  most.headers.push_back({std::string(header_name_max_bytes, 'x'), "a"});
+  most.headers.push_back({std::string(1024, 'x'), std::string(16384, 'v')});
   std::sort(most.headers.begin(), most.headers.end(), [](const TenantHeader& a, const TenantHeader& b) { return a.name < b.name; });
   most.entries_max = UINT64_MAX;
   most.upload_max = UINT64_MAX;
@@ -222,7 +223,7 @@ TEST(NamesTenant, RefusesWhatFormatThreeDoesNotDefine) {
       {"an index of two segments", [](Raw& r) { r.index = "a/b"; }},
       {"an index not in normal form", [](Raw& r) { r.index = "a%7e"; }},
       {"an index with a space", [](Raw& r) { r.index = "a b"; }},
-      {"a 256-byte index", [](Raw& r) { r.index = std::string(256, 'i'); }},
+      {"an index past the longest path", [](Raw& r) { r.index = std::string(path_max_bytes, 'i'); }},
       {"a fallback without its slash", [](Raw& r) { r.fallback = "index.html"; }},
       {"a fallback that is a directory", [](Raw& r) { r.fallback = "/app/"; }},
       {"a fallback at the root", [](Raw& r) { r.fallback = "/"; }},
@@ -234,13 +235,13 @@ TEST(NamesTenant, RefusesWhatFormatThreeDoesNotDefine) {
       {"an exception twice", [](Raw& r) { r.except = {"/a/", "/a/"}; }},
       {"an empty exception", [](Raw& r) { r.except = {""}; }},
       {"an exception not in normal form", [](Raw& r) { r.except = {"/a%7e"}; }},
-      {"a 1025-byte exception", [](Raw& r) { r.except = {"/" + std::string(scope_max_bytes, 's')}; }},
+      {"an exception past the longest path", [](Raw& r) { r.except = {"/" + std::string(path_max_bytes, 's')}; }},
       {"a header without a name", [](Raw& r) { r.headers = {{"", "a"}}; }},
       {"an upper-case header name", [](Raw& r) { r.headers = {{"Content-Security-Policy", "a"}}; }},
       {"a header name with a space", [](Raw& r) { r.headers = {{"x a", "a"}}; }},
       {"a header name with a colon", [](Raw& r) { r.headers = {{"x:a", "a"}}; }},
       {"a header name outside ASCII", [](Raw& r) { r.headers = {{"caf\xc3\xa9", "a"}}; }},
-      {"a 65-byte header name", [](Raw& r) { r.headers = {{std::string(header_name_max_bytes + 1, 'x'), "a"}}; }},
+      {"a header name with a slash", [](Raw& r) { r.headers = {{"x/a", "a"}}; }},
       {"a header HTTP answers for", [](Raw& r) { r.headers = {{"set-cookie", "a=b"}}; }},
       {"headers out of order", [](Raw& r) { r.headers = {{"referrer-policy", "a"}, {"content-security-policy", "a"}}; }},
       {"a header twice", [](Raw& r) { r.headers = {{"x-a", "a"}, {"x-a", "a"}}; }},
@@ -251,7 +252,7 @@ TEST(NamesTenant, RefusesWhatFormatThreeDoesNotDefine) {
       {"a header with a tab", [](Raw& r) { r.headers = {{"x-a", "a\tb"}}; }},
       {"a header with a DEL", [](Raw& r) { r.headers = {{"x-a", "a\x7f"}}; }},
       {"a header outside ASCII", [](Raw& r) { r.headers = {{"x-a", "caf\xc3\xa9"}}; }},
-      {"a 4097-byte header", [](Raw& r) { r.headers = {{"x-a", std::string(header_value_max_bytes + 1, 'a')}}; }},
+      {"a header with a NUL", [](Raw& r) { r.headers = {{"x-a", std::string("a\0b", 3)}}; }},
       {"a content type option but nosniff", [](Raw& r) { r.headers = {{"x-content-type-options", "sniff"}}; }},
       {"an upper-case key id", [](Raw& r) { r.keys = {{"Deploy", "/"}}; }},
       {"no key id", [](Raw& r) { r.keys = {{"", "/"}}; }},
@@ -261,7 +262,7 @@ TEST(NamesTenant, RefusesWhatFormatThreeDoesNotDefine) {
       {"a scope without its slash", [](Raw& r) { r.keys = {{"a", "site"}}; }},
       {"a scope not in normal form", [](Raw& r) { r.keys = {{"a", "/a/../b"}}; }},
       {"a scope with a lower-case escape", [](Raw& r) { r.keys = {{"a", "/caf%c3%a9"}}; }},
-      {"a 1025-byte scope", [](Raw& r) { r.keys = {{"a", "/" + std::string(scope_max_bytes, 's')}}; }},
+      {"a scope past the longest path", [](Raw& r) { r.keys = {{"a", "/" + std::string(path_max_bytes, 's')}}; }},
       {"a trailing byte", [](Raw& r) { r.trailing = {0x00}; }},
       {"past the bound", [](Raw& r) { r.trailing = repeat(tenant_max_bytes, 0x00); }},
   };
@@ -272,20 +273,19 @@ TEST(NamesTenant, RefusesWhatFormatThreeDoesNotDefine) {
   }
 }
 
-// "The bound of 8 KiB is on all of them together, as `name: value` and its line end."
-TEST(NamesTenant, BoundsTheHeadersTogether) {
-  // "content-security-policy: " and "referrer-policy: ", with a line end each: 27 and 19 bytes.
-  const std::size_t second = headers_max_bytes - header_value_max_bytes - 27 - 19;
-  ASSERT_LT(second, header_value_max_bytes);
+// The capability principle: nginx puts no bound on the headers a site adds, so nothing but the
+// record's own bound, Dagda's register value, limits them.
+TEST(NamesTenant, BoundsTheHeadersOnlyByTheRecord) {
   Raw raw;
-  raw.headers = {{"content-security-policy", std::string(header_value_max_bytes, 'a')}, {"referrer-policy", std::string(second, 'a')}};
+  raw.headers = {{"content-security-policy", std::string(32768, 'a')}, {"referrer-policy", std::string(16384, 'a')}};
   const Tenant full = decode_tenant(write(raw));
   EXPECT_EQ(encode(full), write(raw));
+  EXPECT_EQ(tenant_max_bytes, dagda::heads::RegisterMap::value_max_bytes);
 
-  raw.headers[1].second += 'a';
+  raw.headers[1].second = std::string(tenant_max_bytes - 32768, 'a');
   EXPECT_THROW(decode_tenant(write(raw)), BadTenant);
   Tenant past = full;
-  past.headers[1].value += 'a';
+  past.headers[1].value = raw.headers[1].second;
   EXPECT_THROW(encode(past), BadTenant);
 }
 

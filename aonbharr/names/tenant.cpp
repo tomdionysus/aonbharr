@@ -26,15 +26,15 @@ bool normal_path(const std::string& path) {
 
 bool is_index(const std::string& index) {
   if (index.empty()) return true;
-  if (index.size() > index_max_bytes || index == "." || index == ".." || index.find('/') != std::string::npos) return false;
+  if (index == "." || index == ".." || index.find('/') != std::string::npos) return false;
   return normal_path("/" + index);
 }
 
-bool is_scope(const std::string& scope) { return scope.size() <= scope_max_bytes && normal_path(scope); }
+bool is_scope(const std::string& scope) { return normal_path(scope); }
 
 bool is_header_value(const TenantHeader& header) {
   const std::string& value = header.value;
-  if (value.empty() || value.size() > header_value_max_bytes || value.front() == ' ' || value.back() == ' ') return false;
+  if (value.empty() || value.front() == ' ' || value.back() == ' ') return false;
   for (const char c : value)
     if (c < 0x20 || c > 0x7e) return false;
   return header.name != "x-content-type-options" || value == "nosniff";
@@ -105,15 +105,12 @@ void check_fallback(const Tenant& tenant) {
 }
 
 void check_headers(const Tenant& tenant) {
-  std::size_t together = 0;
   for (std::size_t i = 0; i < tenant.headers.size(); ++i) {
     const TenantHeader& header = tenant.headers[i];
     if (!is_tenant_header_name(header.name)) throw BadTenant("tenant: a header name outside the grammar, or one HTTP answers for");
     if (i > 0 && tenant.headers[i - 1].name >= header.name) throw BadTenant("tenant: headers out of order or repeated");
     if (!is_header_value(header)) throw BadTenant("tenant: a value " + header.name + " may not have");
-    together += header.name.size() + 2 + header.value.size() + 2;
   }
-  if (together > headers_max_bytes) throw BadTenant("tenant: the headers are past their bound together");
 }
 
 void check(const Tenant& tenant) {
@@ -157,7 +154,7 @@ bool is_host(std::string_view host) {
 }
 
 bool is_tenant_header_name(std::string_view name) {
-  if (name.empty() || name.size() > header_name_max_bytes) return false;
+  if (name.empty()) return false;
   for (const char c : name)
     if (!is_token_char(c)) return false;
   for (const auto answered : answered_names)
@@ -216,18 +213,18 @@ Tenant decode_tenant(std::span<const uint8_t> bytes) {
     tenant.entries_max = in.u64();
     tenant.upload_max = in.u64();
     tenant.cache = read_cache(in);
-    tenant.index = in.string(index_max_bytes);
+    tenant.index = in.string(path_max_bytes);
     tenant.fallback = in.string(path_max_bytes);
     const uint16_t prefixes = in.u16();
     if (prefixes > in.remaining() / 4) throw BadTenant("tenant: more fallback exceptions than bytes");
-    for (uint16_t i = 0; i < prefixes; ++i) tenant.fallback_except.push_back(in.string(scope_max_bytes));
+    for (uint16_t i = 0; i < prefixes; ++i) tenant.fallback_except.push_back(in.string(path_max_bytes));
     const uint16_t headers = in.u16();
     // Each header takes at least its two lengths.
     if (headers > in.remaining() / 8) throw BadTenant("tenant: more headers than bytes");
     for (uint16_t i = 0; i < headers; ++i) {
       TenantHeader header;
-      header.name = in.string(header_name_max_bytes);
-      header.value = in.string(header_value_max_bytes);
+      header.name = in.string(tenant_max_bytes);
+      header.value = in.string(tenant_max_bytes);
       tenant.headers.push_back(std::move(header));
     }
     const uint16_t keys = in.u16();
@@ -236,7 +233,7 @@ Tenant decode_tenant(std::span<const uint8_t> bytes) {
       UploadKey key;
       key.id = in.string(label_max_bytes);
       key.verifier = in.fixed<32>();
-      key.scope = in.string(scope_max_bytes);
+      key.scope = in.string(path_max_bytes);
       tenant.upload_keys.push_back(std::move(key));
     }
     in.finish();

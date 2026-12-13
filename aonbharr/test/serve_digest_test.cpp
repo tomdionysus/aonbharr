@@ -121,6 +121,8 @@ TEST(ServeDigest, AWrongMemberRefusesTheWholeField) {
 }
 
 TEST(ServeDigest, AFieldPastItsBoundIsRefusedAndOneAtItIsRead) {
+  // As long as nginx takes one request header line by default.
+  EXPECT_EQ(digest_field_max_bytes, 8192u);
   const std::string rest = ", " + sf(hello);
   const std::string filler = std::string(digest_field_max_bytes - rest.size() - 3, 'a') + "=::";
   ASSERT_EQ((filler + rest).size(), digest_field_max_bytes);

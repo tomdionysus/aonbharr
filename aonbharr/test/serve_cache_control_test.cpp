@@ -95,6 +95,8 @@ TEST(ServeCacheControl, RepeatsNothingThatIsNotAToken) {
 }
 
 TEST(ServeCacheControl, BoundsItsLinesTogether) {
+  // As long as nginx takes one request header line by default.
+  EXPECT_EQ(cache_control_max_bytes, 8192u);
   const std::string half(cache_control_max_bytes / 2 - 1, ' ');
   EXPECT_EQ(read_cache_control({half, half}), AskedCache{});
   EXPECT_EQ(read_cache_control({half, half + " "}).refused, "Cache-Control: it is too long");

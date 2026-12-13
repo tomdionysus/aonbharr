@@ -323,7 +323,7 @@ TEST(NodeSettings, AChangeThatCannotBeUsedIsRefusedByKey) {
       {"tenant.fallback_except", {"--tenant-fallback", "", "--tenant-fallback-except", "/assets/"}},
       {"tenant.cache", {"--tenant-cache", "public"}},
       {"tenant.x_content_type_options", {"--tenant-x-content-type-options", "sniff"}},
-      {"tenant.content_security_policy", {"--tenant-content-security-policy", std::string(names::header_value_max_bytes + 1, 'a')}},
+      {"tenant.content_security_policy", {"--tenant-content-security-policy", std::string(names::tenant_max_bytes + 1, 'a')}},
       {"tenant.headers", {"--tenant-headers", "x-robots-tag"}},
       {"tenant.headers", {"--tenant-headers", ": a"}},
       {"tenant.headers", {"--tenant-headers", "x robots: a"}},
