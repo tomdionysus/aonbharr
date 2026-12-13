@@ -114,7 +114,9 @@ interfaces:
       A node's settings, from a YAML file, the environment or the command
       line. The settings of the listeners are read and not used yet.
       tenants.bytes bounds the tenants' records a node loads by their size,
-      and by no count of tenants.
+      and by no count of tenants. http.header_line_bytes (default 8192, as
+      nginx) bounds what a node stores or keys from one request line or
+      header line, up to Dagda's tree key bound.
     specification:
       path: aonbharr/node/settings.h
       authority: reference

@@ -13,7 +13,8 @@ the merge. Committed on the branch: the dashboard, the tenant change and the
 add, the Dagda 0.8.5 repin, response headers by name, the path put with
 the upload's second try (entry format 2), the capability fixes 11 to
 13 (record bounds, `tenants.bytes`, chunked uploads), and the witness
-naming whom a member lags or did not hear (`1949cbc`). Linked as installed packages:
+naming whom a member lags or did not hear (`1949cbc`), and the header line
+as the operator's setting, `http.header_line_bytes`. Linked as installed packages:
 Dannan 0.14.2 and Dagda 0.8.5 (0.8.2 on `develop`).
 
 In progress, in order:
@@ -26,37 +27,10 @@ In progress, in order:
    2026-12-13). Both wait for the listeners, as nothing wires the uploads
    yet. LLMS.yaml is brought current and rationalised before any release
    (Tom's standing order, relayed 2026-12-13).
-2. **The header-line bound, a setting** (the coordinator, 2026-12-13, rule
-   3; accepted). nginx bounds a request line and each header line by one
-   buffer of `large_client_header_buffers`, 8 KiB by default, configurable.
-   Design:
-   - `http.header_line_bytes`, default 8192 (`serve::header_line_default_bytes`),
-     refused at start when 0 or past Dagda's tree key bound, naming it;
-   - applied only where Aonbharr stores or keys what it reads: the request
-     target (`read_target(..., line_bytes)`, past it 414), Cache-Control
-     (`read_cache_control(lines, max_bytes)`), the digests
-     (`read_digest(..., max_bytes)`) and Content-Type (400), through
-     `FilesOptions::line_bytes` and `UploadsOptions::line_bytes`; `tenant.cache`
-     in the settings is read with it too;
-   - stored data is bound only by Dagda: `names::path_max_bytes` becomes
-     `dagda::heads::TreeLimits{}.key_max_bytes`, so it follows when Dagda
-     lifts it (the tenant record's index, fallback and scopes, the listing's
-     cursor); the entry's text fields by one register value
-     (`entry_text_max_bytes` goes); the constants `cache_control_max_bytes` and
-     `digest_field_max_bytes` go;
-   - no per-line bound on other fields: accepting more than nginx is no gap,
-     and Dannan's total head bound protects memory (the coordinator).
-   Resume: tests written for the parsers (a helper gives the bound; bound
-   cases at 100, 8192 and 20000), the entry (text of 20000 bytes stored), the
-   path (bound to Dagda's) and the setting (`header_line_bytes(settings)`,
-   default, 0 and past Dagda's refused naming both; `tenant.cache` read
-   within it). Still to write: 414 on both handlers and Content-Type's 400 on
-   the upload, and the options' validation. Then red, the code, green, the
-   full suite once.
-3. **The dashboard's tests** against a stand-in from its OpenAPI. The shared
+2. **The dashboard's tests** against a stand-in from its OpenAPI. The shared
    Overview replaces ours when tir-admin-ui tags it: ask the coordinator its
    version then.
-4. **The tenant change's guards**, once the add's cases pass: each forced
+3. **The tenant change's guards**, once the add's cases pass: each forced
    order once with its guard out (`build/scratch/guard.py <guard> out|in`),
    seen red: the lease (`AChangeWaitsForOneThatHasReadAndNotWritten`), the
    condition on the write (`AChangeHeldPastItsLeaseDoesNotUndoAnothers`), the
@@ -148,7 +122,7 @@ reference is a static origin and cache as capable as nginx, RFC 9110 and
   HTTP/2 (D8) or content coding; no access log (D13); browsers and D14 on
   0.16.0.
 - Ours, in hand: `writing_max` and Dannan's `header_bytes` from settings
-  (item 1); the header-line constants at 8192 (item 3).
+  (item 1).
 - Dagda's, passed to dagda-ee by the coordinator: a path is a tree key of at most
   8192 bytes (`key_max_bytes`), which caps the header-line setting for paths.
 - The store needs its data directory to exist.

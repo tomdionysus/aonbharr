@@ -798,14 +798,19 @@ this section wins.
 
 | Bound | Was | Now | The reference's equivalent |
 |---|---|---|---|
-| A path in normal form | 4096 | 8192 (`path_max_bytes`) | nginx: a request line in `large_client_header_buffers`, 8 KiB; Dagda's tree key, 8192 |
+| A path in normal form | 4096 | Dagda's tree key bound (`path_max_bytes` is `TreeLimits{}.key_max_bytes`, 8192 today), following it | none: Dagda's own bound; a request's target is bound as nginx bounds it, below |
 | An index name, a fallback exception, a key's scope | 255, 1024, 1024 | a path's | nginx: none of its own |
 | A header's name and value | 64 and 4096, 8 KiB together | only the record's | nginx `add_header`: none; a proxy's head buffer is the operator's |
 | The tenant record, the change, the entry | 16 KiB, 16 KiB, a few KiB | one register value (`RegisterMap::value_max_bytes`) | none: Dagda's own bound |
-| The entry's text fields | 4096 | 8192 (`entry_text_max_bytes`) | nginx: a header line, 8 KiB |
-| Cache-Control and a digest field read | 4096 | 8192 | nginx: a header line, 8 KiB |
+| The entry's text fields | 4096 | one register value, with the rest of the entry | none: Dagda's own bound; what an upload reads is bound as nginx bounds a line, below |
+| A request's target, and Cache-Control, a digest field and Content-Type read | 4096, a path's | `http.header_line_bytes`, 8 KiB by default, never past Dagda's tree key bound: past it 414 for the target, 400 for a field | nginx `large_client_header_buffers`: one line in 8 KiB by default, the operator's to set |
 | The tenants loaded | 1000 records | `tenants.bytes`, 256 MiB, at least one record | none: a protection, set by the operator |
 | An upload's length | `Content-Length` only (411 otherwise) | also sent in chunks (RFC 9112 7.1), up to the tenant's upload max and one extent | nginx takes chunked request bodies, bounded by `client_max_body_size` |
+
+The line bound applies only where Aonbharr stores or keys what it reads; other
+fields are bound by Dannan's head alone, as accepting more than nginx is no
+gap. It cannot pass Dagda's tree key bound, since a target's path is a key:
+the start is refused, naming both, until Dagda lifts it.
 
 A body sent in chunks is admitted to the spool for the most it may be, its
 length unknown until its last chunk; finished, it keeps only what it holds and
