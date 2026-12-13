@@ -137,7 +137,7 @@ TEST_F(ServeNewTenant, WhatARecordCannotCarryLeavesNothing) {
 names::TenantChange policy(const std::string& value) {
   names::TenantChange change;
   change.left = 1765411200;
-  change.headers = {{names::SecurityHeader::content_security_policy, value}};
+  change.headers = {{"content-security-policy", value}};
   return change;
 }
 

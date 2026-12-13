@@ -118,15 +118,23 @@ named stays as it is; an empty value clears a setting:
 aonbharrd set-tenant --cluster-state <the node's state directory> --tenant-id example \
   --tenant-fallback /index.html --tenant-fallback-except /assets/ --tenant-fallback-except /.well-known/ \
   --tenant-cache no-cache --tenant-content-security-policy "default-src 'self'" \
-  --tenant-x-content-type-options nosniff
+  --tenant-x-content-type-options nosniff --tenant-headers 'X-Robots-Tag: noindex'
 ```
 
 - `tenant.fallback` is the file that answers for a path that has none, and
   `tenant.fallback_except` the path prefixes it leaves at 404.
 - `tenant.cache` is the `Cache-Control` of the files uploaded without one.
-- The other settings are the security headers of the tenant's answers, each
-  named after its header; `aonbharrd --help` lists them. They may be 8 KiB
-  together. A proxy in front must not set the same headers again.
+- The other settings are headers on every answer of the tenant's. The security
+  headers a single-page app needs each have a setting named after the header;
+  `aonbharrd --help` lists them. `tenant.headers` adds any other, one
+  `Name: value` to an item, from the repeated `--tenant-headers` flag or a YAML
+  list (quote each item); `Name:` alone takes a header away. It has no
+  environment variable, since a value may hold a comma. The headers HTTP and
+  Aonbharr answer for are refused (`Content-Type`, `Cache-Control`, `ETag`,
+  `Location`, `Set-Cookie`, `Vary`, the framing headers, and any name starting
+  `Proxy-`, `Access-Control-` or `Sec-`, among others), and so is a name given
+  twice. Names are kept in lower case. The headers may be 8 KiB together. A
+  proxy in front must not set the same headers again.
   `Strict-Transport-Security` with `includeSubDomains` or `preload` binds every
   other site under the name, and browsers remember it.
 

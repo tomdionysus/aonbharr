@@ -90,8 +90,9 @@ serve::SpoolOptions spool_options(const dannan::config::Settings& settings, cons
 // and a bound of nothing would refuse every upload.
 serve::NewTenant new_tenant(const dannan::config::Settings& settings);
 
-// The setting of a header a tenant may set: "tenant." and its name in lower case, `_` for `-`.
-std::string header_setting(names::SecurityHeader header);
+// The setting of one of names::security_headers: "tenant." and its name, `_` for `-`. Any other name
+// a tenant may set is an item of tenant.headers.
+std::string header_setting(std::string_view name);
 
 struct AskedChange {
   std::string id;

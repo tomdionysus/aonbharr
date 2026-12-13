@@ -26,18 +26,19 @@ export type Cluster = { id: string; items: Member[]; next: string | null };
 export type Check = { name: string; ok: boolean; detail: string | null };
 export type Node = { id: string; version: string; uptime_s: number; checks: Check[] };
 
-// The headers a tenant may set, and no others: the record gives each a code.
+// The security headers a single-page app needs, each with its own field; a tenant may set other
+// names too, less those HTTP answers for. Names are lower case, as the record keeps them.
 export const security_headers = [
-	"Content-Security-Policy",
-	"Content-Security-Policy-Report-Only",
-	"X-Content-Type-Options",
-	"Referrer-Policy",
-	"Permissions-Policy",
-	"X-Frame-Options",
-	"Strict-Transport-Security",
-	"Cross-Origin-Opener-Policy",
-	"Cross-Origin-Embedder-Policy",
-	"Cross-Origin-Resource-Policy",
+	"content-security-policy",
+	"content-security-policy-report-only",
+	"x-content-type-options",
+	"referrer-policy",
+	"permissions-policy",
+	"x-frame-options",
+	"strict-transport-security",
+	"cross-origin-opener-policy",
+	"cross-origin-embedder-policy",
+	"cross-origin-resource-policy",
 ] as const;
 
 export type UploadKey = { id: string; scope: string };

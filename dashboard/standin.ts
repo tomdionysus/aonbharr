@@ -33,7 +33,7 @@ tenants.set("acme", {
 		index: "index.html",
 		fallback: "/index.html",
 		fallback_except: ["/assets/"],
-		headers: { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" },
+		headers: { "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "x-robots-tag": "noindex" },
 		upload_keys: [{ id: "deploy", scope: "/" }],
 	},
 });

@@ -37,8 +37,62 @@ bool is_header_value(const TenantHeader& header) {
   if (value.empty() || value.size() > header_value_max_bytes || value.front() == ' ' || value.back() == ' ') return false;
   for (const char c : value)
     if (c < 0x20 || c > 0x7e) return false;
-  return header.name != SecurityHeader::content_type_options || value == "nosniff";
+  return header.name != "x-content-type-options" || value == "nosniff";
 }
+
+// RFC 9110 5.6.2's tchar, less the upper-case letters.
+bool is_token_char(char c) {
+  if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) return true;
+  return std::string_view("!#$%&'*+-.^_`|~").find(c) != std::string_view::npos;
+}
+
+constexpr std::array<std::string_view, 44> answered_names = {
+    "accept-ranges",
+    "age",
+    "allow",
+    "alt-svc",
+    "alt-used",
+    "authorization",
+    "cache-control",
+    "connection",
+    "content-digest",
+    "content-disposition",
+    "content-encoding",
+    "content-language",
+    "content-length",
+    "content-location",
+    "content-md5",
+    "content-range",
+    "content-type",
+    "cookie",
+    "date",
+    "digest",
+    "etag",
+    "expect",
+    "expires",
+    "host",
+    "http2-settings",
+    "keep-alive",
+    "last-modified",
+    "location",
+    "pragma",
+    "range",
+    "repr-digest",
+    "retry-after",
+    "server",
+    "set-cookie",
+    "set-cookie2",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+    "vary",
+    "want-content-digest",
+    "want-digest",
+    "want-repr-digest",
+    "www-authenticate",
+};
+constexpr std::array<std::string_view, 3> answered_prefixes = {"proxy-", "access-control-", "sec-"};
 
 void check_fallback(const Tenant& tenant) {
   if (!tenant.fallback.empty() && (tenant.fallback.back() == '/' || !normal_path(tenant.fallback)))
@@ -54,11 +108,10 @@ void check_headers(const Tenant& tenant) {
   std::size_t together = 0;
   for (std::size_t i = 0; i < tenant.headers.size(); ++i) {
     const TenantHeader& header = tenant.headers[i];
-    const auto name = header_name(header.name);
-    if (name.empty()) throw BadTenant("tenant: an unknown header");
+    if (!is_tenant_header_name(header.name)) throw BadTenant("tenant: a header name outside the grammar, or one HTTP answers for");
     if (i > 0 && tenant.headers[i - 1].name >= header.name) throw BadTenant("tenant: headers out of order or repeated");
-    if (!is_header_value(header)) throw BadTenant("tenant: a value " + std::string(name) + " may not have");
-    together += name.size() + 2 + header.value.size() + 2;
+    if (!is_header_value(header)) throw BadTenant("tenant: a value " + header.name + " may not have");
+    together += header.name.size() + 2 + header.value.size() + 2;
   }
   if (together > headers_max_bytes) throw BadTenant("tenant: the headers are past their bound together");
 }
@@ -103,35 +156,21 @@ bool is_host(std::string_view host) {
   }
 }
 
-std::string_view header_name(SecurityHeader header) {
-  switch (header) {
-    case SecurityHeader::content_security_policy:
-      return "Content-Security-Policy";
-    case SecurityHeader::content_security_policy_report_only:
-      return "Content-Security-Policy-Report-Only";
-    case SecurityHeader::content_type_options:
-      return "X-Content-Type-Options";
-    case SecurityHeader::referrer_policy:
-      return "Referrer-Policy";
-    case SecurityHeader::permissions_policy:
-      return "Permissions-Policy";
-    case SecurityHeader::frame_options:
-      return "X-Frame-Options";
-    case SecurityHeader::strict_transport_security:
-      return "Strict-Transport-Security";
-    case SecurityHeader::opener_policy:
-      return "Cross-Origin-Opener-Policy";
-    case SecurityHeader::embedder_policy:
-      return "Cross-Origin-Embedder-Policy";
-    case SecurityHeader::resource_policy:
-      return "Cross-Origin-Resource-Policy";
-  }
-  return {};
+bool is_tenant_header_name(std::string_view name) {
+  if (name.empty() || name.size() > header_name_max_bytes) return false;
+  for (const char c : name)
+    if (!is_token_char(c)) return false;
+  for (const auto answered : answered_names)
+    if (name == answered) return false;
+  for (const auto prefix : answered_prefixes)
+    if (name.starts_with(prefix)) return false;
+  return true;
 }
 
 dannan::net::Bytes encode(const Tenant& tenant) {
   check(tenant);
-  if (tenant.hosts.size() > UINT16_MAX || tenant.fallback_except.size() > UINT16_MAX || tenant.upload_keys.size() > UINT16_MAX)
+  if (tenant.hosts.size() > UINT16_MAX || tenant.fallback_except.size() > UINT16_MAX || tenant.headers.size() > UINT16_MAX ||
+      tenant.upload_keys.size() > UINT16_MAX)
     throw BadTenant("tenant: past the bound");
   dannan::net::Writer out;
   out.u8(tenant_format);
@@ -145,9 +184,9 @@ dannan::net::Bytes encode(const Tenant& tenant) {
   out.string(tenant.fallback);
   out.u16(static_cast<uint16_t>(tenant.fallback_except.size()));
   for (const auto& prefix : tenant.fallback_except) out.string(prefix);
-  out.u8(static_cast<uint8_t>(tenant.headers.size()));  // check() allows each code once
+  out.u16(static_cast<uint16_t>(tenant.headers.size()));
   for (const auto& header : tenant.headers) {
-    out.u8(static_cast<uint8_t>(header.name));
+    out.string(header.name);
     out.string(header.value);
   }
   out.u16(static_cast<uint16_t>(tenant.upload_keys.size()));
@@ -182,11 +221,12 @@ Tenant decode_tenant(std::span<const uint8_t> bytes) {
     const uint16_t prefixes = in.u16();
     if (prefixes > in.remaining() / 4) throw BadTenant("tenant: more fallback exceptions than bytes");
     for (uint16_t i = 0; i < prefixes; ++i) tenant.fallback_except.push_back(in.string(scope_max_bytes));
-    const uint8_t headers = in.u8();
-    if (headers > security_headers.size()) throw BadTenant("tenant: more headers than there are");
-    for (uint8_t i = 0; i < headers; ++i) {
+    const uint16_t headers = in.u16();
+    // Each header takes at least its two lengths.
+    if (headers > in.remaining() / 8) throw BadTenant("tenant: more headers than bytes");
+    for (uint16_t i = 0; i < headers; ++i) {
       TenantHeader header;
-      header.name = static_cast<SecurityHeader>(in.u8());
+      header.name = in.string(header_name_max_bytes);
       header.value = in.string(header_value_max_bytes);
       tenant.headers.push_back(std::move(header));
     }

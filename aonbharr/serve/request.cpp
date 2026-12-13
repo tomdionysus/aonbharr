@@ -65,7 +65,7 @@ void Reply::begin(Status status, dannan::http::Headers headers, uint64_t length,
 }
 
 void Reply::add_headers(dannan::http::Headers& headers) const {
-  for (const auto& header : _tenant->headers) headers.set(names::header_name(header.name), header.value);
+  for (const auto& header : _tenant->headers) headers.set(header.name, header.value);
 }
 
 std::string entity_tag(const names::Entry& entry) { return "\"" + dannan::encoding::hex(entry.content.id) + "\""; }

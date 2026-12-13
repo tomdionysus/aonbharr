@@ -150,7 +150,8 @@ const blank: TenantSettings = {
 	headers: {},
 };
 
-// The settings as a form: lists one to a line, a header left empty is not sent.
+// The settings as a form: lists one to a line, a header left empty is not sent; headers past the
+// security ones are lines of `Name: value`, the name kept in lower case.
 function SettingsForm({ start, busy, submit, children }: { start: TenantSettings; busy: boolean; submit: (settings: TenantSettings) => void; children?: ReactNode }) {
 	const [hosts, setHosts] = useState(start.hosts.join("\n"));
 	const [durability, setDurability] = useState(start.durability);
@@ -160,11 +161,22 @@ function SettingsForm({ start, busy, submit, children }: { start: TenantSettings
 	const [index, setIndex] = useState(start.index);
 	const [fallback, setFallback] = useState(start.fallback);
 	const [except, setExcept] = useState(start.fallback_except.join("\n"));
-	const [headers, setHeaders] = useState<Record<string, string>>(start.headers);
+	const known = (name: string) => (security_headers as readonly string[]).includes(name);
+	const [headers, setHeaders] = useState<Record<string, string>>(Object.fromEntries(Object.entries(start.headers).filter(([name]) => known(name))));
+	const [others, setOthers] = useState(
+		Object.entries(start.headers)
+			.filter(([name]) => !known(name))
+			.map(([name, value]) => `${name}: ${value}`)
+			.join("\n"),
+	);
 
 	const send = (event: FormEvent) => {
 		event.preventDefault();
 		const set = Object.fromEntries(Object.entries(headers).filter(([, value]) => value.trim() !== ""));
+		for (const line of lines(others)) {
+			const colon = line.indexOf(":");
+			if (colon > 0) set[line.slice(0, colon).trim().toLowerCase()] = line.slice(colon + 1).trim();
+		}
 		submit({
 			hosts: lines(hosts),
 			durability,
@@ -222,6 +234,10 @@ function SettingsForm({ start, busy, submit, children }: { start: TenantSettings
 					<input className="mono" value={headers[name] ?? ""} onChange={event => setHeaders({ ...headers, [name]: event.target.value })} placeholder="not set" />
 				</label>
 			))}
+			<label className="field wide">
+				Other headers, one Name: value to a line
+				<textarea className="mono" value={others} onChange={event => setOthers(event.target.value)} rows={3} />
+			</label>
 			<div className="form-actions">
 				<button type="submit" className="btn primary" disabled={busy}>
 					Save

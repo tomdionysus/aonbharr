@@ -263,7 +263,7 @@ TEST(ServeFiles, APathWithNoFileIsTheFallbackWithItsOwnFields) {
 // none before.
 TEST(ServeFiles, TheTenantsHeadersAreOnEveryAnswerOfItsOwn) {
   auto given = std::make_shared<Tenants>(*tenants({{"acme", 10}, {"other", 10}}));
-  given->records.at("acme").headers = {{SecurityHeader::content_security_policy, "default-src 'self'"}, {SecurityHeader::content_type_options, "nosniff"}};
+  given->records.at("acme").headers = {{"content-security-policy", "default-src 'self'"}, {"x-content-type-options", "nosniff"}, {"x-robots-tag", "noindex"}};
   Serving serving(given, {}, 2);
   ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
   ASSERT_TRUE(serving.cluster.serves("other")) << serving.cluster.describe("other");
@@ -280,6 +280,7 @@ TEST(ServeFiles, TheTenantsHeadersAreOnEveryAnswerOfItsOwn) {
     EXPECT_EQ(got.result_int(), status) << what;
     EXPECT_EQ(std::string(got["Content-Security-Policy"]), "default-src 'self'") << what;
     EXPECT_EQ(std::string(got["X-Content-Type-Options"]), "nosniff") << what;
+    EXPECT_EQ(std::string(got["X-Robots-Tag"]), "noindex") << what << ": a header by a name of the tenant's own";
   };
   carries(serving.get("/a"), 200, "a file");
   carries(serving.ask("HEAD", "/a"), 200, "its head");

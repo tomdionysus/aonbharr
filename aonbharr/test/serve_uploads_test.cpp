@@ -210,7 +210,7 @@ TEST(ServeUploads, WhatCanRefuseAnUploadRefusesItBeforeItsBody) {
 // "A single-page app", "The headers": an upload's answers are the tenant's as much as a file's are.
 TEST(ServeUploads, TheTenantsHeadersAreOnEveryAnswerOfItsOwn) {
   Served setup;
-  setup.given = keyed({{"acme", 1}}, [](Tenant& tenant) { tenant.headers = {{SecurityHeader::content_type_options, "nosniff"}}; });
+  setup.given = keyed({{"acme", 1}}, [](Tenant& tenant) { tenant.headers = {{"x-content-type-options", "nosniff"}}; });
   Uploading serving(setup);
   ASSERT_SERVES(serving, "acme");
   const auto carries = [](const Answer& got, unsigned status) {

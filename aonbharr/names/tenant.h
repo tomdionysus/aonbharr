@@ -8,9 +8,9 @@
 #pragma once
 
 // A tenant's record, the value of its register in the tenants' space: the hosts it serves, its
-// upload defaults and bounds, its cache default and index name, the fallback and the security
-// headers a single-page app needs, and its own upload keys until Lugh's path scopes (L1) land.
-// Format 2, in Dannan's wire encoding, laid out in the design note
+// upload defaults and bounds, its cache default and index name, the fallback a single-page app
+// needs, the response headers it adds by name, and its own upload keys until Lugh's path scopes (L1)
+// land. Format 3, in Dannan's wire encoding, laid out in the design note
 // TODO/2026-12-07-namespace-and-entries.md.
 //
 // As with the entry, decode_tenant() is a parser of untrusted input with one encoding for each
@@ -32,12 +32,13 @@
 
 namespace aonbharr::names {
 
-inline constexpr uint8_t tenant_format = 2;
+inline constexpr uint8_t tenant_format = 3;
 inline constexpr std::size_t tenant_max_bytes = 16384;
 inline constexpr std::size_t host_max_bytes = 253;
 inline constexpr std::size_t label_max_bytes = 63;
 inline constexpr std::size_t index_max_bytes = 255;
 inline constexpr std::size_t scope_max_bytes = 1024;
+inline constexpr std::size_t header_name_max_bytes = 64;
 inline constexpr std::size_t header_value_max_bytes = 4096;
 // Of all the headers together, each as `name: value` and its line end: a proxy in front holds a
 // whole response head in one buffer.
@@ -71,35 +72,25 @@ struct UploadKey {
   bool operator==(const UploadKey&) const = default;
 };
 
-// The headers a tenant may set, by the codes the record gives them, and no others: a free name could
-// set what Aonbharr and Dannan answer for themselves (Content-Length, Set-Cookie).
-enum class SecurityHeader : uint8_t {
-  content_security_policy = 1,
-  content_security_policy_report_only = 2,
-  content_type_options = 3,
-  referrer_policy = 4,
-  permissions_policy = 5,
-  frame_options = 6,
-  strict_transport_security = 7,
-  opener_policy = 8,
-  embedder_policy = 9,
-  resource_policy = 10,
-};
-inline constexpr std::array security_headers = {
-    SecurityHeader::content_security_policy,   SecurityHeader::content_security_policy_report_only,
-    SecurityHeader::content_type_options,      SecurityHeader::referrer_policy,
-    SecurityHeader::permissions_policy,        SecurityHeader::frame_options,
-    SecurityHeader::strict_transport_security, SecurityHeader::opener_policy,
-    SecurityHeader::embedder_policy,           SecurityHeader::resource_policy,
+// The security headers a single-page app needs; each has its own setting. A tenant may set any other
+// name is_tenant_header_name() allows.
+inline constexpr std::array<std::string_view, 10> security_headers = {
+    "content-security-policy",      "content-security-policy-report-only",
+    "x-content-type-options",       "referrer-policy",
+    "permissions-policy",           "x-frame-options",
+    "strict-transport-security",    "cross-origin-opener-policy",
+    "cross-origin-embedder-policy", "cross-origin-resource-policy",
 };
 
-// The header's field name, empty for a code the record does not define.
-std::string_view header_name(SecurityHeader header);
+// An RFC 9110 5.1 token in lower case, 1 to header_name_max_bytes, and none that HTTP, Aonbharr or
+// Dannan answer for (framing, representation metadata, validators, caching, redirection,
+// authentication, cookies, digests, Alt-Svc, CORS): the list is the design note's.
+bool is_tenant_header_name(std::string_view name);
 
-// The value is 1 to header_value_max_bytes of printable ASCII with no space at either end, so it
-// carries no line end; what a policy says is the browser's to judge.
+// A response header by name. The value is 1 to header_value_max_bytes of printable ASCII with no space
+// at either end, so it carries no line end; what a policy says is the browser's to judge.
 struct TenantHeader {
-  SecurityHeader name = SecurityHeader::content_security_policy;
+  std::string name;
   std::string value;
 
   bool operator==(const TenantHeader&) const = default;
@@ -120,9 +111,9 @@ struct Tenant {
   bool operator==(const Tenant&) const = default;
 };
 
-// Throws BadTenant for a record format 2 cannot carry.
+// Throws BadTenant for a record format 3 cannot carry.
 dannan::net::Bytes encode(const Tenant& tenant);
-// Throws BadTenant for anything but exactly one format 2 record of at most tenant_max_bytes.
+// Throws BadTenant for anything but exactly one format 3 record of at most tenant_max_bytes.
 Tenant decode_tenant(std::span<const uint8_t> bytes);
 
 }  // namespace aonbharr::names

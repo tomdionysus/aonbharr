@@ -36,7 +36,7 @@
 
 namespace aonbharr::names {
 
-inline constexpr uint8_t tenant_change_format = 1;
+inline constexpr uint8_t tenant_change_format = 2;
 inline constexpr std::size_t tenant_change_max_bytes = 16384;
 // The end of a change's file name, after the tenant's id; no tenant id has a `.`.
 inline constexpr std::string_view tenant_change_suffix = ".change";
@@ -53,9 +53,9 @@ struct TenantChange {
   bool operator==(const TenantChange&) const = default;
 };
 
-// Throws BadTenant for a change of nothing, or one format 1 cannot carry.
+// Throws BadTenant for a change of nothing, or one format 2 cannot carry.
 dannan::net::Bytes encode(const TenantChange& change);
-// Throws BadTenant for anything but exactly one format 1 change of at most tenant_change_max_bytes.
+// Throws BadTenant for anything but exactly one format 2 change of at most tenant_change_max_bytes.
 TenantChange decode_tenant_change(std::span<const uint8_t> bytes);
 
 // The tenant with the change made; encode() judges whether a record can carry it.
