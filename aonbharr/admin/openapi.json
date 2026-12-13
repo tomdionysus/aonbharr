@@ -1,0 +1,994 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Aonbharr admin API",
+    "version": "1",
+    "description": "The operations API of a node, in the common shape of ../tir-admin/docs/admin-api.md: who is asking, the cluster, the node and its checks, the tenants, and a tenant's paths a directory at a time. Every answer carries Cache-Control: no-store. Every failure answers {\"error\":{\"code\",\"message\"}}, on the common code table. A field or query parameter a route does not know is refused. A list is sorted, filtered and searched whole by the service, then cut to pages by cursor and limit; a cursor carries the sort, filter and search it was read under and is refused with others. A change to a tenant needs If-Match with the ETag it was read at: 428 without it, 412 when it is stale. x-scope is the scope each route needs: aonbharr:read to read, aonbharr:admin to change; none for /health and /ready. A request without a credential, or with one that does not resolve, is 401 with WWW-Authenticate: Bearer realm=\"aonbharr\"; one lacking the scope is 403."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/whoami": {
+      "get": {
+        "summary": "Who is asking, and the scopes of this service they hold",
+        "x-scope": "aonbharr:read",
+        "responses": {
+          "200": {
+            "description": "The caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Whoami"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/cluster": {
+      "get": {
+        "summary": "The members of the agreed roster, answered whole: the roster is bounded by design",
+        "x-scope": "aonbharr:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/sort"
+          },
+          {
+            "$ref": "#/components/parameters/filter"
+          },
+          {
+            "$ref": "#/components/parameters/q"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cluster",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cluster"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/node": {
+      "get": {
+        "summary": "The node that answered, and its checks",
+        "x-scope": "aonbharr:read",
+        "responses": {
+          "200": {
+            "description": "The node",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Node"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "This document",
+        "x-scope": "aonbharr:read",
+        "responses": {
+          "200": {
+            "description": "The document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/tenants": {
+      "get": {
+        "summary": "The tenants, retired ones not included; sorted by id unless asked otherwise",
+        "x-scope": "aonbharr:read",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          },
+          {
+            "$ref": "#/components/parameters/sort"
+          },
+          {
+            "$ref": "#/components/parameters/filter"
+          },
+          {
+            "$ref": "#/components/parameters/q"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of tenants",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "next"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Tenant"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The cursor of the next page; null on the last"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Add a tenant: 409 duplicate when its id is held, a retired one's included",
+        "x-scope": "aonbharr:admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTenant"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The tenant as added",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The tenant's version, strong",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/tenants/{tenant}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/tenant"
+        }
+      ],
+      "get": {
+        "summary": "One tenant",
+        "x-scope": "aonbharr:read",
+        "responses": {
+          "200": {
+            "description": "The tenant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The tenant's version, strong",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Change a tenant's settings, given whole; its id and keys are not changed here",
+        "x-scope": "aonbharr:admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/if_match"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The tenant as changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "The tenant's version, strong",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/tenants/{tenant}/paths": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/tenant"
+        }
+      ],
+      "get": {
+        "summary": "What one directory of a tenant holds, files and directories, sorted by path unless asked otherwise",
+        "x-scope": "aonbharr:read",
+        "parameters": [
+          {
+            "name": "under",
+            "in": "query",
+            "description": "The directory, starting and ending with /",
+            "schema": {
+              "type": "string",
+              "default": "/"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          },
+          {
+            "$ref": "#/components/parameters/sort"
+          },
+          {
+            "$ref": "#/components/parameters/filter"
+          },
+          {
+            "$ref": "#/components/parameters/q"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the directory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "next"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PathItem"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The cursor of the next page; null on the last"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/health": {
+      "servers": [
+        {
+          "url": "/"
+        }
+      ],
+      "get": {
+        "summary": "The process is alive",
+        "x-scope": "none",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Alive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/ready": {
+      "servers": [
+        {
+          "url": "/"
+        }
+      ],
+      "get": {
+        "summary": "The node can serve; 503 with the reason when it cannot",
+        "x-scope": "none",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ready"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ready"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A token from the identity provider, carrying aonbharr:read or aonbharr:admin"
+      }
+    },
+    "parameters": {
+      "tenant": {
+        "name": "tenant",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 100
+        },
+        "description": "A limit above 1000 is cut to it"
+      },
+      "cursor": {
+        "name": "cursor",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "The next of the page before; refused with another sort, filter or search"
+      },
+      "sort": {
+        "name": "sort",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "Fields separated by commas, each descending when it starts with -; the key breaks ties"
+      },
+      "filter": {
+        "name": "filter",
+        "in": "query",
+        "style": "deepObject",
+        "explode": true,
+        "schema": {
+          "type": "object"
+        },
+        "description": "filter[f]=a,b keeps items whose f is one of them; filter[f][gt|gte|lt|lte]=n compares a number"
+      },
+      "q": {
+        "name": "q",
+        "in": "query",
+        "schema": {
+          "type": "string"
+        },
+        "description": "Keeps items with the text in any text field, case ignored"
+      },
+      "if_match": {
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "A failure",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "Whoami": {
+        "type": "object",
+        "required": [
+          "subject",
+          "name",
+          "scopes"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Member": {
+        "type": "object",
+        "required": [
+          "id",
+          "address",
+          "state",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "joining",
+              "leaving"
+            ]
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Cluster": {
+        "type": "object",
+        "required": [
+          "id",
+          "items",
+          "next"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            }
+          },
+          "next": {
+            "type": "null"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Check": {
+        "type": "object",
+        "required": [
+          "name",
+          "ok",
+          "detail"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Node": {
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "uptime_s",
+          "checks"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "uptime_s": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "UploadKey": {
+        "type": "object",
+        "required": [
+          "id",
+          "scope"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "description": "The directory its uploads are kept to"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TenantSettings": {
+        "type": "object",
+        "required": [
+          "hosts",
+          "durability",
+          "entries_max",
+          "upload_max",
+          "cache",
+          "index",
+          "fallback",
+          "fallback_except",
+          "headers"
+        ],
+        "properties": {
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names the tenant answers to, as Host or SNI gives them"
+          },
+          "durability": {
+            "type": "string",
+            "enum": [
+              "replicated",
+              "durable"
+            ]
+          },
+          "entries_max": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The most entries its namespace holds"
+          },
+          "upload_max": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The largest upload, in bytes"
+          },
+          "cache": {
+            "type": "string",
+            "description": "Cache-Control for what it serves, as given"
+          },
+          "index": {
+            "type": "string",
+            "description": "The file a directory's path serves"
+          },
+          "fallback": {
+            "type": "string",
+            "description": "The path served for one that names nothing; empty for none"
+          },
+          "fallback_except": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Prefixes of paths never given the fallback"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Response headers it adds, names in lower case"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewTenant": {
+        "type": "object",
+        "required": [
+          "id",
+          "hosts",
+          "durability",
+          "entries_max",
+          "upload_max",
+          "cache",
+          "index",
+          "fallback",
+          "fallback_except",
+          "headers"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names the tenant answers to, as Host or SNI gives them"
+          },
+          "durability": {
+            "type": "string",
+            "enum": [
+              "replicated",
+              "durable"
+            ]
+          },
+          "entries_max": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The most entries its namespace holds"
+          },
+          "upload_max": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The largest upload, in bytes"
+          },
+          "cache": {
+            "type": "string",
+            "description": "Cache-Control for what it serves, as given"
+          },
+          "index": {
+            "type": "string",
+            "description": "The file a directory's path serves"
+          },
+          "fallback": {
+            "type": "string",
+            "description": "The path served for one that names nothing; empty for none"
+          },
+          "fallback_except": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Prefixes of paths never given the fallback"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Response headers it adds, names in lower case"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Tenant": {
+        "type": "object",
+        "required": [
+          "id",
+          "hosts",
+          "durability",
+          "entries_max",
+          "upload_max",
+          "cache",
+          "index",
+          "fallback",
+          "fallback_except",
+          "headers",
+          "upload_keys"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names the tenant answers to, as Host or SNI gives them"
+          },
+          "durability": {
+            "type": "string",
+            "enum": [
+              "replicated",
+              "durable"
+            ]
+          },
+          "entries_max": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The most entries its namespace holds"
+          },
+          "upload_max": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The largest upload, in bytes"
+          },
+          "cache": {
+            "type": "string",
+            "description": "Cache-Control for what it serves, as given"
+          },
+          "index": {
+            "type": "string",
+            "description": "The file a directory's path serves"
+          },
+          "fallback": {
+            "type": "string",
+            "description": "The path served for one that names nothing; empty for none"
+          },
+          "fallback_except": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Prefixes of paths never given the fallback"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Response headers it adds, names in lower case"
+          },
+          "upload_keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadKey"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "Version": {
+        "type": "object",
+        "required": [
+          "stamp",
+          "node"
+        ],
+        "properties": {
+          "stamp": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PathItem": {
+        "type": "object",
+        "required": [
+          "path",
+          "version"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Its path; a directory's ends with /"
+          },
+          "version": {
+            "$ref": "#/components/schemas/Version"
+          },
+          "length": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "modified": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Seconds since the epoch"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "authorised"
+            ]
+          },
+          "principal": {
+            "type": "string",
+            "description": "Who put it there"
+          },
+          "unreadable": {
+            "type": "string",
+            "description": "Why its entry could not be read, when it could not"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "Ready": {
+        "type": "object",
+        "required": [
+          "ready",
+          "why"
+        ],
+        "properties": {
+          "ready": {
+            "type": "boolean"
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

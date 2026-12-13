@@ -7,7 +7,7 @@
 
 import { defineConfig } from "vite";
 
-import { standin } from "./standin";
+import { standin } from "./standin/plugin";
 import { production_router } from "./vite.shared";
 
 // The dashboard's own page. Under `npm run dev` the stand-in answers the operations API, or, with
