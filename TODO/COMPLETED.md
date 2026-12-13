@@ -2,6 +2,36 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## The header line is the operator's, bound where we store or key (2026-12-13)
+
+The coordinator's rule 3, accepted: nginx bounds a request line and each
+header line by one buffer of `large_client_header_buffers`, 8 KiB by
+default, configurable. Aonbharr's fixed constants for Cache-Control (2 KiB),
+the digest fields and the entry's text go. In their place:
+
+- `http.header_line_bytes`, default 8192 (`serve::header_line_default_bytes`),
+  refused at start when 0 or past Dagda's tree key bound, naming both;
+- applied only where Aonbharr stores or keys what it reads: the request
+  target, query counted (414), Cache-Control, the digests and Content-Type
+  (400), through `FilesOptions::line_bytes` and `UploadsOptions::line_bytes`,
+  each refusing 0; `tenant.cache` is read with it;
+- what is stored is bound only by Dagda: `names::path_max_bytes` is
+  `dagda::heads::TreeLimits{}.key_max_bytes`, and an entry's text fields only
+  by the entry's register value (`entry_text_max_bytes` goes). `encode` now
+  refuses an entry past `entry_max_bytes`, as `decode` always did.
+
+Separately, the holding test's duplicated id is built without inserting a
+vector into itself, which removes the build's one warning
+(`-Wstringop-overflow`).
+
+Gate (jupiter, release): 10 cases seen red, each for the right reason (400
+or 201 where 414 is required; an unbounded 20000-byte text refused; the key
+unknown); then the parsers, the entry, the path, the settings, the handlers'
+cases, the holding and the fuzz smoke, 80 of 80, with no warning; the full
+suite once, 329 ran (4 new), 325 passed, the 4 failures exactly the standing
+Dagda intake cases. `ci.sh check` 0 (108 sources); LLMS.yaml passes its
+checker.
+
 ## The witness names whom a member lags and whom it did not hear (2026-12-13)
 
 A refusal to change a tenant said only "this node is behind its peers". Now
