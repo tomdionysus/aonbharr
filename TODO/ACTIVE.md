@@ -327,11 +327,14 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 
 ## Decisions
 
-- **Only the version in work has a number** (Tom, through the coordinator,
-  2026-12-13): a minor is a set of new features, a patch a set of fixes;
-  everything else is unnumbered backlog, joining whichever minor is in work
-  when its turn comes. Nothing is put on a later numbered Aonbharr version.
-
+- **Everything planned is in the version in work, 0.1.0** (Tom, through the
+  coordinator, 2026-12-13, correcting a relay that had it backwards): "we
+  only plan one minor version ahead." Leaving a feature out is a deliberate
+  descope, proposed to the coordinator with its reason, who takes it to Tom.
+  Proposed (2026-12-13), waiting on Tom: what needs Dannan 0.16.0 (the browser
+  fallbacks with the dual listener and dannan-ca certificates, the admin kit's
+  real credential check, D14) leaves 0.1.0, so that 0.1.0 can release on
+  Dannan 0.15.0 and Dagda 0.9.0, as Tom's "Serve on 0.15" asks.
 - **A release only for new functionality or a need** (Tom, through the
   coordinator, 2026-12-13): "there should only ever be a release if we have
   new functionality or something needs it." Fixes alone wait for the next
