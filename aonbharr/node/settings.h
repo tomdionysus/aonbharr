@@ -25,6 +25,8 @@
 //   spool.path (default "spool" under the node's state directory), spool.limit (default 1 GiB),
 //     spool.principal_limit (default 256 MiB, or the limit if that is less): where uploads wait, and
 //     the most they hold, in all and for one principal. Neither may be under one whole upload.
+//   tenants.bytes (default 256 MiB): the most bytes the tenants' records hold, keys included, and
+//     never under one record. Past it the earlier snapshot stays in force and the node is not ready.
 //   tenant.id, tenant.hosts, tenant.entries_max, tenant.upload_max, tenant.key (default "first"):
 //     the tenant `aonbharrd add-tenant` leaves for the daemon, and the id of its upload key.
 //   tenant.fallback, tenant.fallback_except, tenant.cache (as Cache-Control has it), and one for each
@@ -42,6 +44,7 @@
 
 #include "aonbharr/names/tenant.h"
 #include "aonbharr/names/tenant_change.h"
+#include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/serve/new_tenant.h"
 #include "aonbharr/serve/spool.h"
 #include "dagda/node.h"
@@ -85,6 +88,8 @@ dagda::NodeOptions store_options(const dannan::config::Settings& settings, const
 
 // The spool uploads wait in, as the header says; `extent_bytes` is the store's, the largest upload.
 serve::SpoolOptions spool_options(const dannan::config::Settings& settings, const dannan::NodeConfig& node, uint64_t extent_bytes);
+
+names::TenantLoaderOptions tenant_loader_options(const dannan::config::Settings& settings);
 
 // The tenant add-tenant was asked for. Its bounds have no default: set-tenant does not change them,
 // and a bound of nothing would refuse every upload.

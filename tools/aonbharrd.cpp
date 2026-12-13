@@ -154,6 +154,7 @@ int main(int argc, char** argv) {
   node::NodeSettings settings;
   dagda::NodeOptions store_options;
   serve::SpoolOptions spool_options;
+  names::TenantLoaderOptions tenant_loader_options;
   dannan::storage::Path state_path;
   spec.configure = [&](const dannan::config::Settings& read, dannan::NodeConfig& config) {
     node::require_node(read, config);
@@ -161,6 +162,7 @@ int main(int argc, char** argv) {
     state_path = config.state_path;
     store_options = node::store_options(read, config);
     spool_options = node::spool_options(read, config, store_options.store.extent_size);
+    tenant_loader_options = node::tenant_loader_options(read);
   };
   // The store is made on the Dannan node before it starts, registering Dagda's message types, and
   // ours, before the routes freeze.
@@ -229,7 +231,7 @@ int main(int argc, char** argv) {
     // with a snapshot in force stays ready.
     context.readiness().set(tenants_check, dannan::status::Health::not_ready, "the tenants are not loaded yet");
     tenants = std::make_unique<names::TenantLoader>(store->context(), context.time().executor(), context.time().source(), program.logger("aonbharr.tenants"),
-                                                    names::TenantLoaderOptions{},
+                                                    tenant_loader_options,
                                                     [&context, paths](const names::LoaderState& state, std::shared_ptr<const names::Tenants> snapshot) {
                                                       node::publish_tenants(context.status(), state, snapshot.get());
                                                       if (snapshot) paths->follow(snapshot);
