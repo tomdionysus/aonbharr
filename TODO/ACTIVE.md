@@ -21,7 +21,8 @@ In progress, in order:
    audit the plan, the designs and the code for every limit or missing
    capability that exists only because of how we built things, and report
    each to the coordinator with its cause and the layer that fixes it,
-   before fixing. Its line in `CLAUDE.md` waits on Tom's word.
+   before fixing. In `CLAUDE.md` with Tom's yes (2026-12-13). Sent; the gaps
+   are listed below; 11 to 13 (ours) wait on the coordinator's word.
 2. **The witness names behind and unheard** (`names/tenant_witness.cpp:104`),
    on 0.14.2 and 0.8.5. `dagda::CaughtUp` carries `behind`
    (`heads::BehindPeer`) and `unheard` (node ids), always both in full.
@@ -160,8 +161,7 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
   removed from both after a check that their content is in `develop`.
   `github-pull/2` is on the forge only; the dependabot branch is kept.
 
-**Open with Tom**: whether the capability principle goes into `CLAUDE.md`
-(asked 2026-12-13).
+**Open with Tom**: nothing.
 
 ## Open items
 
