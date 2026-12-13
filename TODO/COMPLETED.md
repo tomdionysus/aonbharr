@@ -3,6 +3,24 @@
 The record, newest first. `ACTIVE.md` is the plan.
 
 
+
+## Response headers by name (2026-12-13)
+
+Tom's answer: keep the ten security headers and let a tenant add any other
+response header by name, less those HTTP answers for. The design is the
+namespace note's "Response headers by name". Tenant record format 3 and change
+format 2 carry headers as lower-case names with values; `is_tenant_header_name`
+holds the token rule and the refusal list; `tenant.headers` takes `Name: value`
+from YAML or the repeated `--tenant-headers` flag, with no variable; the
+dashboard form has a field for other headers. README and LLMS.yaml say so.
+
+Gate: release build on jupiter clean; the affected suites once (121 tests):
+113 passed, the four cases left to Dagda red as before, four of the new tests
+wrong and mended (the record layout still at format 2, three log searches in
+upper case); those and `NamesTenant.*` once more, 13 of 13. `ci.sh check` 0,
+LLMS.yaml check passes. The tests were written before the code but not run
+red alone: against the old code they do not compile.
+
 ## 2026-12-13: the add committed, the guards proved
 
 On `feature/single-page-app`: `e874360` (the x86-64 release job), `c9de9f1`

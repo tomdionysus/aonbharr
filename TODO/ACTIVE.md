@@ -51,16 +51,12 @@ In progress, in order:
    `2870006`). The shared Overview replaces ours when
    tir-admin-ui tags it. Its tests, against a stand-in from its OpenAPI, are
    to come.
-4. **Free header names per tenant** (in progress): the design is in the
-   namespace note, "Response headers by name" (record format 3, change format
-   2, `tenant.headers` as `Name: value`, the refusal list). Done:
-   `names_tenant_test.cpp` rewritten for it (not built yet). Next: the change's
-   tests, settings' tests, then the code (`tenant.{h,cpp}`: `TenantHeader.name`
-   a lower-case string, `is_tenant_header_name`, `header_name_max_bytes` 64,
-   `security_headers` as names; `tenant_change`, both fuzzers, `node/settings`,
-   `serve/request.cpp:68`, the tests that name `SecurityHeader`, dashboard
-   `api.ts`/`screens.tsx`/`standin.ts`, README, LLMS.yaml); run red then green
-   on a node; its own commit. Then path put and the upload's second try, its
+3a. **Dannan 0.15.0 is signed, its copy to the server outstanding (2026-12-13).** Our repin waits for a Dagda
+   built on it: libdagda-dev 0.8.5 needs libdannan-dev << 0.15, and we pin
+   Dagda exactly. The coordinator agrees and will send the exact Dagda version; both pins then move
+   together on the feature branch, and the suite runs once.
+4. **Free header names per tenant**: committed on the branch (see
+   COMPLETED.md). Then path put and the upload's second try, its
    own commit. Both on the branch until the merge.
    - `feature/single-page-app` is on GitHub and on the forge at `7b921ce`
      (the coordinator's slot; history scrubbed of held Dagda text first, code
@@ -425,6 +421,14 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 
 ## Decisions
 
+- **No version step without the coordinator's fresh yes** (the maintainer,
+  through the coordinator, 2026-12-13): no tag, bump, release, package or
+  announcement without asking first and a yes given when the work is done,
+  planned releases included; a version due is put to the coordinator with
+  what it carries and why it cannot be folded into a later one. Gates and
+  test runs go on. This replaces the standing word to merge, tag and push a
+  passing patch or minor release.
+
 ### Post-quantum only where both ends are ours, in the next minor (2026-12-13)
 
 Tom, through the coordinator: "move all encryption that we control both ends
@@ -590,9 +594,13 @@ routes is packaged or deployed before the kit.
   with prefixes left at 404; security headers per tenant; Cache-Control given
   with an upload; a tenant changed by `aonbharrd set-tenant`, as an upload
   key that leaks must not be able to turn the headers off.
-- **The security headers are a fixed list of ten, 8 KiB together**
-  (2026-12-11, the coordinator agreeing): a free name could set Set-Cookie or
-  Content-Length, and a proxy refuses a response head past its buffer.
+- **The ten security headers keep their settings, and any other name is a
+  tenant's but those HTTP answers for, 8 KiB together** (Tom, 2026-12-13,
+  replacing the fixed list of 2026-12-11): a refusal list (framing,
+  representation metadata, validators, caching, redirection, authentication,
+  cookies, digests, Alt-Svc, and the `proxy-`, `access-control-` and `sec-`
+  prefixes) keeps Set-Cookie and Content-Length out, and a proxy still
+  refuses a response head past its buffer. Record format 3, change format 2.
 - **Before a push that changes code, the clang step runs beside the release
   build** (2026-12-11): the release build is g++, which has no thread-safety
   check, so four hosted runs were red and nobody knew. The hosted result is
