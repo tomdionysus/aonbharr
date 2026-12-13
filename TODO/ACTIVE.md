@@ -21,8 +21,18 @@ In progress, in order:
    `AnIdRetiredWhileItsMemberWasDownIsNotAddedAgain`,
    `NamesTenantIntakeOfThree.AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`.
    dagda-ee says when their mend is on develop; then they run once.
-3. **Our witness** to name behind and unheard (`tenant_witness.cpp:104`) once
-   Dagda answers.
+3. **Our witness names behind and unheard** (`tenant_witness.cpp:104`), next,
+   on Dannan 0.14.2 and Dagda 0.8.5: `dagda::CaughtUp` there already carries
+   `behind` (`heads::BehindPeer`, a peer and its head's generation) and
+   `unheard` (node ids), always both in full. Dagda's meanings (dagda-ee,
+   2026-12-13): behind is a holder alive and ahead, which repair brings this
+   node level with; unheard is a holder that did not answer in time, saying
+   nothing of the data. A false with any behind peer is "this member lags
+   its peers"; with only unheard, "not confirmed, could not reach". Both stay
+   unconfirmed (`Look{}`); only the reason differs, and it goes where the
+   change's refusal names why (`tenant_intake.cpp` `Look::failed`, its
+   holding). Tests first, from those meanings; `why` is empty for a finished
+   false until Dagda's caught_up mend, so the reason is built from the lists.
 4. **Serve on Dannan 0.15.0** (Tom, 2026-12-13, "Serve on 0.15"): repin to
    Dannan 0.15.0 with Dagda 0.9.0, the Dagda released on it (the
    coordinator: no Dagda release comes before it; no date yet),
