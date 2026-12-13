@@ -10,44 +10,21 @@ Tom, directly (2026-12-13): carry on autonomously, commit and push as
 required, ask interactively. The branch is `feature/single-page-app`, pushed
 to GitHub and the forge; `develop` (`134c430`) waits for Dagda's mend before
 the merge. Committed on the branch: the dashboard, the tenant change and the
-add, the Dagda 0.8.5 repin, response headers by name, and the path put with
-the upload's second try (entry format 2). Linked as installed packages:
+add, the Dagda 0.8.5 repin, response headers by name, the path put with
+the upload's second try (entry format 2), and the capability fixes 11 to
+13 (record bounds, `tenants.bytes`, chunked uploads). Linked as installed packages:
 Dannan 0.14.2 and Dagda 0.8.5 (0.8.2 on `develop`).
 
 In progress, in order:
 
-1. **The capability gaps of ours, 11 to 13** (the coordinator, 2026-12-13,
-   Tom's word: "Fix 11, 12 and 13 now, red first"; the principle is in the
-   local `CLAUDE.md`; the reference, accepted: as capable as nginx for files,
-   RFC 9110 and 9111). The design, tests first and seen red:
-   - 11, the record bounds: `tenant_max_bytes` becomes Dagda's register value
-     bound (`dagda::heads::RegisterMap::value_max_bytes`, 64 KiB), and
-     `tenant_change_max_bytes` the same; `headers_max_bytes`,
-     `header_name_max_bytes` and `header_value_max_bytes` go (nginx has none;
-     only the record bounds them); `scope_max_bytes` and `index_max_bytes`
-     become `path_max_bytes`; `path_max_bytes` 8192, Dagda's tree key bound
-     (`heads/tree.h` `key_max_bytes`; Dannan's server head bound is
-     `header_bytes`, 16 KiB, an option); `entry_max_bytes` the register value
-     bound and `entry_text_max_bytes` 8192 (nginx's request line default);
-     `cache_control_max_bytes` and `digest_field_max_bytes` 8192 likewise.
-     Host and label bounds stay (DNS's own). The tests that pinned the old
-     numbers (`names_tenant_test.cpp` 140-145, 225, 237, 243, 254, 264, 266,
-     `BoundsTheHeadersTogether` at 276; the change, entry, route, digest and
-     listing tests that name them) are rewritten to the new bounds, never
-     deleted. The design note's tables and the README follow;
-   - 12, the tenant cap: `TenantLoaderOptions::tenants_max` (1000, a count)
-     becomes an operator setting bounding the set's bytes (`tenants.bytes`,
-     256 MiB by default), summed from each record's size in
-     `tenant_loader.cpp` 199 and 244; `KeepsTheEarlierSnapshotWhileOverItsBound`
-     (test 262) is moved to the byte bound;
-   - 13, chunked uploads: a body without `Content-Length` is spooled against
-     the spool's bounds and the tenant's `upload_max`, not refused with 411
-     (`serve/uploads.cpp`, the design note at 261);
-   - also ours: `UploadsOptions::writing_max` becomes an operator setting;
-     on `feature/listeners`, Dannan's `header_bytes` set to 32 KiB (nginx's
-     4 by 8 KiB) from a setting.
-   The dashboard was checked for token pasting (Tom's hard rule): none; the
-   standalone page uses the session cookie, the plugin the host's token.
+1. **The capability gaps of ours, after 11 to 13** (11 to 13 are done:
+   `COMPLETED.md`): `UploadsOptions::writing_max` becomes an operator
+   setting; on `feature/listeners`, Dannan's `header_bytes` set to 32 KiB
+   (nginx's 4 by 8 KiB) from a setting, until Dannan 0.16.0, whose default
+   is 64 KiB and 256 headers: then the setting goes (the coordinator,
+   2026-12-13). Both wait for the listeners, as nothing wires the uploads
+   yet. LLMS.yaml is brought current and rationalised before any release
+   (Tom's standing order, relayed 2026-12-13).
 2. **The witness names behind and unheard** (`names/tenant_witness.cpp:104`),
    on 0.14.2 and 0.8.5. `dagda::CaughtUp` carries `behind`
    (`heads::BehindPeer`) and `unheard` (node ids), always both in full.

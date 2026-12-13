@@ -133,8 +133,8 @@ aonbharrd set-tenant --cluster-state <the node's state directory> --tenant-id ex
   Aonbharr answer for are refused (`Content-Type`, `Cache-Control`, `ETag`,
   `Location`, `Set-Cookie`, `Vary`, the framing headers, and any name starting
   `Proxy-`, `Access-Control-` or `Sec-`, among others), and so is a name given
-  twice. Names are kept in lower case. The headers may be 8 KiB together. A
-  proxy in front must not set the same headers again.
+  twice. Names are kept in lower case. A proxy in front must not set the same
+  headers again, and its buffer for a response head must hold them.
   `Strict-Transport-Security` with `includeSubDomains` or `preload` binds every
   other site under the name, and browsers remember it.
 

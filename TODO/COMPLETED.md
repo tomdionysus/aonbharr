@@ -5,6 +5,34 @@ The record, newest first. `ACTIVE.md` is the plan.
 
 
 
+## The capability fixes of ours, 11 to 13 (2026-12-13)
+
+The coordinator relayed Tom's word, "Fix 11, 12 and 13 now, red first", under
+the capability principle (nginx, by RFC 9110 and 9111, the reference). The
+design note's "The bounds, by the capability principle" lists each bound
+beside nginx's.
+
+- 11, the record bounds (`b740479`): a tenant's record, a change and an
+  entry are bounded by Dagda's register value bound; the response headers
+  only by the record; paths, the index and scopes by 8192 bytes, Dagda's
+  tree key bound; an entry's text fields, Cache-Control and the digest
+  fields by 8192 bytes. Host and label bounds stay (DNS's own).
+- 12, the tenants' set (`96bbc58`): the count of 1000 became `tenants.bytes`
+  (`--tenants-bytes`, `AONBHARR_TENANTS_BYTES`), 256 MiB of keys and records
+  by default, never under one record.
+- 13, chunked uploads (`b94816a`): a chunked body is admitted to the spool at
+  `min(upload_max, extent_bytes)` (`Spool::Length::at_most`), and what it did
+  not use is given back at the end; past the bound, 413; another coding,
+  501; both headers, 400 (Dannan's parser already refused that); neither,
+  411 still.
+
+Gate (jupiter, release): each seen red first (11: 8 cases; 12: 3; 13: 2).
+Then `Names*:Serve*:NodeSettings*:Tools*` without the intake, once, 248 of
+248; the full suite once, 318 run, 314 pass, the 4 failures being the
+standing Dagda intake cases. `ci.sh check` 0 (108 sources); LLMS.yaml passes
+its check. Three older cases that pinned the old figures were rewritten to
+"just past the bound", none deleted.
+
 ## The path put and the upload's second try (2026-12-13)
 
 `Namespace::write` judged the bound on paths on a read and committed with
