@@ -5,8 +5,8 @@
 # Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 #
 # tools/ci.sh's steps on Debian 13, as the nodes have it: the header and format
-# check; the release build on arm64, as a build node builds it (arm64 only, Tom,
-# 2026-12-07); clang with its thread-safety analysis; ASan and UBSan, TSan; and
+# check; the release build on arm64, as a build node builds it, and on x86-64;
+# clang with its thread-safety analysis; ASan and UBSan, TSan; and
 # coverage, its summary in the job's log and sent nowhere. Every build links
 # Dannan and Dagda as installed from the stack's apt repository at the pins,
 # with the stack's Boost; the sanitizer steps build sanitized installs of the
@@ -38,6 +38,8 @@ jobs:
         include:
           - { step: check, arch: arm64, runner: ubuntu-24.04-arm }
           - { step: release, arch: arm64, runner: ubuntu-24.04-arm }
+          # The processor whose plain char is signed.
+          - { step: release, arch: x86-64, runner: ubuntu-24.04 }
           - { step: clang, arch: arm64, runner: ubuntu-24.04-arm }
           - { step: asan, arch: arm64, runner: ubuntu-24.04-arm }
           - { step: tsan, arch: arm64, runner: ubuntu-24.04-arm }
