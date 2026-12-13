@@ -15,6 +15,7 @@
 #include <chrono>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -140,6 +141,15 @@ TEST_F(NamesTenantWitness, NobodyOutsideTheAgreedRosterIsAnswered) {
   ASSERT_EQ(asked.answers.silent.count(nodes.id(1)), 1u) << disagreement(asked.answers);
   EXPECT_NE(asked.answers.silent.at(nodes.id(1)).find("not in this node's agreed roster"), std::string::npos);
   EXPECT_EQ(asked.answers.peers.count(nodes.id(2)), 1u);
+}
+
+// Cut off, a node cannot know it has caught up, and says whom it did not hear from rather than lag.
+TEST_F(NamesTenantWitness, ANodeCutOffNamesThePeersItDidNotHear) {
+  nodes.network().partition({{0, 1}, {2}});
+  const auto asked = ask(2);  // the roster still has them
+  EXPECT_FALSE(asked.answers.own.current);
+  EXPECT_EQ(asked.answers.own.unheard, (std::set<dannan::identity::NodeId>{nodes.id(0), nodes.id(1)})) << disagreement(asked.answers);
+  EXPECT_TRUE(asked.answers.own.lags.empty());
 }
 
 TEST_F(NamesTenantWitness, AWitnessThatHasStoppedIsSilent) {

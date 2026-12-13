@@ -39,12 +39,14 @@ void check(std::span<const uint8_t> data) {
 
 std::vector<dannan::net::Bytes> seeds() {
   TenantHolding behind;
+  TenantHolding lagging;
+  lagging.lags.insert(dannan::identity::NodeId{});
   TenantHolding none;
   none.current = true;
   TenantHolding held;
   held.current = true;
   held.held = HeldTenant{};
-  return {encode_tenant_question("acme"), encode(behind), encode(none), encode(held)};
+  return {encode_tenant_question("acme"), encode(behind), encode(lagging), encode(none), encode(held)};
 }
 
 const dannan::fuzz::Registration registration("tenant_holding", check, seeds);

@@ -30,6 +30,8 @@ struct Look {
   std::string failed;
   bool current = false;
   std::optional<dagda::heads::Register> record;
+  std::set<NodeId> lags;  // not current: as TenantHolding says
+  std::set<NodeId> unheard;
 };
 
 Look failed_look(std::string why) {
@@ -45,10 +47,20 @@ Look current_look(std::optional<dagda::heads::Register> record) {
   return out;
 }
 
+Look behind_look(const dagda::CaughtUp& with) {
+  auto said = behind({}, with);
+  Look out;
+  out.lags = std::move(said.lags);
+  out.unheard = std::move(said.unheard);
+  return out;
+}
+
 TenantHolding holding(const Look& look, const std::set<NodeId>& members) {
   TenantHolding out;
   out.roster = roster_digest(members);
   out.current = look.current;
+  out.lags = look.lags;
+  out.unheard = look.unheard;
   if (look.record) out.held = HeldTenant{look.record->version(), dannan::identity::sha256(look.record->value)};
   return out;
 }
@@ -101,7 +113,7 @@ struct TenantWitness::Core : std::enable_shared_from_this<Core> {
     if (!is_open_here(store, space, strand)) return done(failed_look(std::string(tenants_space) + " is not open here"));
     store.heads().caught_up(space, dagda::heads::Freshness::fresh, step(), strand, guarded([space, tenant, done](Core& core, dagda::CaughtUp with) {
                               if (!with.finished) return done(failed_look("asking the peers for " + std::string(tenants_space) + "'s head: " + with.why));
-                              if (!with.caught_up) return done(Look{});
+                              if (!with.caught_up) return done(behind_look(with));
                               core.read_head(space, tenant, done);
                             }));
   }
