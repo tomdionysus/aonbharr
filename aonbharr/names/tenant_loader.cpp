@@ -30,14 +30,21 @@ using dagda::heads::Register;
 struct Records {
   std::map<std::string, Tenant> served;
   std::map<std::string, std::string> refused;  // key to why
-
-  size_t size() const noexcept { return served.size() + refused.size(); }
+  std::map<std::string, uint64_t> held;        // key to its key and value's bytes
+  uint64_t bytes = 0;                          // the sum of `held`
 
   // `value` is what the key holds, none for absent. Expiry is the caller's.
   void set(const std::string& key, const std::optional<Register>& value) {
     served.erase(key);
     refused.erase(key);
+    if (const auto was = held.find(key); was != held.end()) {
+      bytes -= was->second;
+      held.erase(was);
+    }
     if (!value || value->tombstone) return;
+    const uint64_t size = key.size() + value->value.size();
+    held.emplace(key, size);
+    bytes += size;
     if (!is_tenant_id(key)) {
       refused.emplace(key, "the key is not a tenant id");
       return;
@@ -196,7 +203,7 @@ struct TenantLoader::Core : std::enable_shared_from_this<Core> {
       for (auto& [key, value] : listed.page.items) {
         if (value.expires_ns && *value.expires_ns <= now_ns) continue;
         into->set(key, value);
-        if (into->size() > core.options.tenants_max) return core.over_bound(at.value_or(listed.at));
+        if (into->bytes > core.options.tenants_bytes) return core.over_bound(at.value_or(listed.at));
       }
       if (!listed.page.complete()) return core.page(at.value_or(listed.at), listed.page.next, into);
       core.loaded_whole(at.value_or(listed.at), std::move(*into));
@@ -241,7 +248,7 @@ struct TenantLoader::Core : std::enable_shared_from_this<Core> {
                                   into->set(change.key, change.after);
                                 }
                                 if (!changed.page.complete()) return core.changes(before, to, changed.page.next, into);
-                                if (into->size() > core.options.tenants_max) return core.over_bound(to);
+                                if (into->bytes > core.options.tenants_bytes) return core.over_bound(to);
                                 core.publish(to, std::move(*into));
                               }));
   }
@@ -250,7 +257,7 @@ struct TenantLoader::Core : std::enable_shared_from_this<Core> {
     busy = false;
     over = true;
     examined = at;
-    const auto why = std::string(tenants_space) + " holds more than tenants_max (" + std::to_string(options.tenants_max) + ") registers at generation " +
+    const auto why = std::string(tenants_space) + " holds more than tenants.bytes (" + std::to_string(options.tenants_bytes) + ") bytes at generation " +
                      std::to_string(at.generation);
     log.error(why + "; the earlier snapshot stays in force");
     succeeded();

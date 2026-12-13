@@ -159,6 +159,14 @@ TEST(NodeSettings, ASpoolBoundThatCannotBeUsedIsRefused) {
   EXPECT_NO_THROW((void)spool_options(read({"--spool-limit", "16777216"}), a_node(), extent));
 }
 
+// The tenants' set is bounded by its bytes, an operator's setting; the least holds one whole record.
+TEST(NodeSettings, TheTenantsAreBoundedByTheirBytes) {
+  EXPECT_EQ(tenant_loader_options(read({})).tenants_bytes, uint64_t{256} << 20);
+  EXPECT_EQ(tenant_loader_options(read({"--tenants-bytes", "1000000"})).tenants_bytes, 1000000u);
+  EXPECT_THROW((void)tenant_loader_options(read({"--tenants-bytes", std::to_string(names::tenant_max_bytes - 1)})), config::ConfigError);
+  EXPECT_NO_THROW((void)tenant_loader_options(read({"--tenants-bytes", std::to_string(names::tenant_max_bytes)})));
+}
+
 TEST(NodeSettings, TheStoresDataDirectoryIsRequired) {
   EXPECT_THROW((void)store_options(read(with({})), a_node()), config::ConfigError);
   EXPECT_THROW((void)store_options(read(with({"--storage-data-path", "/srv/data"})), a_node()), config::ConfigError);

@@ -139,6 +139,8 @@ void add_settings(config::Reader& reader) {
   reader.settings.push_back({"spool.limit", Kind::value, "--spool-limit", "AONBHARR_SPOOL_LIMIT", "the most bytes uploads hold in the spool"});
   reader.settings.push_back({"spool.principal_limit", Kind::value, "--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT",
                              "the most bytes one principal's uploads hold in the spool"});
+  reader.settings.push_back(
+      {"tenants.bytes", Kind::value, "--tenants-bytes", "AONBHARR_TENANTS_BYTES", "the most bytes the tenants' records hold, keys included (default 256 MiB)"});
   reader.settings.push_back({"tenant.id", Kind::value, "--tenant-id", "AONBHARR_TENANT_ID", "add-tenant, set-tenant: the tenant's id"});
   reader.settings.push_back({"tenant.hosts", Kind::list, "--tenant-hosts", "AONBHARR_TENANT_HOSTS", "add-tenant: the host names it answers"});
   reader.settings.push_back({"tenant.entries_max", Kind::value, "--tenant-entries-max", "AONBHARR_TENANT_ENTRIES_MAX", "add-tenant: the most paths it holds"});
@@ -205,6 +207,14 @@ serve::SpoolOptions spool_options(const config::Settings& settings, const dannan
   const auto principal = settings.number("spool.principal_limit", least, most);
   if (principal && *principal > out.max_bytes) throw config::ConfigError("spool.principal_limit is more than spool.limit");
   out.principal_max_bytes = principal.value_or(std::min(spool_principal_default_bytes, out.max_bytes));
+  return out;
+}
+
+// A bound under one record would refuse a tenant the records may carry.
+names::TenantLoaderOptions tenant_loader_options(const config::Settings& settings) {
+  constexpr uint64_t most = std::numeric_limits<int64_t>::max();
+  names::TenantLoaderOptions out;
+  if (const auto given = settings.number("tenants.bytes", names::tenant_max_bytes, most)) out.tenants_bytes = static_cast<uint64_t>(*given);
   return out;
 }
 

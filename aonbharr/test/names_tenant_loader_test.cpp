@@ -8,7 +8,8 @@
 // TODO/2026-12-07-namespace-and-entries.md, "The tenant loader": a load at one head, published
 // whole; following the space by watch and changed(), a burst costing one catch-up; a record that
 // will not decode, or a key that is not a tenant id, refused and not served; a host two tenants
-// claim served by neither; the tenants_max bound (law 4, discipline 5); a failure retried by the
+// claim served by neither; the tenants_bytes bound, of the records' bytes and never a count of them
+// (law 4, discipline 5; the capability principle); a failure retried by the
 // one work-item policy on the injected time, never a sleep (discipline 2); stop() telling nothing
 // more. On Dagda's SimStore, every store call asynchronous, the world stepped with run_paced.
 
@@ -260,8 +261,9 @@ TEST(NamesTenantLoader, ServesAHostTwoTenantsClaimFromNeither) {
 }
 
 TEST(NamesTenantLoader, KeepsTheEarlierSnapshotWhileOverItsBound) {
+  // Room for the two records, keys and values, and not a byte more.
   TenantLoaderOptions options;
-  options.tenants_max = 2;
+  options.tenants_bytes = 2 * (1 + record(serving({"a.org"})).size());
   Fixture fixture(2, options);
   fixture.commit(1, {dagda::heads::RegisterOp::put("a", record(serving({"a.org"}))), dagda::heads::RegisterOp::put("b", record(serving({"b.org"})))});
   fixture.loader->start();
@@ -282,6 +284,25 @@ TEST(NamesTenantLoader, KeepsTheEarlierSnapshotWhileOverItsBound) {
   EXPECT_TRUE(now->records.contains("b"));
   ASSERT_EQ(now->refused.size(), 1u);
   EXPECT_EQ(now->refused[0].key, "c");
+}
+
+// nginx serves as many server blocks as it is given: no count of tenants bounds the set.
+TEST(NamesTenantLoader, LoadsMoreTenantsThanAnyCount) {
+  Fixture fixture(2, {});
+  constexpr int count = 1500;
+  for (int start = 0; start < count; start += 500) {
+    std::vector<dagda::heads::RegisterOp> ops;
+    for (int i = start; i < start + 500; ++i) {
+      const std::string id = "t" + std::to_string(i);
+      ops.push_back(dagda::heads::RegisterOp::put(id, record(serving({id + ".org"}))));
+    }
+    fixture.commit(1, std::move(ops));
+  }
+  fixture.loader->start();
+  ASSERT_TRUE(fixture.until([&] { return fixture.loader->state().phase == LoaderPhase::loaded; })) << fixture.describe();
+  const auto now = fixture.loader->current();
+  EXPECT_EQ(now->records.size(), static_cast<std::size_t>(count));
+  EXPECT_EQ(now->hosts.select("t1499.org"), std::optional<std::string>("t1499"));
 }
 
 TEST(NamesTenantLoader, RetriesAFailureOnTheInjectedTime) {
