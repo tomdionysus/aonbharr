@@ -8,7 +8,7 @@
 // The dashboard's client: one method for each thing the screens ask of the operations API, in the
 // common shape of every Tir service's admin API (whoami, cluster and node alike everywhere, lists
 // as pages of `{items, next}` by `?cursor=&limit=`, errors on Lugh's code table). The stand-in
-// (standin.ts) answers it until aonbharrd does. A tenant is changed only with the ETag it was read
+// (standin/) answers it until aonbharrd does. A tenant is changed only with the ETag it was read
 // with, so a change made meanwhile by another is refused, not overwritten.
 
 import { ApiClient, type Page, type Versioned } from "tir-admin-ui";
