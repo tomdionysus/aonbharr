@@ -54,10 +54,11 @@ In progress, in order:
 3a. **One repin, onto Dannan 0.16.0 and Dagda 0.9.0** (the coordinator,
    2026-12-13): every Dannan minor has its own SONAME, so nobody releases on
    0.15; the repin takes in the admin kit, the dual listener and dannan-ca
-   listener certificates. Development may use the packaged Dannan 0.15.0,
-   but Dagda 0.8.5 needs Dannan below 0.15, so the listeners need a Dagda
-   built on 0.15 for development only: asked the coordinator which revision
-   and who builds it. Serving today (Tom) waits on this; put to Tom.
+   listener certificates. Tom's answer (2026-12-13, "Wait for 0.16.0"): no
+   listener code against 0.15, and no development Dagda build; the listeners,
+   the admin API, loopback and the Macha install wait for Dannan 0.16.0 and
+   Dagda 0.9.0. Serving on 0.14.2 is not taken either: it lacks `stand_down`,
+   the coordinator's condition before live.
 4. **Free header names per tenant**: committed on the branch (see
    COMPLETED.md). Then path put and the upload's second try, its
    own commit. Both on the branch until the merge.
@@ -423,6 +424,11 @@ be in `develop` (Tom: "Delete after a check"), as the steps say.
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+- **Serving waits for Dannan 0.16.0 and Dagda 0.9.0** (Tom, 2026-12-13,
+  choosing it over a development Dagda on 0.15): one repin, as the
+  coordinator plans, and no listener written against a Dannan nobody
+  releases on.
 
 - **No version step without the coordinator's fresh yes** (the maintainer,
   through the coordinator, 2026-12-13): no tag, bump, release, package or
