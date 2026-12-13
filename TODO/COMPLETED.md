@@ -4,6 +4,30 @@ The record, newest first. `ACTIVE.md` is the plan.
 
 
 
+
+## The path put and the upload's second try (2026-12-13)
+
+`Namespace::write` judged the bound on paths on a read and committed with
+no condition, so a DELETE between the two let a tenant pass its bound by one
+and answered 200 for 201. A put now commits on the version it read (or on
+the path holding nothing), and on a conflict reads again, at most 3 times,
+then answers unavailable with nothing written. The read uses `get_register`,
+since `get` hides a tombstone. An upload whose commit did not finish tries
+again on the first try's condition, and is answered as made only if the
+record found carries its own upload id, so the entry moves to format 2 with
+a 16-byte upload id. The design note says so (`build/scratch/path-docs.py`).
+Written in `build/scratch/path/` on 2026-12-11. Before it was copied in, it
+was compared with HEAD: the only line it would have undone was the uploads
+test's tenant header, at its pre-headers-by-name spelling, put back by hand.
+
+Gate (jupiter, release): build clean; `NamesNamespace*:NamesEntry*:
+ServeUploads*:FuzzSmoke*` once, 63 of 63. Each guard out once, then restored
+and rebuilt: `get` for `get_register` turns red
+`APutMadeAgainDoesNotUndoADelete` and `AnUploadTriedAgainDoesNotUndoADelete`;
+no `expect` turns red `ADeleteBetweenAPutsReadAndItsCommitIsSeen` and
+`APutGivesUpWhenOthersWriteItsPathAtEachOfItsTries`; the base not carried
+turns red the three `AnUpload...` second-try cases. `ci.sh check` 0.
+
 ## Response headers by name (2026-12-13)
 
 Tom's answer: keep the ten security headers and let a tenant add any other

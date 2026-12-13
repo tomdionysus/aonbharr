@@ -14,10 +14,9 @@ response headers by name are committed.
 
 In progress, in order:
 
-1. **Path put and the upload's second try** (now): the copy in
-   `build/scratch/path/` goes into the tree, after checking the files it
-   replaces have not changed since 2026-12-11; how is the list under "Next,
-   in order", item 2 below. Its own commit, on the branch.
+1. **The path put and the upload's second try**: committed (`7d7cb11`).
+   Next: the witness (item 3) once Dagda answers, and the dashboard's tests
+   (item 5), which need neither repin.
 2. **The four cases left to Dagda** stay red, never retried, never relaxed:
    `ATenantIsNotAddedWhileItsNodeIsCutOff`, `AChangeIsMadeToWhatThePeersHold`,
    `AnIdRetiredWhileItsMemberWasDownIsNotAddedAgain`,
@@ -121,81 +120,11 @@ spool, and the drain (`serve/drain`), which nothing in `aonbharrd` uses on
        second asking (`AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`);
        `ChangesAtOnceOnTwoNodesAreBothMade` stays and says it forces
        nothing. Then the results and the list of files to the coordinator;
-     - found by reading, not yet shown by a test: `Namespace::write` decides
-       on a read whether a put takes a place under `entries_max`, and commits
-       with no condition, so a delete between the two lets a tenant pass its
-       bound by one and gives 200 for 201. The
-       put names the version read, and a conflict reads again, a bounded
-       number of times, then 503 with nothing written; a commit tried again
-       (`serve/uploads.cpp`) carries the first try's condition and on a
-       conflict writes nothing: success only if the record found is this
-       upload's own (by what identifies it, not by equal content), else 503,
-       with a test of each, and one of a DELETE between the tries.
-       How, settled by reading 2026-12-11, nothing written yet:
-       - an unfinished commit carries no version (`Registers::commit` fills
-         `written` only when finished), and no field of an entry identifies
-         an upload. So **the entry goes to format 2**: format 1 and the
-         upload's id, 16 random bytes (`dannan::identity::random_bytes`, in
-         `dannan/identity/crypto.h`, handed to `Uploads` as a function), all
-         zeros refused. No entry exists outside the tests. Touches
-         `names/entry.{h,cpp}`, its test and fuzz seed, the fixture's
-         `entry()`, and the namespace note ("The entry, format 1", and "The
-         entry stays at format 1"). Tell the coordinator with the results;
-       - `PathWrite` gives back the base its commit was conditioned on (the
-         version read, or that nothing had been written; and whether it was
-         live), and `put` takes one. `write` reads, and on a conflict reads
-         again, at most 3 times in all, then unavailable. With a base given:
-         the record's upload id is ours, committed, at the version found,
-         `replaced` by the base; else the version is not the base's,
-         unavailable with nothing written. Own record is judged before the
-         bound on paths;
-       - `RegisterExpect::absent()` also passes over a tombstone, so with a
-         base of nothing a tombstone found by the read is a DELETE come
-         between, and a conflict. The read is enough: Dagda runs a space's
-         work on one thread and starts nothing whose deadline has answered,
-         so once the second try has read, the first has landed or never will;
-       - corrected while writing: a register read answers from the view the
-         last head read left, a commit is judged on the head. So a conflict
-         is judged on the register the commit reports (`found`), and a put
-         with a base reads the head (`local`) before its path;
-       - tests force it without a race: at the namespace, `put` again with
-         the first put's base (own found; another's found; a DELETE between,
-         over a path that existed and one that did not); a commit that does
-         not finish is had by holding the space's thread with a job given to
-         `node.spaces()->submit` (`dagda/heads/spaces.h`; check that the
-         fixture reaches it).
-       `names/namespace.cpp` `write` and `commit`, `serve/uploads.cpp`
-       `was_written` and `was_committed`.
-       Written in `build/scratch/path/`, a copy of the files it touches, until
-       the tenant runs are done (each run syncs the tree); read through once
-       2026-12-11, never compiled. There so far: `names/entry.{h,cpp}`,
-       `names/namespace.{h,cpp}`, `serve/uploads.{h,cpp}`. Left, in order:
-       - (found and mended in the copy: `Registers::get` hides a tombstone, so
-         a DELETE between the tries would have read as "never written"; the
-         put reads with `get_register`. Its test is the DELETE case over a
-         path that did not exist before, seen red with `get`);
-       - the root builds no `Uploads` on `develop`, so its random source goes
-         in with `feature/listeners`: `dannan::identity::random_bytes(16)`;
-       - written in the copy 2026-12-11, not compiled: the entry's tests and
-         seed at format 2; the fixtures (an upload id for each entry and each
-         upload; `ToldTime`, a clock of the namespace's that tells a test of
-         each reading; `queue`, which hands the store another's write without
-         waiting); the namespace's tests (a put made again: its own record,
-         another's, a DELETE come between, its base; a write or a DELETE
-         between a put's read and its commit); the upload's three cases, the
-         spaces' thread held from the third reading, which is the commit's;
-       - to bring it into the tree: copy `build/scratch/path/aonbharr` over
-         `aonbharr` once the tenant change is committed, checking first that
-         `names/namespace.*`, `serve/uploads.*` and the fixtures have not
-         changed since; `ci.sh check`; `build/part.sh` with
-         `NamesNamespace*:NamesEntry*:ServeUploads*:FuzzSmoke*`. Then red once
-         each: `get` for `get_register`, `expect` left out in `put_over`,
-         `upload->base` not carried;
-       - the note's changes are a script, as the tenant change's documents
-         go into the same file first: `python3 build/scratch/path-docs.py .`,
-         tried on a copy after `add.py docs`. `LLMS.yaml` says nothing of it.
-       Agreed with the coordinator; its own commit,
-       after the tenant change;
+     - the path put and the upload's second try: committed (`7d7cb11`,
+       COMPLETED.md). Left for the listeners' branch: the root builds no
+       `Uploads` yet, so its upload ids' source,
+       `dannan::identity::random_bytes(16)`, goes in with the root whole.
+       Tell the coordinator the entry is at format 2;
      - before live, not for the trial (agreed with the coordinator):
        - a key withdrawn while an upload runs does not stop that upload: the
          key is checked at the request's head only. To be settled with the
