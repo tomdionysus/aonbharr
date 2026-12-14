@@ -37,12 +37,12 @@ as `*.orig`; restore those before the pair.
 `feature/listeners` is at `9705503`, pushed; the suite once there: 341
 passed, 5 failed, all Dagda's.
 
-Next, in order: the admin API behind the refuse-all check (read
-`../tir-admin/docs/admin-api.md` whole, then `aonbharr/admin/openapi.json`:
-nine routes under `/api/v1` on the operations server, a bearer check that
-refuses every request in the root and a scope-granting fake in tests;
-the listing there is item 2 below); then the rest of the listeners list
-(below); the pair when dagda-ee asks.
+Next, in order: the admin API, as its design note
+[`2026-12-14-admin-api.md`](2026-12-14-admin-api.md) says (only our own
+resources; `whoami`, `cluster`, `node` and CORS are Dannan 0.16.0's kit),
+tests first, starting with the check and the envelope, then the listing
+(item 2 below); then the rest of the listeners list (below); the pair when
+dagda-ee asks.
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
 last points (2026-12-14): a read past its deadline before the head is 503
