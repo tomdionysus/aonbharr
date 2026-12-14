@@ -2,6 +2,21 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## The request head and uploads in memory as settings (2026-12-14)
+
+On `feature/listeners`. `http.header_bytes` (default 32768, nginx's four
+8 KiB lines, never under `http.header_line_bytes`; it goes with Dannan
+0.16.0) sets `dannan::http::ServerOptions::header_bytes` on both servers.
+`uploads.writing_max` (default 4, at least 1) sets
+`UploadsOptions::writing_max`. Found and mended on the way: the root read
+and checked `http.header_line_bytes` but handed it to neither `Files` nor
+`Uploads`, which kept 8192 whatever the operator set. Tests:
+`TheRequestHeadIsTheOperatorsAndHoldsAWholeLine`,
+`TheUploadsWrittenAtOnceAreTheOperators`, and both flags in the names
+test. Gate on jupiter, release build against the dev prefix, the suite
+once: 341 passed, 5 failed, all Dagda's (the four intake cases and the
+cut-off witness), 346 in all (344 before, plus the two).
+
 ## The repin to Dannan 0.15.0 and Dagda develop's node (2026-12-14)
 
 `bac6622` on `feature/listeners`, pushed to GitHub and the forge with

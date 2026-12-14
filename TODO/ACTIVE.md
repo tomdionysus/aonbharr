@@ -34,11 +34,8 @@ jupiter, once each. The probe patches live only in
 `/home/tom/aonbharr/build-086/aonbharr-src`, with the originals beside them
 as `*.orig`; restore those before the pair.
 
-Next, in order: the rest of the listeners list (the handshake tests, the
-root's missing-operations-certificate test, the admin API behind
-refuse-all, `stand_down`, `build/try-node.sh`, `header_bytes` and
-`writing_max` as settings, the classical certificate settings, deadlines
-from the node's TimeSource); the pair when dagda-ee asks.
+Next, in order: the rest of the listeners list (below); the pair when
+dagda-ee asks.
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
 last points (2026-12-14): a read past its deadline before the head is 503
@@ -48,13 +45,12 @@ with Retry-After, and `retry_after` and `read_deadline` sit in
 In progress, in order:
 
 1. **The capability gaps of ours, after 11 to 13** (11 to 13 are done:
-   `COMPLETED.md`): `UploadsOptions::writing_max` becomes an operator
-   setting; on `feature/listeners`, Dannan's `header_bytes` set to 32 KiB
-   (nginx's 4 by 8 KiB) from a setting, until Dannan 0.16.0, whose default
-   is 64 KiB and 256 headers: then the setting goes (the coordinator,
-   2026-12-13). Both wait for the listeners, as nothing wires the uploads
-   yet. LLMS.yaml is brought current and rationalised before any release
-   (Tom's standing order, relayed 2026-12-13).
+   `COMPLETED.md`): `uploads.writing_max` and `http.header_bytes` (32 KiB,
+   nginx's 4 by 8 KiB) are settings on `feature/listeners`, in hand.
+   `http.header_bytes` goes with the move to Dannan 0.16.0, whose default is
+   64 KiB and 256 headers (the coordinator, 2026-12-13). LLMS.yaml is
+   brought current and rationalised before any release (Tom's standing
+   order, relayed 2026-12-13).
 2. **The daemon's listing in the common shape** (the dashboard's tests are
    done: `COMPLETED.md`). `GET /api/v1/tenants/{tenant}/paths` in
    `aonbharr/serve/paths_api.cpp` still answers the older shape (`after`,
@@ -128,40 +124,26 @@ from both remotes (`/Users/tom/devroot/lir-develop-cluster/build/branches-order.
 one Macha node by hand, telling Tom the node and how to reach it; 0.1.0 only
 with the coordinator's fresh yes, naming the functionality.
 
-**The listeners** (`feature/listeners`: 5 of 230 fail on 0.14.1, merged only
-once they pass, none switched off), on the development Dagda. In hand
-(2026-12-14): `feature/single-page-app` merged into it (`a771eac`, local,
-conflicts in the root, settings.h, CMake and LLMS.yaml resolved, not yet
-built). Written and not yet built (2026-12-14): the repin (the root makes
-`StandardSuite`, `SystemWallClock` and `PosixFileSystem` and hands the suite
-to `run_node_program`; our OpenSSL lookup gone, the tests alone link it for
-their certificate fixture), the suite's `TlsTuning` passed into
-`listener_config`, and loopback plain HTTP (`loopback.plain`, tests in
-`node_listeners_test.cpp`). Built through
-`CMAKE_PREFIX_PATH=/home/tom/aonbharr/build-dev/prefix/usr` on jupiter
-(Dagda develop 021e87b3, still 0.8.5, so the pin stands), then the items
-below. `feature/single-page-app` is merged into it again
-whenever it moves:
+**The listeners** (`feature/listeners`), on the development Dagda. Done
+and pushed: the repin, the suite's `TlsTuning`, loopback plain HTTP, the
+root building `Uploads` with ids from the suite's entropy, and the
+handshake tests (the group and ML-DSA-65 served; X25519, P-256, MLKEM768
+alone, TLS 1.2, no ML-DSA and an ECDSA certificate not), with the root's
+test of a missing operations certificate. In hand: `http.header_bytes`
+(32 KiB, never under the line; goes with Dannan 0.16.0) and
+`uploads.writing_max` as settings, and the root handing
+`http.header_line_bytes` to `Files` and `Uploads`, which it read and
+checked but never passed. Left, in order:
 
-- the repin: the root builds `SteadyTimeSource` and `SystemWallClock` (the
-  defaults are gone, b4f9240; a null options clock throws); a cleanly
-  stopped peer reads whole (237b3f2); drop our own `find_package(OpenSSL 3)`
-  and link, which Dannan carries;
-- 0.15.0's `TlsTuning`, whose lists are required and come from the suite;
-- the handshake tests (`node_listeners_test.cpp`: the group and ML-DSA-65
-  served; X25519 alone, TLS 1.2 and no ML-DSA not) and the root's test of a
-  missing operations certificate; an ECDSA certificate refused at the start
-  if 0.15.0's rule does not already;
-- loopback plain HTTP (Decisions): a setting that refuses it, a WARN on each
-  start, any address not loopback refused; tests first;
-- the root builds `Uploads`, its upload ids from
-  `dannan::identity::random_bytes(16)`;
+- the classical certificate settings (Dannan `aa420c14`, the WebPKI ECDSA
+  relaxation), when Aonbharr moves to the Dannan that carries them;
 - the admin API behind a refuse-all check; `stand_down`, the operator's
   command for a dead member, showing which members have not done it;
 - `build/try-node.sh <aonbharrd> <scratch directory>` drives one member with
   `curl`; the README and `LLMS.yaml` (the post-quantum line, "no listener
-  serves files", "not used yet", "does not start yet") are corrected by it
-  in the listeners' commit.
+  serves files", "not used yet", "does not start yet") are corrected by it.
+
+`feature/single-page-app` is merged in again whenever it moves.
 
 Dannan 0.16.0 also carries a public helper that logs an exception escaping
 an `io.run()` thread before terminate: take it up with the move to 0.16.0
