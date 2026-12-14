@@ -54,11 +54,14 @@ decided") says: `ListShape` in `serve/listing_query` (the paths and the
 tenants), GET and HEAD `/api/v1/tenants` and `/api/v1/tenants/{tenant}`,
 and the listing fuzz target driving both shapes. Nine new cases (five
 ServeListingQuery, four ServeAdminApi) were seen red on stubs, then
-green with the other 23 (`COMPLETED.md`). Next: the tenant writes (POST
-and PUT with If-Match), through a new request entry on
-`names::TenantIntake` (Decisions, 2026-12-14): design it in the note,
-tests red, then code; then the rest of
-the listeners list (below).
+green with the other 23 (`COMPLETED.md`). The full suite has not run
+since; it is owed before the next push, with the coordinator's answer on
+the held record `964cefe`. Next: the tenant writes (POST and PUT with
+If-Match), through a new request entry on `names::TenantIntake`
+(Decisions, 2026-12-14). Its design is in the note ("The tenant writes,
+decided": a request is a file, its completion follows the file, one
+waiting write a tenant, `admin.write_deadline`). Now: its tests red, then
+the code; then the rest of the listeners list (below).
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
 last points (2026-12-14): a read past its deadline before the head is 503
