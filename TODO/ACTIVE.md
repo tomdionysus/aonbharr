@@ -101,7 +101,13 @@ one Macha node by hand, telling Tom the node and how to reach it; 0.1.0 only
 with the coordinator's fresh yes, naming the functionality.
 
 **The listeners** (`feature/listeners`: 5 of 230 fail on 0.14.1, merged only
-once they pass, none switched off), on the development Dagda:
+once they pass, none switched off), on the development Dagda. In hand
+(2026-12-14): `feature/single-page-app` merged into it (`a771eac`, local,
+conflicts in the root, settings.h, CMake and LLMS.yaml resolved, not yet
+built); next the repin to Dannan 0.15.0 and Dagda develop through
+`CMAKE_PREFIX_PATH=/home/tom/aonbharr/build-dev/prefix/usr` on jupiter,
+then the items below. `feature/single-page-app` is merged into it again
+whenever it moves:
 
 - the repin: the root builds `SteadyTimeSource` and `SystemWallClock` (the
   defaults are gone, b4f9240; a null options clock throws); a cleanly
