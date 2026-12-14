@@ -9,7 +9,7 @@
 // (../tir-admin/docs/admin-api.md: "Authentication", "Errors", "Lists", "Every request and answer"),
 // aonbharr/admin/openapi.json, and the note TODO/2026-12-14-admin-api.md ("The listing, decided"):
 // one directory a page, its subdirectories once each, only with the route's scope. These restate the
-// cases of the paths API it replaces (serve_paths_api_test.cpp), whose listing it took over.
+// eleven cases of the paths API it replaced, whose listing it took over.
 // RFC 6750 3 (the challenge); RFC 9110 9.1 (HEAD wherever GET is); OpenAPI 3.1 4.8.
 
 #include <gtest/gtest.h>

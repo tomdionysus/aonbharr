@@ -33,7 +33,6 @@ add_library(aonbharr STATIC
   serve/listing_query.cpp
   serve/media_type.cpp
   serve/new_tenant.cpp
-  serve/paths_api.cpp
   serve/request.cpp
   serve/spool.cpp
   serve/spool_opener.cpp
