@@ -26,6 +26,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <cstdint>
@@ -59,8 +60,11 @@
 #include "aonbharr/serve/uploads.h"
 #include "aonbharr/version.h"
 #include "dagda/context.h"
+#include "dagda/domain/wrap.h"
 #include "dagda/node.h"
 #include "dannan/contract/time_source.h"
+#include "dannan/crypto/openssl/adapters.h"
+#include "dannan/crypto/openssl/standard.h"
 #include "dannan/http/server.h"
 #include "dannan/identity/secure_memory.h"
 #include "dannan/listen/certificates.h"
@@ -111,13 +115,12 @@ dannan::storage::Path waiting_directory(const dannan::config::Settings& read) {
   return dannan::storage::Path(*state) / aonbharr::names::waiting_tenants_directory;
 }
 
-int add_tenant(const dannan::config::Settings& read) {
+int add_tenant(const dannan::config::Settings& read, dannan::storage::FileSystem& disk) {
   using namespace aonbharr;
-  return leaving([&read] {
+  return leaving([&read, &disk] {
     const auto asked = node::new_tenant(read);
     const auto waiting = waiting_directory(read);
-    const auto token =
-        serve::leave_new_tenant(asked, dannan::identity::Secret::random(serve::upload_secret_bytes), waiting, dannan::storage::posix_file_system());
+    const auto token = serve::leave_new_tenant(asked, dannan::identity::Secret::random(serve::upload_secret_bytes), waiting, disk);
     // The key goes alone to stdout, so that it can be piped to where it is kept.
     std::fprintf(stderr, "the tenant %s waits for the daemon: reload it, or start it. Its upload key, shown only now:\n", asked.id.c_str());
     const auto text = token.reveal();
@@ -129,12 +132,12 @@ int add_tenant(const dannan::config::Settings& read) {
   });
 }
 
-int set_tenant(const dannan::config::Settings& read) {
+int set_tenant(const dannan::config::Settings& read, dannan::storage::FileSystem& disk, const dannan::contract::WallClock& wall) {
   using namespace aonbharr;
-  return leaving([&read] {
+  return leaving([&read, &disk, &wall] {
     auto asked = node::tenant_change(read);
-    asked.change.left = static_cast<int64_t>(dannan::contract::system_wall_clock().unix_ms() / 1000);
-    const auto left = serve::leave_tenant_change(asked.id, asked.change, waiting_directory(read), dannan::storage::posix_file_system());
+    asked.change.left = static_cast<int64_t>(wall.unix_ms() / 1000);
+    const auto left = serve::leave_tenant_change(asked.id, asked.change, waiting_directory(read), disk);
     std::fprintf(stderr,
                  "the change to the tenant %s is left for the daemon as %s: it is applied when the daemon is next reloaded or started and every member "
                  "answers, and the journal says what came of it; make one change at a time, on one member\n",
@@ -147,6 +150,7 @@ int set_tenant(const dannan::config::Settings& read) {
 // uses, so it may end after the program's stop has begun.
 void read_again(dannan::Context& context, const std::string& name, std::shared_ptr<dannan::listen::Certificates> certificates,
                 const dannan::status::ScopedLogger& log) {
+  if (!certificates) return;
   const dannan::sched::WorkContext work(dannan::sched::FrameType::loader, context.time().source().now() + std::chrono::seconds(30), nullptr, "certificate");
   const auto submitted = context.workers().submit(work, [name, certificates = std::move(certificates), log](dannan::sched::WorkerPool::Turn&) {
     try {
@@ -171,19 +175,31 @@ int main(int argc, char** argv) {
     return 1;
   }
 
+  // The process's ports: the program builds the node's own, and these are the rest of the root's.
+  const dannan::crypto::openssl::StandardSuite crypto;
+  const dannan::contract::SystemWallClock wall;
+  dannan::storage::PosixFileSystem disk;
+  // The store's wrap ports are the suite's; its key comes from the cluster key file loaded as
+  // version 1, SHA-256 and HKDF-SHA256 (dagda/domain/storage_key.h), Dagda's bridge.
+  const dagda::domain::WrapSuite wrap{crypto.suite().exchange, crypto.suite().kdf,      crypto.suite().frames,
+                                      crypto.suite().entropy,  crypto.suite().verifier, crypto.suite().hash};
+  const dannan::crypto::openssl::EvpHash sha256(dannan::crypto::algorithm::sha256);
+  const auto hkdf_sha256 = std::make_shared<const dannan::crypto::openssl::EvpHkdf>(dannan::crypto::algorithm::sha256);
+
   dannan::supervise::ProgramSpec spec;
   spec.name = "aonbharrd";
   spec.prefix = std::string(node::settings_prefix);
   spec.version = aonbharr::version;
   spec.default_config = node::default_config;
   spec.settings = [](dannan::config::Reader& reader) { node::add_settings(reader); };
-  spec.commands["add-tenant"] = add_tenant;
-  spec.commands["set-tenant"] = set_tenant;
+  spec.commands["add-tenant"] = [&disk](const dannan::config::Settings& read) { return add_tenant(read, disk); };
+  spec.commands["set-tenant"] = [&disk, &wall](const dannan::config::Settings& read) { return set_tenant(read, disk, wall); };
 
   // Read and checked before any node is built, so a setting that cannot be used stops the start
   // (exit 2), naming it.
   node::NodeSettings settings;
   dagda::NodeOptions store_options;
+  std::shared_ptr<const dagda::domain::StorageKey> store_key;
   serve::SpoolOptions spool_options;
   names::TenantLoaderOptions tenant_loader_options;
   dannan::storage::Path state_path;
@@ -195,17 +211,21 @@ int main(int argc, char** argv) {
     settings = node::node_settings(read);
     state_path = config.state_path;
     store_options = node::store_options(read, config);
+    store_key = node::store_key(read, disk, sha256, hkdf_sha256);
     extent_bytes = store_options.store.extent_size;
     spool_options = node::spool_options(read, config, extent_bytes);
     tenant_loader_options = node::tenant_loader_options(read);
-    files_certificates = std::make_shared<dannan::listen::Certificates>(node::listener_certificate(https_listener, settings.https));
-    operations_certificates = std::make_shared<dannan::listen::Certificates>(node::listener_certificate(operations_listener, settings.operations));
+    // None for a listener that serves plain HTTP on loopback.
+    if (const auto paths = node::listener_certificate(https_listener, settings.https, settings.plain_loopback))
+      files_certificates = std::make_shared<dannan::listen::Certificates>(*paths);
+    if (const auto paths = node::listener_certificate(operations_listener, settings.operations, settings.plain_loopback))
+      operations_certificates = std::make_shared<dannan::listen::Certificates>(*paths);
   };
   // The store is made on the Dannan node before it starts, registering Dagda's message types, and
   // ours, before the routes freeze.
   std::unique_ptr<dagda::Node> store;
   spec.prepare = [&](dannan::Node& built) {
-    store = std::make_unique<dagda::Node>(built.context(), std::move(store_options));
+    store = std::make_unique<dagda::Node>(built.context(), wrap, store_key, std::move(store_options));
     names::TenantWitness::add_route(built.context().routes());
   };
 
@@ -225,7 +245,7 @@ int main(int argc, char** argv) {
   // Shared so that a drain may hold it weakly (aonbharr/serve/drain.h); this is its one owner.
   std::shared_ptr<dannan::http::Server> operations_server;
 
-  return dannan::supervise::run_node_program(argc, argv, spec, [&](dannan::supervise::Program& program) {
+  return dannan::supervise::run_node_program(argc, argv, crypto.suite(), spec, [&](dannan::supervise::Program& program) {
     auto& context = program.context();
     auto log = program.logger("aonbharr.node");
     // Reverse order of making: the servers, each stopped with its listener, which cuts what a drain
@@ -261,12 +281,12 @@ int main(int argc, char** argv) {
       store.reset();
     });
     store->context().require_version(dagda::context_version);
+    log.warn("the store's key is derived from the cluster key file loaded as version 1, Dagda's bridge until its data is re-sealed");
     context.readiness().set(readiness_check, dannan::status::Health::not_ready, "not listening yet");
 
     // Degraded, not not-ready, while no upload can be taken: the node still serves files.
     context.readiness().set(uploads_check, dannan::status::Health::degraded, "the spool is not emptied yet");
-    spool = std::make_unique<serve::Spool>(dannan::storage::posix_file_system(), context.workers(), context.time().source(), program.logger("aonbharr.spool"),
-                                           spool_options);
+    spool = std::make_unique<serve::Spool>(disk, context.workers(), context.time().source(), program.logger("aonbharr.spool"), spool_options);
     spool_opener = std::make_unique<serve::SpoolOpener>(
         *spool, context.time().executor(), context.time().source(), program.logger("aonbharr.spool"), [&context](const serve::Spool::Emptied& emptied) {
           node::publish_uploads(context.status(), emptied);
@@ -307,8 +327,8 @@ int main(int argc, char** argv) {
 
     // The loader sees what this writes as it sees any change.
     intake = std::make_unique<names::TenantIntake>(
-        store->context(), context.nodes(), *witness, dannan::storage::posix_file_system(), state_path / names::waiting_tenants_directory, context.workers(),
-        context.time().executor(), context.time().source(), dannan::contract::system_wall_clock(),
+        store->context(), context.nodes(), *witness, disk, state_path / names::waiting_tenants_directory, context.workers(), context.time().executor(),
+        context.time().source(), wall,
         [numbers = std::mt19937_64(std::random_device{}())]() mutable { return std::uniform_real_distribution<double>()(numbers); },
         program.logger("aonbharr.intake"));
     intake->take_up();
@@ -318,8 +338,14 @@ int main(int argc, char** argv) {
         std::make_unique<serve::Files>(store->context(), *paths, current, context.time().executor(), program.logger("aonbharr.files"), serve::FilesOptions{});
     serve::UploadsOptions uploads_options;
     uploads_options.extent_bytes = extent_bytes;
-    uploads = std::make_unique<serve::Uploads>(store->context(), *paths, *spool, current, context.time().executor(), context.time().source(),
-                                               dannan::contract::system_wall_clock(), program.logger("aonbharr.uploads"), uploads_options);
+    uploads = std::make_unique<serve::Uploads>(
+        store->context(), *paths, *spool, current, context.time().executor(), context.time().source(), wall,
+        [&entropy = crypto.suite().entropy] {
+          names::UploadId id{};
+          while (std::all_of(id.begin(), id.end(), [](uint8_t b) { return b == 0; })) entropy.fill(id);
+          return id;
+        },
+        program.logger("aonbharr.uploads"), uploads_options);
     paths_api = std::make_unique<serve::PathsApi>(*paths, current, context.time().executor(), program.logger("aonbharr.api"));
 
     // Two servers, as the operations server's own paths would be taken from every tenant: the files
@@ -338,10 +364,17 @@ int main(int argc, char** argv) {
     program.on_drain(
         [&](dannan::contract::Deadline, std::function<void()> done) { serve::drain(*files_server, *uploads, operations_server, std::move(done)); });
 
+    // A plain listener is a relaxation in use, WARNed at each start; a refused one stopped the read.
+    if (!files_certificates) (void)settings.plain_loopback.admit(log, settings.https.address, "plain HTTP on " + std::string(https_listener));
+    if (!operations_certificates) (void)settings.plain_loopback.admit(log, settings.operations.address, "plain HTTP on " + std::string(operations_listener));
+    // The suite's lists, and nothing classical (P0).
+    dannan::listen::TlsTuning tuning;
+    tuning.groups = crypto.suite().tls.groups;
+    tuning.signature_algorithms = crypto.suite().tls.signature_algorithms;
     operations_accepting = std::make_unique<dannan::listen::StreamListener>(
-        program.io(), node::listener_config(operations_listener, settings.operations, operations_certificates), &context.time().source());
-    files_accepting = std::make_unique<dannan::listen::StreamListener>(program.io(), node::listener_config(https_listener, settings.https, files_certificates),
-                                                                       &context.time().source());
+        program.io(), node::listener_config(operations_listener, settings.operations, operations_certificates, tuning), &context.time().source());
+    files_accepting = std::make_unique<dannan::listen::StreamListener>(
+        program.io(), node::listener_config(https_listener, settings.https, files_certificates, tuning), &context.time().source());
     operations_server->serve(*operations_accepting);
     files_server->serve(*files_accepting);
 

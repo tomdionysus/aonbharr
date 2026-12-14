@@ -384,7 +384,7 @@ TEST(ServeFiles, RefusesOptionsOutOfBounds) {
   const auto make = [&](FilesOptions options) {
     Files files(
         cluster.stores.api(0), *cluster.names, [] { return std::shared_ptr<const Tenants>(); }, cluster.world.io.get_executor(),
-        dannan::status::ScopedLogger(dannan::status::null_sink(), "aonbharr.serve"), options);
+        dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "aonbharr.serve"), options);
   };
   FilesOptions options;
   EXPECT_NO_THROW(make(options));

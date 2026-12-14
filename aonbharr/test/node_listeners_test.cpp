@@ -7,13 +7,16 @@
 
 // The two listeners' set-up against P0 (CLAUDE.md) and the specification's 5.8: TLS 1.3,
 // X25519MLKEM768 and ML-DSA-65 and nothing else, shown by handshakes held in memory with OpenSSL at
-// both ends, and not by the names alone; and a listener with no certificate is refused as a setting.
+// both ends, and not by the names alone; and a listener with no certificate is refused as a setting,
+// unless it is on a loopback address under the relaxation loopback.plain (ACTIVE.md, Decisions:
+// "Plain HTTP on loopback is a named relaxation"), which a setting refuses.
 
 #include <gtest/gtest.h>
 
 #include <boost/asio/io_context.hpp>
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -22,13 +25,18 @@
 #include "dannan/config/config.h"
 #include "dannan/listen/connector.h"
 #include "dannan/listen/stream.h"
+#include "dannan/test/fixtures/stepped_time.h"
 #include "dannan/test/fixtures/temp_dir.h"
+#include "dannan/test/fixtures/tls_tuning.h"
 
 namespace aonbharr::node {
 namespace {
 
 namespace listen = dannan::listen;
 using dannan::config::ConfigError;
+
+const dannan::crypto::Relaxation admitted{plain_loopback, plain_loopback_allows, false};
+const dannan::crypto::Relaxation refused{plain_loopback, plain_loopback_allows, true};
 
 dannan::supervise::ListenerSettings given(listen::CertificatePaths paths) {
   dannan::supervise::ListenerSettings out;
@@ -37,9 +45,9 @@ dannan::supervise::ListenerSettings given(listen::CertificatePaths paths) {
   return out;
 }
 
-std::string refusal(const std::string& name, const dannan::supervise::ListenerSettings& settings) {
+std::string refusal(const std::string& name, const dannan::supervise::ListenerSettings& settings, const dannan::crypto::Relaxation& plain = admitted) {
   try {
-    (void)listener_certificate(name, settings);
+    (void)listener_certificate(name, settings, plain);
   } catch (const ConfigError& error) {
     return error.what();
   }
@@ -51,8 +59,8 @@ class Handshakes {
  public:
   explicit Handshakes(const aonbharr::test::Key& key)
       : _paths(aonbharr::test::write_self_signed(_directory.path(), "server", key)),
-        _listener(_io, listener_config("https", given(_paths), std::make_shared<listen::Certificates>(_paths))),
-        _connector(_io, {}) {
+        _listener(_io, listener_config("https", given(_paths), std::make_shared<listen::Certificates>(_paths), dannan::test::suite_tuning()), &_time),
+        _connector(_io, {}, &_time) {
     _listener.start(_io.get_executor(), [](std::shared_ptr<listen::Stream>) {});
   }
   ~Handshakes() {
@@ -94,6 +102,7 @@ class Handshakes {
   dannan::test::TempDir _directory;
   listen::CertificatePaths _paths;
   boost::asio::io_context _io;
+  dannan::test::SteppedTime _time;  // never stepped: no handshake here waits out its deadline
   listen::StreamListener _listener;
   listen::StreamConnector _connector;
 };
@@ -101,9 +110,43 @@ class Handshakes {
 TEST(NodeListeners, AListenerWithNoCertificateIsRefusedByItsSettingsName) {
   EXPECT_NE(refusal("https", {}).find("https.tls.certificate"), std::string::npos);
   EXPECT_NE(refusal("operations", {}).find("operations.tls.certificate"), std::string::npos);
-  const auto paths = listener_certificate("https", given({"/a.crt", "/a.key", {}}));
-  EXPECT_EQ(paths.chain, "/a.crt");
-  EXPECT_EQ(paths.key, "/a.key");
+  const auto paths = listener_certificate("https", given({"/a.crt", "/a.key", {}}), admitted);
+  ASSERT_TRUE(paths);
+  EXPECT_EQ(paths->chain, "/a.crt");
+  EXPECT_EQ(paths->key, "/a.key");
+}
+
+dannan::supervise::ListenerSettings bare(const std::string& address) {
+  dannan::supervise::ListenerSettings out;
+  out.address = address;
+  out.port = 8080;
+  return out;
+}
+
+TEST(NodeListeners, AListenerOnALoopbackAddressWithNoCertificateServesPlainHttp) {
+  for (const char* address : {"127.0.0.1", "127.8.9.10", "::1"}) {
+    std::optional<listen::CertificatePaths> paths{listen::CertificatePaths{}};
+    EXPECT_NO_THROW(paths = listener_certificate("https", bare(address), admitted)) << address;
+    EXPECT_FALSE(paths) << address;
+  }
+  EXPECT_EQ(listener_config("https", bare("127.0.0.1"), nullptr, dannan::test::suite_tuning()).certificates, nullptr);
+}
+
+TEST(NodeListeners, PlainHttpOnAnyAddressNotLoopbackIsRefused) {
+  // A name is not an address: what it resolves to is not known here.
+  for (const char* address : {"", "0.0.0.0", "::", "10.0.0.1", "::ffff:127.0.0.1", "localhost", "128.0.0.1"}) {
+    const auto why = refusal("https", bare(address));
+    EXPECT_NE(why.find("https.tls.certificate"), std::string::npos) << address;
+    EXPECT_NE(why.find("loopback"), std::string::npos) << address;
+  }
+}
+
+TEST(NodeListeners, PlainHttpOnLoopbackIsRefusedWhenItsRelaxationIs) {
+  const auto why = refusal("operations", bare("127.0.0.1"), refused);
+  EXPECT_NE(why.find("operations.tls.certificate"), std::string::npos);
+  EXPECT_NE(why.find(plain_loopback), std::string::npos);
+  // A certificate needs no relaxation, refused or not.
+  EXPECT_TRUE(listener_certificate("operations", given({"/a.crt", "/a.key", {}}), refused));
 }
 
 TEST(NodeListeners, AClientBundleNothingWouldReadIsRefused) {
@@ -114,12 +157,21 @@ TEST(NodeListeners, TheAddressAndPortAreTheSettings) {
   auto settings = given({"/a.crt", "/a.key", {}});
   settings.address = "10.0.0.1";
   settings.port = 9443;
-  const auto config = listener_config("operations", settings, nullptr);
+  const auto config = listener_config("operations", settings, nullptr, dannan::test::suite_tuning());
   EXPECT_EQ(config.name, "operations");
   EXPECT_EQ(config.host, "10.0.0.1");
   EXPECT_EQ(config.port, 9443);
   settings.address.clear();
-  EXPECT_EQ(listener_config("https", settings, nullptr).host, listen::ListenerConfig{}.host);
+  EXPECT_EQ(listener_config("https", settings, nullptr, dannan::test::suite_tuning()).host, listen::ListenerConfig{}.host);
+}
+
+TEST(NodeListeners, TheListenerOffersTheSuitesListsAndNothingOfItsOwn) {
+  const auto config = listener_config("https", given({"/a.crt", "/a.key", {}}), nullptr, dannan::test::suite_tuning());
+  EXPECT_EQ(config.tls.tuning.groups, dannan::test::hybrid_group);
+  EXPECT_EQ(config.tls.tuning.signature_algorithms, dannan::test::mldsa_signature);
+  EXPECT_EQ(config.tls.minimum, listen::TlsVersion::tls13);
+  EXPECT_FALSE(config.tls.tuning.classical.groups);
+  EXPECT_FALSE(config.tls.tuning.classical.certificate);
 }
 
 TEST(NodeListeners, APostQuantumClientIsServed) {
@@ -159,12 +211,16 @@ TEST(NodeListeners, AClientThatTakesNoPostQuantumSignatureIsRefused) {
   EXPECT_TRUE(handshakes.connect(handshakes.post_quantum())) << handshakes.why;
 }
 
-// The relaxation aonbharr_webpki_ecdsa is not built: until it is, such a certificate serves no one.
+// A classical certificate needs its relaxation, which the listener is not given: it is refused when the
+// listener is set up, so it serves no one.
 TEST(NodeListeners, AnEcdsaCertificateServesNoClient) {
-  Handshakes handshakes(aonbharr::test::ecdsa_key());
-  auto tls = handshakes.post_quantum();
-  tls.tuning.signature_algorithms = "mldsa65:ecdsa_secp256r1_sha256";
-  EXPECT_FALSE(handshakes.connect(tls));
+  std::string refused;
+  try {
+    Handshakes handshakes(aonbharr::test::ecdsa_key());
+  } catch (const std::exception& error) {
+    refused = error.what();
+  }
+  EXPECT_NE(refused.find("classical"), std::string::npos) << refused;
 }
 
 }  // namespace

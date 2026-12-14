@@ -28,9 +28,8 @@ option(AONBHARR_BUILD_FUZZING "Build each fuzz target as its own binary (libFuzz
 set(AONBHARR_FUZZ_TARGETS authorization cache_control digest entry host listing media_type path tenant tenant_change
   tenant_holding)
 
-# Boost comes only through dannan::dannan, at Dannan's exact pin: a Boost found here first would
-# define Boost::headers from another copy, and Dannan's own lookup would reuse it.
-find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto SSL)
+# Boost and OpenSSL come only through dannan::dannan, at Dannan's pins: one found here first would
+# define its targets from another copy, and Dannan's own lookup would reuse it.
 find_package(Threads REQUIRED)
 include(GNUInstallDirs)
 
@@ -54,7 +53,7 @@ endif()
 # until sanitized packages exist). Pins move only at a minor release of theirs, or for a fix
 # Aonbharr needs. Dannan is found by minor, at least the pinned patch (its SameMinorVersion);
 # Dagda's package matches its release exactly, as no release promises another's ABI yet.
-set(AONBHARR_DANNAN_VERSION "0.14.2")
+set(AONBHARR_DANNAN_VERSION "0.15.0")
 set(AONBHARR_DAGDA_VERSION "0.8.5")
 find_package(dannan ${AONBHARR_DANNAN_VERSION} CONFIG REQUIRED)
 find_package(dagda ${AONBHARR_DAGDA_VERSION} EXACT CONFIG REQUIRED)

@@ -91,8 +91,13 @@ Files are served on port 443 (`https.listen.port`). `/health` and the API
 under `/api/v1/` are on a listener of their own, 127.0.0.1 port 8443 unless
 `operations.listen.address` and `operations.listen.port` say otherwise. Both
 take TLS 1.3 with the group X25519MLKEM768 and an ML-DSA-65 certificate, and
-nothing else; a certificate of any other kind serves no client. OpenSSL 3.5
-makes one:
+nothing else; a member given a certificate of any other kind does not start.
+A listener on a loopback address with no certificate serves plain HTTP, for a
+TLS front on the same host: that is the relaxation `loopback.plain`, logged
+WARN on each use and refused by `tls.relaxations.loopback.plain.refuse`. So
+the operations listener, on 127.0.0.1 by default, needs a certificate only
+when it is moved off loopback. The cluster's key also gives the store's key,
+so every member's file has to be the same. OpenSSL 3.5 makes a certificate:
 
 ```sh
 openssl req -x509 -newkey mldsa65 -nodes -keyout files.key -out files.pem -days 90 \

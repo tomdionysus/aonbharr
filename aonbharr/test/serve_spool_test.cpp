@@ -67,7 +67,7 @@ class ServeSpool : public ::testing::Test {
     config.schedule = [this](std::chrono::milliseconds after, std::function<void()> task) {
       world.after(static_cast<uint64_t>(after.count()), std::move(task));
     };
-    return std::make_unique<dannan::sched::WorkerPool>(config, gates, nullptr, &time, [] { return 0.0; });
+    return std::make_unique<dannan::sched::WorkerPool>(config, gates, &time, nullptr, [] { return 0.0; });
   }
   std::unique_ptr<Spool> make_spool(SpoolOptions options = bounds()) {
     return std::make_unique<Spool>(disk, *pool, time, dannan::status::ScopedLogger(log, "aonbharr.spool"), std::move(options));
@@ -130,7 +130,7 @@ class ServeSpool : public ::testing::Test {
   sim::Time time{world};
   sim::Disk disk{world.random};
   std::shared_ptr<dannan::test::RecordingSink> log = std::make_shared<dannan::test::RecordingSink>();
-  dannan::sched::ClassGates gates{{}, {}, &time, [] { return 0.0; }};
+  dannan::sched::ClassGates gates{&time, {}, {}, [] { return 0.0; }};
   std::unique_ptr<dannan::sched::WorkerPool> pool = make_pool();
 };
 
@@ -354,7 +354,7 @@ TEST_F(ServeSpool, WorkNoWorkerTookInTimeIsUnavailable) {
   // Every turn of this pool comes after the operation's deadline.
   dannan::sched::WorkerPoolConfig config;
   config.schedule = [this](std::chrono::milliseconds, std::function<void()> task) { world.after(1001, std::move(task)); };
-  dannan::sched::WorkerPool late(config, gates, nullptr, &time, [] { return 0.0; });
+  dannan::sched::WorkerPool late(config, gates, &time, nullptr, [] { return 0.0; });
   late.start();
   Spool spool(disk, late, time, dannan::status::ScopedLogger(log, "aonbharr.spool"), bounds());
   const auto emptied = empty(spool);

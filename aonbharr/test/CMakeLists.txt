@@ -45,7 +45,9 @@ add_executable(aonbharr_tests
 foreach(format ${AONBHARR_FUZZ_TARGETS})
   target_sources(aonbharr_tests PRIVATE ../fuzz/${format}_fuzz.cpp)
 endforeach()
-target_link_libraries(aonbharr_tests PRIVATE aonbharr dannan::testing dagda::test_fixtures GTest::gtest_main aonbharr_warnings)
+# OpenSSL by name only in the tests' certificate fixture (fixtures/tls_material.h), made as an
+# operator's are; the daemon reaches crypto through Dannan's ports alone.
+target_link_libraries(aonbharr_tests PRIVATE aonbharr dannan::testing dagda::test_fixtures GTest::gtest_main OpenSSL::SSL OpenSSL::Crypto aonbharr_warnings)
 # The process tests run the real daemon.
 add_dependencies(aonbharr_tests aonbharrd)
 target_compile_definitions(aonbharr_tests PRIVATE AONBHARRD_BINARY="$<TARGET_FILE:aonbharrd>"

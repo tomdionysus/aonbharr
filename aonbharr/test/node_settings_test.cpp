@@ -16,6 +16,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -25,6 +26,9 @@
 
 #include "aonbharr/names/path.h"
 #include "aonbharr/node/settings.h"
+#include "dannan/crypto/openssl/adapters.h"
+#include "dannan/identity/durable_file.h"
+#include "dannan/test/fixtures/sim/disk.h"
 
 namespace aonbharr::node {
 namespace {
@@ -56,7 +60,7 @@ config::Settings read(const std::vector<std::string>& arguments) { return read(a
 dannan::NodeConfig a_node() {
   dannan::NodeConfig node;
   node.state_path = "/var/lib/aonbharr";
-  node.custody = dannan::identity::KeySource::systemd_credential("aonbharr");
+  node.custody = dannan::identity::KeySource::systemd_credential("aonbharr", "/run/credentials/aonbharr.service");
   return node;
 }
 
@@ -209,7 +213,39 @@ TEST(NodeSettings, TheStoreIsTheStacksUnderTheNodesState) {
   const auto options = store_options(read(with({"--storage-data-path", "/srv/data", "--storage-data-limit", "1000000"})), a_node());
   EXPECT_EQ(options.state, std::filesystem::path("/var/lib/aonbharr/dagda"));
   EXPECT_TRUE(options.heads);
-  EXPECT_TRUE(options.key);
+}
+
+// Domain v1's key, as Macha's node and Dagda's root make it (dagda/domain/storage_key.h):
+// HKDF-SHA256 over the SHA-256 of the cluster key file, its trailing CR and LF removed, no salt,
+// "macha/storage/v1", 32 bytes. Another derivation would leave the store's data sealed shut.
+TEST(NodeSettings, TheStoresKeyIsDomainOnesFromTheClusterKeyFile) {
+  const dannan::crypto::openssl::EvpHash sha256(dannan::crypto::algorithm::sha256);
+  const auto hkdf = std::make_shared<const dannan::crypto::openssl::EvpHkdf>(dannan::crypto::algorithm::sha256);
+  dannan::test::sim::Random random(5);
+  dannan::test::sim::Disk disk(random);
+  const std::string secret(64, 'k');
+  dannan::identity::durable_create_file("/keys/cluster.key", secret + "\r\n", disk);
+
+  const auto key = store_key(read({"--cluster-key", "/keys/cluster.key"}), disk, sha256, hkdf);
+  ASSERT_TRUE(key);
+  const auto master = sha256.digest(std::span(reinterpret_cast<const uint8_t*>(secret.data()), secret.size()));
+  const std::string_view label = "macha/storage/v1";
+  const auto expected = hkdf->derive(master, {}, std::span(reinterpret_cast<const uint8_t*>(label.data()), label.size()), 32);
+  EXPECT_TRUE(std::equal(key->bytes().begin(), key->bytes().end(), expected.reveal().begin(), expected.reveal().end()));
+}
+
+TEST(NodeSettings, AClusterKeyFileThatCannotBeReadIsRefusedByItsSetting) {
+  const dannan::crypto::openssl::EvpHash sha256(dannan::crypto::algorithm::sha256);
+  const auto hkdf = std::make_shared<const dannan::crypto::openssl::EvpHkdf>(dannan::crypto::algorithm::sha256);
+  dannan::test::sim::Random random(5);
+  dannan::test::sim::Disk disk(random);
+  try {
+    (void)store_key(read({"--cluster-key", "/keys/missing.key"}), disk, sha256, hkdf);
+    FAIL() << "a key file not there was taken";
+  } catch (const config::ConfigError& error) {
+    EXPECT_NE(std::string(error.what()).find("cluster.key"), std::string::npos) << error.what();
+  }
+  EXPECT_THROW((void)store_key(read({}), disk, sha256, hkdf), config::ConfigError);
 }
 
 TEST(NodeSettings, ANodeNeedsItsStateAndTheClusterKey) {
