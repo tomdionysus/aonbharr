@@ -173,7 +173,10 @@ an `io.run()` thread before terminate: take it up with the move to 0.16.0
 check, CORS on every API (Dannan's HTTP core; nothing written here), and D14
 (`feature/one-client-bound`, left alone; law 2, P3.6: one address can hold
 all 256 exchanges). Tir Admin is told when the listeners are merged and
-packaged; `admin-api.md` is settled with it directly.
+packaged; `admin-api.md` is settled with it directly. The admin kit is parked at
+Dannan `f785470b` (`feature/admin-kit`), behind option A (a large value
+sent again) and register forwarding, all in 0.16.0; the coordinator says
+when it lands, and the API refuses everyone until then (2026-12-14).
 
 **Before live, not for the trial** (agreed with the coordinator): a key
 withdrawn while an upload runs (checked at the request's head only), to be
