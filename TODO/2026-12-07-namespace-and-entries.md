@@ -749,6 +749,16 @@ field, 16: u16 count; each a name and a value as in the record, ascending by
 name, without repeats; an empty value takes the header away. Fields past 16
 are refused, and so is format 1.
 
+**The change, format 3** (the admin API's PUT, `2026-12-14-admin-api.md`).
+Format 2 with five fields between the base (4) and the headers (16): 5
+hosts, u16 count then each a string, in place of those held; 6 durability,
+u8 (replicated 1, durable 2); 7 `entries_max`, u64; 8 `upload_max`, u64; 9
+index, a string, empty for no index rule. The record's own rules judge
+each (hosts in order, without repeats, in the grammar; the index one
+segment). Fields 10 to 15 and past 16 are refused, and so are formats 1
+and 2. The keys stay out of the change: they are added and removed only by
+their own commands. `set-tenant` may now take hosts, bounds and the index.
+
 **The commands** keep one setting for each of the ten (`tenant.<name>`, `_`
 for `-`) and gain `tenant.headers`: a list of `Name: value`, from YAML or the
 repeated flag `--tenant-headers`, never from a variable (a value may hold a

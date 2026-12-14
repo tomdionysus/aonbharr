@@ -64,10 +64,9 @@ If-Match), through a new request entry on `names::TenantIntake`
 decided": a request is a file, its completion follows the file, one
 waiting write a tenant, `admin.write_deadline`; a PUT is the change
 format 3 naming every setting, made to the version If-Match matched). Now,
-in order: (1) change format 3, its tests written in
-`test/names_tenant_change_test.cpp`, uncommitted, not yet run: stub
-`whole_settings` and the five fields, see them red on jupiter, then the
-code and the namespace note's layout; (2) the intake's `request()`, tests
+in order: (1) change format 3 is done (12 of 12 change cases, 14 with
+the fuzz smoke, `ci.sh check` 0; the tenant suites 101 of 105, the four
+failures being the known Dagda cases); (2) the intake's `request()`, tests
 red then code; (3) the routes POST and PUT; (4) one full suite run, then
 push; then the rest of the listeners list (below).
 
