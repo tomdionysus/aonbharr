@@ -70,11 +70,12 @@ Waiting on Dagda, in its order (no dates; it reports each step):
 2. landed (the coordinator, 2026-12-14): Dagda develop `021e87b3` on Dannan
    0.15.0, gate 1405 of 1476, none failed; deadlines handed to a Dannan wait
    come from the node's `TimeSource`, and its fixtures take one root,
-   `dagda::test::TestPorts`. Next here: build it read-only into
-   `/home/tom/aonbharr/build-dev/prefix` on venus, beside the unpacked Dannan
-   0.15.0 debs (nothing installed system-wide, never shipped; Tom, "Build dev
-   Dagda now"), start the listeners (below), and run the four cases once on
-   it for Dagda;
+   `dagda::test::TestPorts`. In hand (2026-12-14): building it, from
+   `git archive 021e87b3`, into `/home/tom/aonbharr/build-dev/prefix/usr` on
+   jupiter (venus was full; the Dannan 0.15.0 debs unpacked beside it, and
+   the same on venus from before), nothing installed system-wide, never
+   shipped (Tom, "Build dev Dagda now"). Then the listeners (below) on
+   `feature/listeners`, and the four cases run once on it for Dagda;
 3. the mend for the four cases, which stay red, never retried, never
    relaxed: `ATenantIsNotAddedWhileItsNodeIsCutOff`,
    `AChangeIsMadeToWhatThePeersHold`,
