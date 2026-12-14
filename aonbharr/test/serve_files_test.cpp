@@ -170,6 +170,23 @@ TEST(ServeFiles, WhatIsNotThereIs404AndAPathWithNoNormalForm400) {
   for (const std::string target : {"/../a", "/a//b", "/a%00b", "/a%0Ab"}) EXPECT_EQ(serving.get(target).result_int(), 400u) << target;
 }
 
+// RFC 9110 15.5.15: as nginx answers a request line past one of large_client_header_buffers, 8 KiB by
+// default and the operator's to set, a target past the line is 414, its query counted.
+TEST(ServeFiles, ATargetPastTheHeaderLineIs414) {
+  Serving serving;
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  EXPECT_EQ(serving.get("/" + std::string(8191, 'a')).result_int(), 404u);
+  EXPECT_EQ(serving.get("/" + std::string(8192, 'a')).result_int(), 414u);
+  EXPECT_EQ(serving.get("/a?" + std::string(8190, 'q')).result_int(), 414u);
+
+  FilesOptions options;
+  options.line_bytes = 100;
+  Serving narrow(tenants({{"acme", 10}}), options);
+  ASSERT_TRUE(narrow.cluster.serves("acme")) << narrow.cluster.describe("acme");
+  EXPECT_EQ(narrow.get("/" + std::string(99, 'a')).result_int(), 404u);
+  EXPECT_EQ(narrow.get("/" + std::string(100, 'a')).result_int(), 414u);
+}
+
 TEST(ServeFiles, TheHostNamesTheTenant) {
   Serving serving(tenants({{"acme", 10}, {"other", 10}}));
   ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
@@ -235,6 +252,65 @@ TEST(ServeFiles, CacheControlIsTheEntrysOrTheTenantsItInherits) {
   entry.cache = CachePolicy{};
   serving.put("/a", entry);
   EXPECT_EQ(serving.get("/a").count(Field::cache_control), 0u);
+}
+
+// "A single-page app", "The fallback": a 200 with the file's own fields, whatever the path was.
+TEST(ServeFiles, APathWithNoFileIsTheFallbackWithItsOwnFields) {
+  auto given = std::make_shared<Tenants>(*tenants({{"acme", 10}}));
+  given->records.at("acme").fallback = "/index.html";
+  given->records.at("acme").fallback_except = {"/assets/"};
+  Serving serving(given);
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  auto app = serving.cluster.entry("the app");
+  app.media_type = "text/html";
+  app.cache.no_cache = true;
+  serving.put("/index.html", app);
+  for (const std::string method : {"GET", "HEAD"}) {
+    const auto got = serving.ask(method, "/users/j.smith?tab=2");
+    EXPECT_EQ(got.result_int(), 200u) << method;
+    EXPECT_EQ(got.body(), method == "GET" ? "the app" : "") << method;
+    EXPECT_EQ(field(got, Field::content_type), "text/html") << method;
+    EXPECT_EQ(field(got, Field::cache_control), "no-cache") << method;
+    EXPECT_EQ(field(got, Field::etag), etag_of(app)) << method;
+  }
+  EXPECT_EQ(serving.get("/assets/gone.js").result_int(), 404u);
+}
+
+// "A single-page app", "The headers": on every answer once the Host has named the tenant, and on
+// none before.
+TEST(ServeFiles, TheTenantsHeadersAreOnEveryAnswerOfItsOwn) {
+  auto given = std::make_shared<Tenants>(*tenants({{"acme", 10}, {"other", 10}}));
+  given->records.at("acme").headers = {{"content-security-policy", "default-src 'self'"}, {"x-content-type-options", "nosniff"}, {"x-robots-tag", "noindex"}};
+  Serving serving(given, {}, 2);
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  ASSERT_TRUE(serving.cluster.serves("other")) << serving.cluster.describe("other");
+  const auto space = serving.cluster.open(1, "acme");
+  serving.cluster.commit(1, space, {RegisterOp::put("/garbage", bytes("garbage"))});
+  ASSERT_TRUE(serving.cluster.counts("acme", 1)) << serving.cluster.describe("acme");
+  serving.put("/a", serving.cluster.entry("here"));
+  serving.put("/docs/index.html", serving.cluster.entry("the docs"));
+  auto secret = serving.cluster.entry("the secret");
+  secret.access = Access::authorised;
+  serving.put("/private", secret);
+
+  const auto carries = [&](const Answer& got, unsigned status, const std::string& what) {
+    EXPECT_EQ(got.result_int(), status) << what;
+    EXPECT_EQ(std::string(got["Content-Security-Policy"]), "default-src 'self'") << what;
+    EXPECT_EQ(std::string(got["X-Content-Type-Options"]), "nosniff") << what;
+    EXPECT_EQ(std::string(got["X-Robots-Tag"]), "noindex") << what << ": a header by a name of the tenant's own";
+  };
+  carries(serving.get("/a"), 200, "a file");
+  carries(serving.ask("HEAD", "/a"), 200, "its head");
+  carries(serving.get("/docs"), 301, "a directory");
+  carries(serving.get("/private"), 401, "a file not for everyone");
+  carries(serving.get("/nothing"), 404, "nothing");
+  carries(serving.get("/garbage"), 500, "no entry");
+
+  EXPECT_EQ(serving.ask("GET", "/a", "other.org").count("Content-Security-Policy"), 0u);
+  EXPECT_EQ(serving.ask("GET", "/a", "nobody.org").count("Content-Security-Policy"), 0u);
+
+  serving.cluster.names->stop();
+  carries(serving.get("/a"), 503, "a lookup not answered");
 }
 
 TEST(ServeFiles, WhatCannotBeAnsweredYetIs503AndSaysWhenToAskAgain) {
@@ -316,5 +392,8 @@ TEST(ServeFiles, RefusesOptionsOutOfBounds) {
   EXPECT_THROW(make(options), std::invalid_argument);
   options = {};
   options.read_deadline = std::chrono::milliseconds(0);
+  EXPECT_THROW(make(options), std::invalid_argument);
+  options = {};
+  options.line_bytes = 0;
   EXPECT_THROW(make(options), std::invalid_argument);
 }

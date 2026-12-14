@@ -75,7 +75,7 @@ its headers were.
 
 Run the test binary rather than `ctest`. `tools/ci.sh <step>` is one CI step
 on Debian 13, as the nodes have it: `stack` (the pinned
-`libdannan-dev` and `libdagda-dev`, with the stack's Boost), `check` (the header block and the format),
+Dannan and Dagda, each library named beside its `-dev` package, with the stack's Boost), `check` (the header block and the format),
 `release`, `clang`, `asan`, `tsan` (both linking Dannan and Dagda built at
 their pinned tags under the same `DANNAN_SANITIZE` and installed into
 `build-ci/<step>-stack`, until sanitized packages exist) and `coverage`. Aonbharr exports no library, so
@@ -88,8 +88,9 @@ week.
 The project's own sessions build and test on the shared build servers only,
 never on the workstation: claim cores on the board, run `tools/ci.sh <step>`
 with `AONBHARR_CI_JOBS` no more than the cores claimed, under `nice 19`, and
-release the claim when the job ends. Sanitizers run at a minor release's
-gate, or to hunt a bug that cannot be pinned any other way. What hosted CI
+release the claim when the job ends. Before a push that changes code, `clang`
+runs as well as `release`: g++ has no thread-safety analysis, and clang's
+findings there are errors. Sanitizers run at a minor release's gate, or to hunt a bug that cannot be pinned any other way. What hosted CI
 cannot reach (a cluster of real machines serving real browsers, `curl` and
 download managers) is a gate run by hand.
 

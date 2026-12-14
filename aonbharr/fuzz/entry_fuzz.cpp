@@ -41,6 +41,7 @@ std::vector<dannan::net::Bytes> seeds() {
   plain.cache.immutable = true;
   plain.cache.max_age = 31536000;
   plain.principal = "key:deploy";
+  plain.upload.fill(0x66);
 
   Entry wide = plain;
   wide.content.id.assign(48, 0x33);

@@ -11,7 +11,8 @@
 // DATA directory is required, since files' bytes live there; a node needs its state and the
 // cluster key, from which the store's key is derived; the HTTPS listener is Dannan's, port 443
 // unless given; the operations listener is another (the namespace note's "Operating"); the spool is
-// bounded per principal and overall, in the node's spool directory (spec 5.4).
+// bounded per principal and overall, in the node's spool directory (spec 5.4). What set-tenant changes
+// is the note's "A single-page app", "Changing a tenant".
 
 #include <gtest/gtest.h>
 
@@ -22,6 +23,7 @@
 #include <utility>
 #include <vector>
 
+#include "aonbharr/names/path.h"
 #include "aonbharr/node/settings.h"
 
 namespace aonbharr::node {
@@ -82,6 +84,7 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"https.listen.port", {"--https-listen-port", "AONBHARR_HTTPS_LISTEN_PORT"}},
       {"operations.listen.port", {"--operations-listen-port", "AONBHARR_OPERATIONS_LISTEN_PORT"}},
       {"spool.path", {"--spool-path", "AONBHARR_SPOOL_PATH"}},
+      {"http.header_line_bytes", {"--http-header-line-bytes", "AONBHARR_HTTP_HEADER_LINE_BYTES"}},
       {"spool.limit", {"--spool-limit", "AONBHARR_SPOOL_LIMIT"}},
       {"spool.principal_limit", {"--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT"}},
       {"tenant.id", {"--tenant-id", "AONBHARR_TENANT_ID"}},
@@ -89,6 +92,12 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"tenant.entries_max", {"--tenant-entries-max", "AONBHARR_TENANT_ENTRIES_MAX"}},
       {"tenant.upload_max", {"--tenant-upload-max", "AONBHARR_TENANT_UPLOAD_MAX"}},
       {"tenant.key", {"--tenant-key", "AONBHARR_TENANT_KEY"}},
+      {"tenant.fallback", {"--tenant-fallback", "AONBHARR_TENANT_FALLBACK"}},
+      {"tenant.fallback_except", {"--tenant-fallback-except", "AONBHARR_TENANT_FALLBACK_EXCEPT"}},
+      {"tenant.cache", {"--tenant-cache", "AONBHARR_TENANT_CACHE"}},
+      {"tenant.content_security_policy", {"--tenant-content-security-policy", "AONBHARR_TENANT_CONTENT_SECURITY_POLICY"}},
+      {"tenant.x_content_type_options", {"--tenant-x-content-type-options", "AONBHARR_TENANT_X_CONTENT_TYPE_OPTIONS"}},
+      {"tenant.cross_origin_resource_policy", {"--tenant-cross-origin-resource-policy", "AONBHARR_TENANT_CROSS_ORIGIN_RESOURCE_POLICY"}},
       {"cluster.state", {"--cluster-state", "AONBHARR_CLUSTER_STATE"}},
   };
   for (const auto& [key, names] : expected) {
@@ -150,6 +159,38 @@ TEST(NodeSettings, ASpoolBoundThatCannotBeUsedIsRefused) {
   EXPECT_THROW((void)spool_options(read({"--spool-limit", "16777215"}), a_node(), extent), config::ConfigError);
   EXPECT_THROW((void)spool_options(read({"--spool-principal-limit", "16777215"}), a_node(), extent), config::ConfigError);
   EXPECT_NO_THROW((void)spool_options(read({"--spool-limit", "16777216"}), a_node(), extent));
+}
+
+// The tenants' set is bounded by its bytes, an operator's setting; the least holds one whole record.
+TEST(NodeSettings, TheTenantsAreBoundedByTheirBytes) {
+  EXPECT_EQ(tenant_loader_options(read({})).tenants_bytes, uint64_t{256} << 20);
+  EXPECT_EQ(tenant_loader_options(read({"--tenants-bytes", "1000000"})).tenants_bytes, 1000000u);
+  EXPECT_THROW((void)tenant_loader_options(read({"--tenants-bytes", std::to_string(names::tenant_max_bytes - 1)})), config::ConfigError);
+  EXPECT_NO_THROW((void)tenant_loader_options(read({"--tenants-bytes", std::to_string(names::tenant_max_bytes)})));
+}
+
+// nginx's large_client_header_buffers: one line in 8 KiB by default, the operator's to set. A path is
+// read with it and Dagda keys the path, so it is never past Dagda's tree key bound, which the refusal
+// names; nor is it nothing.
+TEST(NodeSettings, TheHeaderLineIsTheOperatorsUpToWhatDagdaKeys) {
+  EXPECT_EQ(header_line_bytes(read({})), 8192u);
+  EXPECT_EQ(header_line_bytes(read({"--http-header-line-bytes", "4096"})), 4096u);
+  EXPECT_EQ(header_line_bytes(read({"--http-header-line-bytes", std::to_string(names::path_max_bytes)})), names::path_max_bytes);
+  EXPECT_THROW((void)header_line_bytes(read({"--http-header-line-bytes", "0"})), config::ConfigError);
+  try {
+    (void)header_line_bytes(read({"--http-header-line-bytes", std::to_string(names::path_max_bytes + 1)}));
+    ADD_FAILURE() << "a line past what Dagda keys is taken";
+  } catch (const config::ConfigError& error) {
+    EXPECT_NE(std::string(error.what()).find("http.header_line_bytes"), std::string::npos) << error.what();
+    EXPECT_NE(std::string(error.what()).find("Dagda"), std::string::npos) << error.what();
+  }
+}
+
+// The tenant's Cache-Control is read as the field is, within the operator's line.
+TEST(NodeSettings, ATenantsCacheIsReadWithinTheHeaderLine) {
+  const std::string cache = "max-age=1," + std::string(200, ' ');
+  EXPECT_NO_THROW((void)tenant_change(read({"--tenant-id", "acme", "--tenant-cache", cache})));
+  EXPECT_THROW((void)tenant_change(read({"--tenant-id", "acme", "--http-header-line-bytes", "100", "--tenant-cache", cache})), config::ConfigError);
 }
 
 TEST(NodeSettings, TheStoresDataDirectoryIsRequired) {
@@ -238,6 +279,105 @@ TEST(NodeSettings, ANewTenantMissingOrOutsideTheGrammarIsRefusedByKey) {
       EXPECT_NE(std::string(error.what()).find(one.key), std::string::npos) << error.what();
     }
   }
+}
+
+std::vector<std::string> a_tenant_and(const std::vector<std::string>& more) {
+  auto out = a_tenant;
+  out.insert(out.end(), more.begin(), more.end());
+  return out;
+}
+
+TEST(NodeSettings, ANewTenantMayBeGivenWhatAPageNeeds) {
+  EXPECT_EQ(new_tenant(read(a_tenant)).tenant.fallback, "");
+  const auto asked = new_tenant(read(a_tenant_and({"--tenant-fallback", "/index.html", "--tenant-fallback-except", "/assets/", "--tenant-fallback-except",
+                                                   "/.well-known/", "--tenant-cache", "no-cache", "--tenant-referrer-policy", "no-referrer",
+                                                   "--tenant-content-security-policy", "default-src 'self'"})))
+                         .tenant;
+  EXPECT_EQ(asked.fallback, "/index.html");
+  EXPECT_EQ(asked.fallback_except, (std::vector<std::string>{"/.well-known/", "/assets/"}));
+  EXPECT_EQ(asked.cache, names::CachePolicy{.no_cache = true});
+  EXPECT_EQ(asked.headers, (std::vector<names::TenantHeader>{{"content-security-policy", "default-src 'self'"}, {"referrer-policy", "no-referrer"}}));
+  EXPECT_THROW((void)new_tenant(read(a_tenant_and({"--tenant-fallback-except", "/assets/"}))), config::ConfigError);
+}
+
+TEST(NodeSettings, AChangeIsWhatIsNamedAndNothingElse) {
+  const auto asked = tenant_change(read({"--tenant-id", "acme", "--tenant-content-security-policy", "default-src 'self'"}));
+  EXPECT_EQ(asked.id, "acme");
+  names::TenantChange expected;
+  expected.headers = {{"content-security-policy", "default-src 'self'"}};
+  EXPECT_EQ(asked.change, expected);
+}
+
+// "Response headers by name": tenant.headers, a list of `Name: value`, each from a repeated flag
+// whole, a name in any case kept in lower case, sorted beside the ten's own settings.
+TEST(NodeSettings, ATenantMayBeGivenHeadersByName) {
+  const auto asked = new_tenant(read(a_tenant_and({"--tenant-headers", "X-Robots-Tag: noindex, nofollow", "--tenant-headers", "Link:</a.css>; rel=preload",
+                                                   "--tenant-referrer-policy", "no-referrer"})))
+                         .tenant;
+  EXPECT_EQ(asked.headers,
+            (std::vector<names::TenantHeader>{{"link", "</a.css>; rel=preload"}, {"referrer-policy", "no-referrer"}, {"x-robots-tag", "noindex, nofollow"}}));
+  const auto change = tenant_change(read({"--tenant-id", "acme", "--tenant-headers", "x-robots-tag:", "--tenant-headers", "NEL: {}"}));
+  names::TenantChange expected;
+  expected.headers = {{"nel", "{}"}, {"x-robots-tag", ""}};
+  EXPECT_EQ(change.change, expected) << "a name alone takes the header away";
+}
+
+// A list split on commas would cut a value in two: tenant.headers is no variable.
+TEST(NodeSettings, HeadersByNameAreNoVariable) {
+  EXPECT_THROW((void)tenant_change(read({"--tenant-id", "acme"}, FakeEnvironment({{"AONBHARR_TENANT_HEADERS", "x-robots-tag: noindex"}}))), config::ConfigError)
+      << "a change of nothing";
+}
+
+// "An empty value clears it": told from a setting not given, whichever layer gives it.
+TEST(NodeSettings, AnEmptyValueIsAChangeThatClears) {
+  names::TenantChange expected;
+  expected.fallback = "";
+  expected.fallback_except.emplace();
+  expected.cache = names::CachePolicy{};
+  expected.headers = {{"referrer-policy", ""}};
+  EXPECT_EQ(tenant_change(
+                read({"--tenant-id", "acme", "--tenant-fallback", "", "--tenant-fallback-except", "", "--tenant-cache", "", "--tenant-referrer-policy", ""}))
+                .change,
+            expected);
+  names::TenantChange one;
+  one.headers = {{"referrer-policy", ""}};
+  EXPECT_EQ(tenant_change(read({"--tenant-id", "acme", "--tenant-referrer-policy="})).change, one);
+  EXPECT_EQ(tenant_change(read({"--tenant-id", "acme"}, FakeEnvironment({{"AONBHARR_TENANT_REFERRER_POLICY", ""}}))).change, one);
+}
+
+TEST(NodeSettings, AChangeThatCannotBeUsedIsRefusedByKey) {
+  const std::vector<std::pair<std::string, std::vector<std::string>>> cases{
+      {"nothing", {}},
+      {"tenant.hosts", {"--tenant-hosts", "acme.org"}},
+      {"tenant.entries_max", {"--tenant-entries-max", "5"}},
+      {"tenant.upload_max", {"--tenant-upload-max", "5"}},
+      {"tenant.key", {"--tenant-key", "ci"}},
+      {"tenant.fallback", {"--tenant-fallback", "index.html"}},
+      {"tenant.fallback_except", {"--tenant-fallback-except", "assets"}},
+      {"tenant.fallback_except", {"--tenant-fallback", "", "--tenant-fallback-except", "/assets/"}},
+      {"tenant.cache", {"--tenant-cache", "public"}},
+      {"tenant.x_content_type_options", {"--tenant-x-content-type-options", "sniff"}},
+      {"tenant.content_security_policy", {"--tenant-content-security-policy", std::string(names::tenant_max_bytes + 1, 'a')}},
+      {"tenant.headers", {"--tenant-headers", "x-robots-tag"}},
+      {"tenant.headers", {"--tenant-headers", ": a"}},
+      {"tenant.headers", {"--tenant-headers", "x robots: a"}},
+      {"tenant.headers", {"--tenant-headers", "Set-Cookie: a=b"}},
+      {"tenant.headers", {"--tenant-headers", "x-a: a\tb"}},
+      {"tenant.headers", {"--tenant-headers", "x-a: a", "--tenant-headers", "X-A: b"}},
+      {"tenant.headers", {"--tenant-headers", "Referrer-Policy: no-referrer", "--tenant-referrer-policy", "no-referrer"}},
+  };
+  for (const auto& [key, more] : cases) {
+    std::vector<std::string> arguments{"--tenant-id", "acme"};
+    arguments.insert(arguments.end(), more.begin(), more.end());
+    try {
+      (void)tenant_change(read(arguments));
+      ADD_FAILURE() << key << " taken";
+    } catch (const config::ConfigError& error) {
+      EXPECT_NE(std::string(error.what()).find(key), std::string::npos) << error.what();
+    }
+  }
+  EXPECT_THROW((void)tenant_change(read({"--tenant-fallback", "/index.html"})), config::ConfigError);
+  EXPECT_THROW((void)tenant_change(read({"--tenant-id", "../acme", "--tenant-fallback", "/index.html"})), config::ConfigError);
 }
 
 }  // namespace

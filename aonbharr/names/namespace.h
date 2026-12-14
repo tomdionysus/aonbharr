@@ -105,11 +105,19 @@ enum class WriteOutcome : uint8_t {
   unfinished,   // the commit did not finish by the deadline and may yet land: `why`
 };
 
+// What a put found at its path, and its commit was conditioned on: a version, a removed path's
+// included, or none when nothing was ever written there.
+struct PathBase {
+  std::optional<dagda::heads::RegisterVersion> version;
+  bool live = false;  // the path held a value
+};
+
 struct PathWrite {
   WriteOutcome outcome = WriteOutcome::unavailable;
   dagda::heads::RegisterVersion version;
   dagda::MutationEvidence evidence;  // the commit's, when one was begun
   bool replaced = false;             // of a put committed: the path held a value before it
+  std::optional<PathBase> base;      // of a put whose path was read
   std::string why;
 };
 
@@ -148,13 +156,19 @@ class Namespace {
   // thread; waits on nothing.
   void stop();
 
-  // What a GET or HEAD of `path`, in normal form, finds, by the index rule (plan_read). Any thread;
-  // waits on nothing.
+  // What a GET or HEAD of `path`, in normal form, finds, by the index rule and then the
+  // tenant's fallback (plan_read). Any thread; waits on nothing.
   void lookup(const std::string& tenant, const std::string& path, boost::asio::any_io_executor executor, std::function<void(Lookup)> done);
   // Writes `entry` at `path`, in normal form, naming its objects, which the caller keeps claimed
   // until this answers committed. Throws BadEntry for an entry that cannot be stored or whose ids
   // are not Dagda's. Any thread; waits on nothing.
-  void put(const std::string& tenant, const std::string& path, const Entry& entry, boost::asio::any_io_executor executor, std::function<void(PathWrite)> done);
+  //
+  // The commit is conditioned on what the path was read to hold. Another's write between the two is
+  // read again, a bounded number of times, and then answered unavailable. `base` is for putting the
+  // same entry again after an answer of unfinished, and is the one that answer gave: the path holding
+  // this upload's own record is committed, and anything else but the base is unavailable.
+  void put(const std::string& tenant, const std::string& path, const Entry& entry, std::optional<PathBase> base, boost::asio::any_io_executor executor,
+           std::function<void(PathWrite)> done);
   // Removes what `path` holds. Any thread; waits on nothing.
   void remove(const std::string& tenant, const std::string& path, boost::asio::any_io_executor executor, std::function<void(PathWrite)> done);
   // One page of the live paths under `prefix`, in key order, from a cursor a page before it gave.

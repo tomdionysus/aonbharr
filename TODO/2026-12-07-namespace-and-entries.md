@@ -61,8 +61,8 @@ RFC 9110 4.2.3):
 - Refused (400): a NUL or control byte, decoded or not; an escape that is
   not two hex digits; a raw character a path may not carry, or a raw
   non-ASCII byte; an empty segment (`//`); a `..` above the root; an input
-  over three times the bound, or a path over 4096 bytes in normal form
-  (well under Dagda's 8192). The query is not part of the key.
+  over three times the bound, or a path over 8192 bytes in normal form
+  (Dagda's tree key, "The bounds, by the capability principle"). The query is not part of the key.
 - Case is kept: `/A` and `/a` are two paths, as on any HTTP server.
 - `/docs/` and `/docs` are two keys. How a path ending in `/` is served is
   the index rule under "Reads, writes and bounds".
@@ -70,7 +70,7 @@ RFC 9110 4.2.3):
 The normaliser is a parser of untrusted input: bounded, a table test
 from RFC 3986's examples, and a fuzz target.
 
-## The entry, format 1
+## The entry, format 2
 
 Encoded with Dannan's `net::Writer` and read with `net::Reader` (bounded
 strings, `finish()` refusing trailing bytes), as Dagda's own registers
@@ -79,7 +79,7 @@ are. The value is at most about 1 KiB; the decoder refuses anything over
 
 | Field | Encoding | Meaning |
 |---|---|---|
-| format | u8 = 1 | Any other value is refused. |
+| format | u8 = 2 | Any other value is refused. |
 | kind | u8 | 1: one object. 2: a large object (G1), refused until G1 lands. |
 | content | bytes, 32 or 48 | The Dagda object id (or G1's root); also the register's only ref, or first of two. |
 | length | u64 | The representation's length in bytes. |
@@ -90,6 +90,10 @@ are. The value is at most about 1 KiB; the decoder refuses anything over
 | cache | u8 flags, u32 | Flags: 0x01 inherit the tenant's (alone, nothing else set), 0x02 `no-store`, 0x04 `no-cache`, 0x08 `immutable`, 0x10 `max-age` given; any other bit refused. Then `max-age` seconds, 0 when not given. |
 | gzip | u8 0 or 1; then bytes, u64, raw 32 | A stored gzip representation (spec 5.2, 5.3): object id (the content id's width), length, SHA-256; its id the second ref. Absent in Step 2. |
 | principal | string, 1 to 255 | Who uploaded it, for the access log and Status; visible ASCII only. |
+| upload | raw 16 | The upload that wrote it, drawn at random for each; never all zero. What tells an upload's own record from another's of equal content. |
+
+Format 1 had no upload id and is refused: no entry exists outside the
+tests.
 
 Each entry has exactly one encoding: `encode()` refuses what `decode()`
 would, and the fuzz target checks that whatever decodes re-encodes to the
@@ -106,6 +110,18 @@ same bytes.
 - The codec is plain code in `aonbharr/names/` (one namespace per
   directory): `encode(const Entry&)` and `decode(span)` with a table test
   of the byte layout, round trips, every refusal, and a fuzz target.
+
+**Writes.** A put is committed on condition that its path is still at the
+version the namespace read, or still holds nothing. Where another's write
+came first, the path is read again and the put tried again, at most 3 times,
+and then refused as unavailable (503) with nothing written. So what a put
+answers, a new path or one replaced, and the tenant's count of paths are
+those of the commit that was made, not of a read before it. A DELETE carries
+no condition: it says that the path shall hold nothing, whatever it held.
+
+The condition is judged on the node's own view, so the bound on a tenant's
+paths is exact for the puts of one node and approximate across nodes: puts
+made on several nodes at once may pass it by as many as were under way.
 
 ## The tenant record, format 1
 
@@ -180,10 +196,12 @@ checks it.
     times, whatever its `why`: 0.8.2 has no typed reason (Dagda plans
     one), and text is never matched. Writing the same bytes twice is
     harmless. When `mutation.stopped` is true, or we are stopping, give up.
-  - Dagda suggests a condition on the put, so that a retry can tell that
-    the first landed. Not taken: writes are last writer wins, the retry
-    puts the same entry, and the upload is unanswered until one finishes,
-    so a later stamp for it is as right as the first.
+  - A commit that did not finish may have landed all the same, so the
+    second try carries the condition of the first: the version the path
+    held when the first was judged, or none. Where the path has changed
+    since, nothing is written. The upload is answered as made only if the
+    record found carries its own upload id; equal content is not enough.
+    Anything else found, a DELETE included, is a 503 and stays as it is.
   - A commit may be accepted with fewer copies than the write named, when
     a holder has gone down since; repair restores them. The answer gives
     the write's evidence as the write's, not as a count at the commit.
@@ -239,8 +257,8 @@ checks it.
   `Expect: 100-continue` never sends it.
   - In order: the Host and path as for a GET; the key; a conditional field
     (501, Decisions); `Content-Range` (400, RFC 9110 9.3.4);
-    `Content-Encoding`, which an entry cannot record (415); no
-    `Content-Length` (411); a length past the tenant's upload max or one
+    `Content-Encoding`, which an entry cannot record (415); neither
+    `Content-Length` nor a body sent in chunks (411), or both (400); a length past the tenant's upload max or one
     extent (413); a bad digest field or media type (400); the tenant's
     space not writable yet (503) or at its bound with the path new (507);
     then the spool's own refusals.
@@ -259,7 +277,7 @@ checks it.
     (law 4). The uploads behind them wait in order, on disk and within the
     spool's bounds, and one that waited past its deadline is a 503.
   - The answer is 201 for a new path and 200 for one replaced, which the
-    namespace's put reports as it reads the path first, with the ETag
+    namespace's put reports as its commit found the path, with the ETag
     and a JSON body: path, length, SHA-256, the entry's version, and the
     copies the write reports.
 - **Delete**: a remove of the key; its evidence is the answer, a 200 whether
@@ -319,11 +337,10 @@ each new set of tenants.
   while it retries, and a WARN is logged on the first failure of a run
   and INFO on recovery.
 - **Bounds** (law 4, discipline 5). Pages of `page_operations` (256)
-  keys. At most `tenants_max` (1000) records: a load or catch-up that
-  would pass it is abandoned, the earlier snapshot kept, the state "over
+  keys. At most `tenants.bytes` (256 MiB, an operator setting) of keys and
+  values, and no count of tenants: a load or catch-up that would pass it is abandoned, the earlier snapshot kept, the state "over
   its bound" logged ERROR, and the next notice tries again; no timer,
-  since only a change to the records can cure it. A record is at most
-  16 KiB, so the bound holds the set to 16 MiB at worst.
+  since only a change to the records can cure it.
 - **Lifecycle.** The root starts it once the store is open and stops it
   before the store stops: `stop()` withdraws the watch, cancels a pending
   retry, and drops any completion still to come. It never stops the
@@ -462,6 +479,20 @@ and the spool is in the root; the servers and the log are not.
   degraded; its uploads are answered by the bounds.
 - **`aonbharr.serve`** goes ready when the listeners are up, and is what
   holds the node not ready today.
+- **Status**: what each part's observer is told is also published on the
+  node's `status::Surface`, by three functions that keep nothing
+  (`node/status`), at each change; nothing polls. Reading it is Step 4's.
+  - `aonbharr.tenants.*`: the loader's phase, its failures in a row and why;
+    of the snapshot in force, its generation, how many tenants are loaded,
+    refused and in conflict over a host, with the first few refused and the
+    first few conflicts named (the host and both tenants).
+  - `aonbharr.paths.*`: how many tenants are followed, readable, writable and
+    retrying, their live paths in all, and the first that cannot be read and
+    why.
+  - `aonbharr.uploads.*`: whether uploads are taken, and why not.
+  - No key is made from a tenant's id, so that the surface stays bounded
+    whatever the tenants (law 4). How full the spool is has no event to
+    publish it at, and waits for Step 4, which can ask for it when read.
 - **Drain**, in order: Dannan's program helper marks the node draining; the
   files server stops accepting; the uploads stop at once after it, so each
   upload not yet acknowledged is answered 503 (spec 5.9) and not cut off,
@@ -514,16 +545,23 @@ run as root on a node writes a tenant and prints its upload key once.
   poll. Each name must be a tenant id and each file at most
   `tenant_max_bytes` and one format 1 record (`decode_tenant()`, already
   fuzzed); any other is left where it is and logged WARN, by name only.
-- **It creates and never replaces.** A tenant whose register holds a record
-  is left alone, and the file with it, logged WARN. Two nodes given the same
-  new id at once are not told apart (last writer wins, as for every
-  register), so one id is added on one node. Editing waits for Step 4.
-- **The file goes only once the write has committed**, which is once this
-  node holds it: the file was on this node alone, so nothing is lost by it,
-  and the peers are owed the register as any other. So a crash or an
-  unfinished write leaves it to be taken up again; writing the same record
-  twice is harmless. A failed write is retried by the one work-item policy,
-  1 s to 60 s apart.
+- **It creates and never replaces, and needs every member** (2026-12-11).
+  It takes the lease for changes, then asks every member of the agreed roster
+  what it holds of the id ("Changing a tenant"). It writes only when all answer
+  and none holds a record; otherwise nothing is written and the file waits,
+  one log line naming who did not answer. It never keeps the node from starting
+  or from serving the tenants it has. The lease only puts two nodes' writes in
+  order; the members' answers, before the write and after it, are what
+  protects.
+- **An id is never used again.** Retiring a tenant empties its record and never
+  removes it, and the record stays for good. A file for an id that has one, in
+  use or retired, changes nothing and is left, logged WARN.
+- **The file goes only once every member holds the record**, and only then is
+  the tenant said to be added. Until then the log says that it is not known and
+  names who did not say; the file is taken up again by the one work-item
+  policy, 1 s to 60 s apart. Writing the same record twice is harmless.
+- The limit is Dannan's: a node first started during a split knows only the
+  members it has met. Join a node to a whole cluster.
 - The loader then sees the register move, as for any other change: nothing
   else tells it.
 - **A file whose removal failed** is told from a second request for the same
@@ -534,6 +572,195 @@ run as root on a node writes a tenant and prints its upload key once.
   `tenant.upload_max`, and `tenant.key`, the key's id, `first` unless given.
   The two bounds have no default: a bound of nothing refuses every upload,
   and no record can be edited until Step 4.
+
+## A single-page app: fallback, headers, caching
+
+Designed and built 2026-12-11. The first user is an admin console of static
+files. Tom decided what each part does ("Decided by Tom (2026-12-11)"); the
+coordinator accepted the formats with five changes, which are in the text.
+
+**The tenant record, format 2.** Format 1 with the fields below after `index`,
+before the upload keys; still at most 16 KiB, and one encoding for each
+record. Format 1 is then refused: no tenant exists outside the tests.
+
+| Field | Encoding | Meaning |
+|---|---|---|
+| fallback | string, at most the longest path | The file that answers for a path with no entry: a path in normal form, not ending in `/`. Empty, the default: none. |
+| fallback except | u16 count, strings at most 1024 | Path prefixes the fallback leaves at 404, in normal form, ascending, without repeats; matched as a scope is. None unless there is a fallback. |
+| headers | u8 count; each: u8 name, string 1 to 4096 | Security headers, by code, ascending, without repeats. An unknown code is refused, and so are names and values past 8 KiB together. |
+
+The entry is not changed by these.
+
+**The fallback** comes last in a lookup:
+
+- The path itself, then the index rule (its 301 included), then, if neither
+  found anything and no excepted prefix covers the path, the fallback. It is
+  answered with 200 at the address asked for, with the fallback entry's own
+  type, ETag, caching and access. All of it is within the lookup's one
+  deadline of 10 s.
+- The fallback's own path holding nothing is a 404: a tenant may name a file
+  before it is uploaded. No fallback is taken for a register that cannot be
+  read (500) or a lookup not answered (503), which would hide a fault behind
+  a page.
+- GET and HEAD only. `/assets/` as an exception covers all beneath it, so a
+  missing script is a 404 and not a page of HTML.
+
+**The headers** are a fixed list: 1 Content-Security-Policy,
+2 Content-Security-Policy-Report-Only, 3 X-Content-Type-Options,
+4 Referrer-Policy, 5 Permissions-Policy, 6 X-Frame-Options,
+7 Strict-Transport-Security, 8 Cross-Origin-Opener-Policy,
+9 Cross-Origin-Embedder-Policy, 10 Cross-Origin-Resource-Policy.
+
+- A value is printable ASCII with no space at either end, so it can carry no
+  line end; X-Content-Type-Options is `nosniff` alone (its one value). What a
+  policy says is not checked: the browser is its judge.
+- The bound of 8 KiB is on all of them together, as `name: value` and its
+  line end. A proxy in front holds a whole response head in one buffer
+  (HAProxy's is 16 KiB unless set), and answers 502 for one past it.
+- They go on every answer Aonbharr makes once the Host has named the tenant:
+  the fallback, errors, redirects and uploads' answers included. The answers
+  Dannan's core makes itself (408, 431) are before that and carry none,
+  nor do the API's, whose routes name the tenant in the path.
+- CORS is not here: it comes from Dannan's HTTP core.
+
+**Cache-Control on an upload** fills the entry's policy, which has the room:
+
+- `no-store`, `no-cache`, `immutable` and `max-age` in seconds, read as RFC
+  9111 5.2 has it: names in any case, the fields of several lines joined,
+  `max-age` as a token or quoted. Without the field, or with nothing in it,
+  the entry inherits the tenant's policy as now.
+- Any other directive, one given twice, or a set the entry cannot hold is a
+  400 that names it: nothing is dropped in silence. `public` is refused too.
+  It matters only to a request with Authorization, so
+  `max-age=31536000, immutable` says the same for a file open to everyone.
+- A parser of untrusted bytes, so bounded and with a fuzz target.
+
+**Changing a tenant: `aonbharrd set-tenant`.** It is run, and refuses, as
+`add-tenant` does, and takes the same settings, which `add-tenant` gains as
+optional ones: `tenant.fallback`, `tenant.fallback_except`, `tenant.cache` (in
+Cache-Control's syntax) and one setting for each header. Hosts, bounds and
+keys still wait for Step 4.
+
+- Only what is named changes; an empty value clears it. Clearing the
+  fallback clears its exceptions, which a record may not have alone. So a new content
+  policy is one argument, and the rest need not be known.
+- The command cannot read the store, so it leaves a change and not a record:
+  `tenants.d/<id>.change`, a name no tenant id can have. Format 1: u8 format;
+  i64 when it was left, in seconds since the epoch; u8 count; each a u8 field
+  and its value in the record's encoding, ascending by field, without repeats.
+  Fields: 1 fallback, 2 its exceptions, 3 cache, 4 the base (u64 stamp and the
+  16-byte writer's id of the record the change was begun on; the daemon's, never
+  the command's), and 16 plus the header's code for a header, whose empty string
+  takes it away. A change of nothing, or of a base alone, is refused.
+  At most 16 KiB, decoded strictly, fuzzed. The command refuses what it can
+  see alone to be past a bound.
+- One change waits for a tenant. The command refuses, naming the file, while
+  one is there, and makes the final name exclusively, never by a rename that
+  would replace one. The daemon removes the file only if it still holds what
+  was applied, so a second change is never removed unread.
+- The command says the change is left for the daemon and is applied at a
+  reload, never that the tenant is changed. The journal has the result.
+- The daemon takes it up where it takes up the new tenants: once the tenants
+  can be read and on a reload, under a lease, so that changes on two nodes are
+  made one after the other. The whole record is written back, so an old base
+  would undo a peer's change and could bring back a withdrawn key; and a write
+  is finished when its writer alone holds it. So:
+  - every member of the agreed roster is asked what it holds (a read-only
+    question between our nodes: the record's version and digest and a digest of
+    the member's agreed roster, each member caught up with its peers first;
+    one that is not names the peers it lags, alive and ahead, which repair
+    brings it level with, or else those it did not hear from, which says
+    nothing of the data, and the log carries the names; answer format 2).
+    Unless all answer, agree on the roster and hold one record, nothing is
+    written, the log names who does not, and the file waits and is tried again;
+  - the version read goes into the file, synced, before the record is written,
+    on condition that it is still the one there;
+  - every member is asked again, and only when all hold the new record is the
+    tenant changed and the file removed. Until then the log says that it is not
+    known, and names who did not say;
+  - a change found begun is made again only to the version it was begun on. If
+    the record is another's by then and does not hold it, the file is left and
+    the fields that differ are named, never their values.
+- No such tenant, a record that cannot be read, or a result past a record's
+  size (`tenant_max_bytes`): the file is left and logged WARN, by name only.
+  A change applied is logged with
+  the names of the fields, never their values, and how long it had waited: one
+  left on a node that was down can land over newer settings. The guide says to
+  remove a file that is no longer wanted.
+- The limit: Dagda's condition on a register is per node until G3, and a lease
+  is lost by a holder not heard for ten minutes. One that stood still that long
+  between its read and its write, and writes before its node has heard of a
+  change made meanwhile, undoes it. So one change is made at a time.
+
+**Not in this**: switching a whole set of files at once. Until then the order
+is the uploader's: new assets, then the headers and configuration, then the
+fallback file; old assets go a day or more later. A browser's 304 waits for
+D3: until then `no-cache` fetches the file again, whole.
+
+**For the guide**: Strict-Transport-Security with `includeSubDomains` or
+`preload` binds every other site under the name, and browsers keep it; a proxy
+in front must not set the same headers again; `/.well-known/` is best left at
+404 beside `/assets/`.
+
+**Proofs**, each a test first: the fallback at a deep path, at one with a dot,
+with a query, at `/`; an excepted prefix; a fallback not there; the 301 before
+it; a fault not hidden; each header on each kind of answer; each refusal of
+each field; every Cache-Control directive, and its refusals; a change applied,
+repeated, refused, and one interrupted before its file is removed; headers
+past 8 KiB together refused by `encode()`, `decode_tenant()` and the command; a
+base that is behind its peers; a second change left while the first is
+applied; a change's age in the log.
+
+## Response headers by name
+
+Tom, 2026-12-13: keep the ten, and let a tenant add other response headers by
+name, with a refusal list for those that would break HTTP. This replaces the
+headers of record format 2 and the header fields of change format 1.
+
+**The tenant record, format 3.** Format 2 with the headers field changed;
+format 2 is then refused (no tenant exists outside the tests).
+
+| Field | Encoding | Meaning |
+|---|---|---|
+| headers | u16 count; each: string name 1 to 64, string value 1 to 4096 | Response headers by name, ascending by name, without repeats. Names and values past 8 KiB together are refused. |
+
+- A name is an RFC 9110 5.1 token in lower case (field names are compared
+  without case; HTTP/2 and 3 send them in lower case). The commands take any
+  case and store lower case.
+- The value rule is the one above: printable ASCII, no space at either end;
+  `x-content-type-options` is `nosniff` alone.
+- Refused, because HTTP, Aonbharr or Dannan answer for them, or because they
+  would change how the answer is framed, cached, validated, redirected or
+  authorised: `accept-ranges`, `age`, `allow`, `alt-svc`, `alt-used`,
+  `authorization`, `cache-control`, `connection`, `content-disposition`,
+  `content-encoding`, `content-language`, `content-length`,
+  `content-location`, `content-md5`, `content-range`, `content-type`,
+  `content-digest`, `cookie`, `date`, `digest`, `etag`, `expect`, `expires`,
+  `host`, `http2-settings`, `keep-alive`, `last-modified`, `location`,
+  `pragma`, `range`, `repr-digest`, `retry-after`, `server`, `set-cookie`,
+  `set-cookie2`, `te`, `trailer`, `transfer-encoding`, `upgrade`, `vary`,
+  `want-content-digest`, `want-digest`, `want-repr-digest`,
+  `www-authenticate`; and every name beginning `proxy-`,
+  `access-control-` (CORS is Dannan's) or `sec-`. Anything else is the
+  tenant's, and what it says is the browser's to judge.
+
+**The change, format 2.** Format 1 with the header fields replaced by one
+field, 16: u16 count; each a name and a value as in the record, ascending by
+name, without repeats; an empty value takes the header away. Fields past 16
+are refused, and so is format 1.
+
+**The commands** keep one setting for each of the ten (`tenant.<name>`, `_`
+for `-`) and gain `tenant.headers`: a list of `Name: value`, from YAML or the
+repeated flag `--tenant-headers`, never from a variable (a value may hold a
+comma or a space). `Name:` alone takes the header away in `set-tenant`. A
+name given twice, or both by its own setting and in the list, is refused.
+
+**Proofs**, each a test first: a name of any token carried and served; each
+refused name refused by `encode()`, `decode_tenant()`, the change and the
+command; upper case, a non-token byte and a 65-byte name refused; names out of
+order or repeated; the bound together; the change field round trips, takes a
+header away and refuses format 1; the list setting, its refusals and the
+clash with a header's own setting.
 
 ## Decided by Tom (2026-12-07)
 
@@ -549,3 +776,43 @@ run as root on a node writes a tenant and prints its upload key once.
    or app id; Lugh's path scopes `aonbharr:<action>:<tenant>/<prefix>`
    carry it as text Aonbharr checks (Lugh's recommendation, 2026-12-07,
    matching this note).
+
+## Decided by Tom (2026-12-11)
+
+1. **A fallback file for each tenant, with prefixes it leaves at 404**. It is
+   configurable: a tenant may have none.
+2. **Security headers are configured per tenant**, not per file.
+3. **An upload sets its file's caching with Cache-Control**; without it the
+   file takes the tenant's.
+4. **Switching a whole set of files comes later**, once the console is live.
+5. **A tenant is changed by an `aonbharrd` command**, as it is added, until
+   Step 4; never by an upload key.
+
+## The bounds, by the capability principle (2026-12-13)
+
+Tom's capability principle (`CLAUDE.md`) makes nginx the reference for
+files: a bound comes from the reference or from a protection it lacks, never
+from our internals. The bounds earlier in this note that came from neither
+are replaced as below; where a table above still gives the earlier figure,
+this section wins.
+
+| Bound | Was | Now | The reference's equivalent |
+|---|---|---|---|
+| A path in normal form | 4096 | Dagda's tree key bound (`path_max_bytes` is `TreeLimits{}.key_max_bytes`, 8192 today), following it | none: Dagda's own bound; a request's target is bound as nginx bounds it, below |
+| An index name, a fallback exception, a key's scope | 255, 1024, 1024 | a path's | nginx: none of its own |
+| A header's name and value | 64 and 4096, 8 KiB together | only the record's | nginx `add_header`: none; a proxy's head buffer is the operator's |
+| The tenant record, the change, the entry | 16 KiB, 16 KiB, a few KiB | one register value (`RegisterMap::value_max_bytes`) | none: Dagda's own bound |
+| The entry's text fields | 4096 | one register value, with the rest of the entry | none: Dagda's own bound; what an upload reads is bound as nginx bounds a line, below |
+| A request's target, and Cache-Control, a digest field and Content-Type read | 4096, a path's | `http.header_line_bytes`, 8 KiB by default, never past Dagda's tree key bound: past it 414 for the target, 400 for a field | nginx `large_client_header_buffers`: one line in 8 KiB by default, the operator's to set |
+| The tenants loaded | 1000 records | `tenants.bytes`, 256 MiB, at least one record | none: a protection, set by the operator |
+| An upload's length | `Content-Length` only (411 otherwise) | also sent in chunks (RFC 9112 7.1), up to the tenant's upload max and one extent | nginx takes chunked request bodies, bounded by `client_max_body_size` |
+
+The line bound applies only where Aonbharr stores or keys what it reads; other
+fields are bound by Dannan's head alone, as accepting more than nginx is no
+gap. It cannot pass Dagda's tree key bound, since a target's path is a key:
+the start is refused, naming both, until Dagda lifts it.
+
+A body sent in chunks is admitted to the spool for the most it may be, its
+length unknown until its last chunk; finished, it keeps only what it holds and
+gives the rest back. Past the most it is refused 413 once that much has come.
+
