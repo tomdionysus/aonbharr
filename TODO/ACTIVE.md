@@ -55,24 +55,38 @@ and `classical_key` (ECDSA only), served only to clients that need it under
 the relaxation `ClassicalTls::certificate`, counted in
 `ListenerCounters::classical_certificates`; node settings
 `<name>.tls.classical_certificate` and `.classical_key`. `feature/listeners`
-designs against it; it still waits on Dagda 2b.
+designs against it. Dannan develop `44b496af` adds the HTTP handler guard (a
+throwing handler logged ERROR, counted, 500 if nothing was answered) and
+request heads of 64 KiB and 256 fields; `header_bytes` 32 KiB stays our
+setting until we are on 0.16.0. Dannan's D3 note (`a24b7c82`, body source,
+`Exchange::serve`) is reviewed: four points sent to the coordinator
+(2026-12-14): a status other than 200 for error pages and fallbacks, Vary and
+Content-Encoding kept on 304, Retry-After on a source's 503, and a deadline
+on a source read.
 
 Waiting on Dagda, in its order (no dates; it reports each step):
 
 1. its commit 3;
-2. its develop commit on Dannan 0.15.0, named to us: built read-only into
-   `/home/tom/aonbharr/build-dev/prefix` on venus, where the Dannan 0.15.0
-   debs are unpacked (nothing installed system-wide, never shipped; Tom,
-   "Build dev Dagda now"). Then the listeners, below;
+2. landed (the coordinator, 2026-12-14): Dagda develop `021e87b3` on Dannan
+   0.15.0, gate 1405 of 1476, none failed; deadlines handed to a Dannan wait
+   come from the node's `TimeSource`, and its fixtures take one root,
+   `dagda::test::TestPorts`. Next here: build it read-only into
+   `/home/tom/aonbharr/build-dev/prefix` on venus, beside the unpacked Dannan
+   0.15.0 debs (nothing installed system-wide, never shipped; Tom, "Build dev
+   Dagda now"), start the listeners (below), and run the four cases once on
+   it for Dagda;
 3. the mend for the four cases, which stay red, never retried, never
    relaxed: `ATenantIsNotAddedWhileItsNodeIsCutOff`,
    `AChangeIsMadeToWhatThePeersHold`,
    `AnIdRetiredWhileItsMemberWasDownIsNotAddedAgain`,
    `NamesTenantIntakeOfThree.AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`;
-   then they run once. dagda-ee has the cause from one instrumented run of
-   ours (2026-12-13; details held, not pushed, until Dagda publishes it) and
-   writes the forced test and the mend; nothing owed until it lands;
-4. the rest of 0.9.0 (wrap/2, DurableStore v2, the v20 layout prepare, the
+   then they run once. dagda-ee's forced test passes on 0.8.5 and develop;
+   sent (2026-12-14) what ours has that it lacks: node 0's witness reads
+   caught_up and the register after the heal, before the lease and the
+   write. Dagda forces that order next;
+4. `RegisterOptions::majority`, in 0.9.0 (Decisions);
+5. G10, ordered reads over a space's values, after 0.9.0;
+6. the rest of 0.9.0 (wrap/2, DurableStore v2, the v20 layout prepare, the
    remaining post-quantum work). The prepare brings
    `register_migration_consumer(name)` and `migration_done(name)`; the
    namespace and tenant spaces are ours, and what it asks of us comes with
@@ -192,6 +206,16 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
 
 ## Decisions
 
+- **A directory is sorted on another field by an index of Dagda's** (Tom,
+  2026-12-14): not a scan of the whole directory per page, and not path
+  order only. Asked of Dagda as G10; until it lands, a sort on any field
+  but `path` is `400 invalid`. Filtering and `q` go on in path order, a
+  bounded stretch per request, a page short or empty with `next` still
+  given.
+- **Every write acknowledged to a client waits for a majority** (the
+  coordinator, 2026-12-14, on Dagda's finding): Dagda 0.9.0's
+  `RegisterOptions::majority` on the names tree and the tenant registers;
+  a commit short of it is not acknowledged.
 - **The header-line bound is one setting, applied where we store or key**
   (the coordinator, 2026-12-13, rule 3): `http.header_line_bytes`, nginx's
   8 KiB by default, refused past Dagda's tree key bound and following it when
