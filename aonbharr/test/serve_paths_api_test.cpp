@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "aonbharr/names/path.h"
+#include "aonbharr/serve/listing_query.h"
 #include "aonbharr/serve/paths_api.h"
 #include "aonbharr/test/fixtures/keys.h"
 #include "aonbharr/test/fixtures/serving.h"
@@ -171,7 +172,7 @@ TEST(ServePathsApi, APageAtATimeUntilThereIsNoNext) {
     all.insert(all.end(), some.begin(), some.end());
     const auto whole = object_of(got);
     if (!whole.contains("next")) break;
-    after = "&after=" + text_at(whole, "next");
+    after = "&cursor=" + text_at(whole, "next");
   }
   EXPECT_EQ(all, (std::vector<std::string>{"/d/1", "/d/2", "/d/4", "/d/5"}));
 }
@@ -179,26 +180,30 @@ TEST(ServePathsApi, APageAtATimeUntilThereIsNoNext) {
 TEST(ServePathsApi, RefusesAQueryItDoesNotUnderstand) {
   Operating serving;
   ASSERT_SERVES(serving, "acme");
-  const auto cursor = [](const std::string& key) {
-    return dannan::encoding::base64url(std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(key.data()), key.size()));
+  // A cursor as the listing gives one: of a place, under the directory it was read in.
+  const auto cursor = [](const std::string& under, const std::string& place) {
+    ListingQuery asked;
+    asked.under = under;
+    return listing_cursor(asked, place);
   };
   for (const std::string& query : {
-           std::string("?under=/a"),                                    // not a directory
-           std::string("?under="),                                      // no path
-           std::string("?under=a/"),                                    // no leading slash
-           std::string("?under=/../"),                                  // above the root
-           std::string("?under=/a//"),                                  // an empty segment
-           std::string("?under=/a/&under=/b/"),                         // twice
-           std::string("?undr=/a/"),                                    // not a name known
-           std::string("?after="),                                      // no cursor
-           std::string("?after=!!"),                                    // not base64url
-           "?under=/a/&after=" + cursor("/b/1"),                        // a place outside what is listed
-           "?after=" + cursor("/a/../b"),                               // not a key
-           "?after=" + cursor("/" + std::string(path_max_bytes, 'a')),  // longer than any key
+           std::string("?under=/a"),                                          // not a directory
+           std::string("?under="),                                            // no path
+           std::string("?under=a/"),                                          // no leading slash
+           std::string("?under=/../"),                                        // above the root
+           std::string("?under=/a//"),                                        // an empty segment
+           std::string("?under=/a/&under=/b/"),                               // twice
+           std::string("?undr=/a/"),                                          // not a name known
+           std::string("?cursor="),                                           // no cursor
+           std::string("?cursor=!!"),                                         // not base64url
+           "?under=/a/&cursor=" + cursor("/a/", "/b/1"),                      // a place outside what is listed
+           "?under=/b/&cursor=" + cursor("/a/", "/a/1"),                      // read under another directory
+           "?cursor=" + cursor("/", "/a/../b"),                               // not a key
+           "?cursor=" + cursor("/", "/" + std::string(path_max_bytes, 'a')),  // longer than any key
        }) {
     EXPECT_EQ(serving.list(acme + query).result_int(), 400u) << query.substr(0, 60);
   }
-  EXPECT_EQ(serving.list(acme + "?under=/a/&after=" + cursor("/a/1")).result_int(), 200u);
+  EXPECT_EQ(serving.list(acme + "?under=/a/&cursor=" + cursor("/a/", "/a/1")).result_int(), 200u);
 }
 
 TEST(ServePathsApi, ShowsAPathThatHoldsNoEntry) {

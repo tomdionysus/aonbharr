@@ -182,12 +182,12 @@ struct PathsApi::Core : std::enable_shared_from_this<Core> {
 
     const bool asking = unless_stopped([&] {
       names.list(tenant, query.under, {query.after}, executor,
-                 [self = shared_from_this(), exchange, tenant, under = query.under](names::Listing got) { self->listed(exchange, tenant, under, got); });
+                 [self = shared_from_this(), exchange, tenant, query](names::Listing got) { self->listed(exchange, tenant, query, got); });
     });
     if (!asking) try_again(*exchange, "the server is stopping");
   }
 
-  void listed(const ExchangePtr& exchange, const std::string& tenant, const std::string& under, const names::Listing& got) const {
+  void listed(const ExchangePtr& exchange, const std::string& tenant, const ListingQuery& query, const names::Listing& got) const {
     const bool whole = got.page.complete();
     // A page that stopped before its first key has no place to go on from.
     if (!got.finished || (!whole && !got.page.next.after)) {
@@ -197,8 +197,8 @@ struct PathsApi::Core : std::enable_shared_from_this<Core> {
     json::array paths;
     paths.reserve(got.page.items.size());
     for (const auto& item : got.page.items) paths.push_back(described(item));
-    json::object out{{"tenant", tenant}, {"under", under}, {"paths", std::move(paths)}};
-    if (!whole) out["next"] = listing_cursor(*got.page.next.after);
+    json::object out{{"tenant", tenant}, {"under", query.under}, {"paths", std::move(paths)}};
+    if (!whole) out["next"] = listing_cursor(query, *got.page.next.after);
 
     dannan::http::Response answer;
     answer.status = Status::ok;
