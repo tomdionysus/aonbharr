@@ -2,6 +2,31 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-14: handoff (session paused by Tom)
+
+State: `feature/listeners` pushed to both remotes; the working tree is
+clean; no claim held on the build cluster. The dev prefix on jupiter is
+Dagda develop `37e5d90f` on Dannan 0.15.0, and the release build in
+`/home/tom/aonbharr/aonbharr/build-dev/release` is current with the branch.
+Gates today, once each: full suite 385 of 385; dashboard `tsc` clean, vitest
+28 of 28, build green; `ServeAdminApi` 24 of 24; `ci.sh check` 0.
+
+Resume with `TODO/ACTIVE.md`, "Next, in order": `stand_down` first, then
+`build/try-node.sh`, the README and `LLMS.yaml` corrections, and the
+classical certificate settings once Dannan carries `aa420c14`. Read
+`tir-admin-ui` 0.1.7's list screens for the Tenants screen's move to `q`.
+
+Waiting: Dannan 0.16.0 (the admin kit: manifest, CORS, whoami, cluster
+accepting cursor and limit, the credential check; register forwarding);
+Dagda 0.9.0 (majority, G10, the tree key bound), then the pin, the full
+gate, LLMS rationalised, the merge into develop, the Macha node, and 0.1.0
+only on the coordinator's yes. Tir Admin waits on the packaged listeners and
+the served manifest, told both wait on those releases.
+
+Held: the coordinator's 2026-12-11 hold on a Dagda matter stands, lifted
+2026-12-14 for version numbers only; ask the coordinator before writing
+about it.
+
 ## 2026-12-14: the dashboard on tir-admin-ui 0.1.7
 
 The dashboard moved from `tir-admin-ui` 0.1.6 to 0.1.7 and takes the

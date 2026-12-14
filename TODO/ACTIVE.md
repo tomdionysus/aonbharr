@@ -9,11 +9,12 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 ## Resume here
 
 Tom, directly (2026-12-13): carry on autonomously, commit and push as
-required, ask interactively. `develop` (`4ebaf0b`) waits for Dagda's mend
-before the merge. `feature/single-page-app` (`e876408`) is pushed to both
-remotes; `feature/listeners` is pushed to `0ff3d04` and carries
-record commits since. The history was moved to Tom's address on
-2026-12-14 (`COMPLETED.md`).
+required, ask interactively. Session paused by Tom on 2026-12-14; the
+handoff is at the top of `COMPLETED.md`. `develop` (`4ebaf0b`) waits for
+Dagda 0.9.0 before the merge (Tom: "Wait for Dagda"). `feature/single-page-app`
+(`e876408`) and `feature/listeners` are pushed to both remotes; nothing is
+local only, and no cluster claim is held. The history was moved to Tom's
+address on 2026-12-14 (`COMPLETED.md`).
 
 Uploads write content at the tenant's durability, `durable` by default and
 never below `replicated`; only the names registers wait for Dagda 0.9.0's
@@ -31,6 +32,9 @@ If-Match, through `names::TenantIntake::request` (`b65cf62`), and the
 forced-order case of a request overtaken before its round (`a2d921a`).
 `ServeAdminApi`, `NodeSettings` and `NamesTenantIntakeRequest`: 63 of 63, the
 seven route cases seen red first.
+On Dagda develop `37e5d90f`, the full suite is 385 of 385, the five cut-off
+cases among them, and the dashboard is on `tir-admin-ui` 0.1.7, vitest 28 of
+28.
 
 Next, in order:
 
