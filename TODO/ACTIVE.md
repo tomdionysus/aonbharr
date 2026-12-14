@@ -34,8 +34,15 @@ jupiter, once each. The probe patches live only in
 `/home/tom/aonbharr/build-086/aonbharr-src`, with the originals beside them
 as `*.orig`; restore those before the pair.
 
-Next, in order: the rest of the listeners list (below); the pair when
-dagda-ee asks.
+`feature/listeners` is at `9705503`, pushed; the suite once there: 341
+passed, 5 failed, all Dagda's.
+
+Next, in order: the admin API behind the refuse-all check (read
+`../tir-admin/docs/admin-api.md` whole, then `aonbharr/admin/openapi.json`:
+nine routes under `/api/v1` on the operations server, a bearer check that
+refuses every request in the root and a scope-granting fake in tests;
+the listing there is item 2 below); then the rest of the listeners list
+(below); the pair when dagda-ee asks.
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
 last points (2026-12-14): a read past its deadline before the head is 503
@@ -44,13 +51,9 @@ with Retry-After, and `retry_after` and `read_deadline` sit in
 
 In progress, in order:
 
-1. **The capability gaps of ours, after 11 to 13** (11 to 13 are done:
-   `COMPLETED.md`): `uploads.writing_max` and `http.header_bytes` (32 KiB,
-   nginx's 4 by 8 KiB) are settings on `feature/listeners`, in hand.
-   `http.header_bytes` goes with the move to Dannan 0.16.0, whose default is
-   64 KiB and 256 headers (the coordinator, 2026-12-13). LLMS.yaml is
-   brought current and rationalised before any release (Tom's standing
-   order, relayed 2026-12-13).
+1. **LLMS.yaml** is brought current and rationalised before any release
+   (Tom's standing order, relayed 2026-12-13). The capability gaps of ours
+   (11 to 13, `writing_max`, `header_bytes`) are done: `COMPLETED.md`.
 2. **The daemon's listing in the common shape** (the dashboard's tests are
    done: `COMPLETED.md`). `GET /api/v1/tenants/{tenant}/paths` in
    `aonbharr/serve/paths_api.cpp` still answers the older shape (`after`,
@@ -92,23 +95,20 @@ Waiting on Dagda, in its order (no dates; it reports each step):
 
 1. its commit 3;
 2. landed (the coordinator, 2026-12-14): Dagda develop `021e87b3` on Dannan
-   0.15.0, gate 1405 of 1476, none failed; deadlines handed to a Dannan wait
-   come from the node's `TimeSource`, and its fixtures take one root,
-   `dagda::test::TestPorts`. In hand (2026-12-14): building it, from
-   `git archive 021e87b3`, into `/home/tom/aonbharr/build-dev/prefix/usr` on
-   jupiter (venus was full; the Dannan 0.15.0 debs unpacked beside it, and
-   the same on venus from before), nothing installed system-wide, never
-   shipped (Tom, "Build dev Dagda now"). Then the listeners (below) on
-   `feature/listeners`, and the four cases run once on it for Dagda;
+   0.15.0. Built from `git archive 021e87b3` into
+   `/home/tom/aonbharr/build-dev/prefix/usr` on jupiter, nothing installed
+   system-wide, never shipped (Tom, "Build dev Dagda now");
+   `feature/listeners` builds against it;
 3. the mend for the four cases, which stay red, never retried, never
-   relaxed: `ATenantIsNotAddedWhileItsNodeIsCutOff`,
+   relaxed (dagda-ee has both faults red in its own forced tests and sends
+   the revision for a fresh pair when mended):
+   `ATenantIsNotAddedWhileItsNodeIsCutOff`,
    `AChangeIsMadeToWhatThePeersHold`,
    `AnIdRetiredWhileItsMemberWasDownIsNotAddedAgain`,
    `NamesTenantIntakeOfThree.AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`;
-   then they run once. dagda-ee's forced test passes on 0.8.5 and develop;
-   sent (2026-12-14) what ours has that it lacks: node 0's witness reads
-   caught_up and the register after the heal, before the lease and the
-   write. Dagda forces that order next;
+   then they run once, with the cut-off witness case. The probe patches in
+   `/home/tom/aonbharr/build-086/aonbharr-src` are restored from `*.orig`
+   first;
 4. `RegisterOptions::majority`, in 0.9.0 (Decisions);
 5. G10, ordered reads over a space's values, after 0.9.0;
 6. the rest of 0.9.0 (wrap/2, DurableStore v2, the v20 layout prepare, the
@@ -129,19 +129,19 @@ and pushed: the repin, the suite's `TlsTuning`, loopback plain HTTP, the
 root building `Uploads` with ids from the suite's entropy, and the
 handshake tests (the group and ML-DSA-65 served; X25519, P-256, MLKEM768
 alone, TLS 1.2, no ML-DSA and an ECDSA certificate not), with the root's
-test of a missing operations certificate. In hand: `http.header_bytes`
-(32 KiB, never under the line; goes with Dannan 0.16.0) and
-`uploads.writing_max` as settings, and the root handing
-`http.header_line_bytes` to `Files` and `Uploads`, which it read and
-checked but never passed. Left, in order:
+test of a missing operations certificate; `http.header_bytes` and
+`uploads.writing_max` as settings, with the root handing
+`http.header_line_bytes` to `Files` and `Uploads` (`af57ba9`). Left, in
+order:
 
-- the classical certificate settings (Dannan `aa420c14`, the WebPKI ECDSA
-  relaxation), when Aonbharr moves to the Dannan that carries them;
 - the admin API behind a refuse-all check; `stand_down`, the operator's
   command for a dead member, showing which members have not done it;
 - `build/try-node.sh <aonbharrd> <scratch directory>` drives one member with
   `curl`; the README and `LLMS.yaml` (the post-quantum line, "no listener
-  serves files", "not used yet", "does not start yet") are corrected by it.
+  serves files", "not used yet", "does not start yet") are corrected by it;
+- the classical certificate settings (Dannan `aa420c14`, the WebPKI ECDSA
+  relaxation): not in Dannan 0.15.0, so they wait for the Dannan that
+  carries them.
 
 `feature/single-page-app` is merged in again whenever it moves.
 
@@ -178,8 +178,8 @@ reference is a static origin and cache as capable as nginx, RFC 9110 and
 - Waiting on Dannan (sent by the coordinator): whole entries only, with no ranges or conditionals (D1 to D3); no
   HTTP/2 (D8) or content coding; no access log (D13); browsers and D14 on
   0.16.0.
-- Ours, in hand: `writing_max` and Dannan's `header_bytes` from settings
-  (item 1).
+- Ours: `uploads.writing_max` and `http.header_bytes` are settings
+  (`http.header_bytes` goes with Dannan 0.16.0).
 - Dagda's, passed to dagda-ee by the coordinator: a path is a tree key of at most
   8192 bytes (`key_max_bytes`), which caps the header-line setting for paths.
 - The store needs its data directory to exist.
