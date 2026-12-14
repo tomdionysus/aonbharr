@@ -42,7 +42,7 @@ tree `/home/tom/aonbharr/build-086/aonbharr-src` carries the maintenance
 patch and the probe; restore it from `*.orig`, `m-intake-src.orig` and
 `m-witness-on.cpp` before another pair.
 
-In flight: dagda-ee asked (2026-12-14) for a pair on their 0.8.6
+In flight: dagda-ee asked (2026-12-14) for a pair on their
 candidate `0c8e95ba` against 0.8.5, the five cut-off cases, maintenance off
 then on, from a clean export of `feature/single-page-app` `0a016b5` in
 `/home/tom/aonbharr/build-086/spa-src` (script `pair-0c8.sh`, logs
@@ -78,8 +78,10 @@ the fuzz smoke, `ci.sh check` 0; the tenant suites 101 of 105, the four
 failures being the known Dagda cases); (2) the intake's `request()`, done at `99cf280`
 (`NamesTenantIntakeRequest` 11 of 11; untested still, and owed a forced-order
 case: a request's file refused in the round, `refuse`, is removed and
-answered); (3) the routes POST and PUT, tests first in
-`test/serve_admin_api_test.cpp`. The design: `AdminApi` takes a
+answered); (3) the routes POST and PUT, in progress: seven cases written in
+`test/serve_admin_api_test.cpp` (a fake intake, `send`, `settings_body`)
+and `admin_api.h` given `RequestWrite` and `body_bytes`, uncommitted and
+not yet seen red; next the root's binding, then red, then the routes. The design: `AdminApi` takes a
 `RequestWrite` function (`names::TenantIntake::request`'s shape; the root
 binds the intake, the test fakes it and answers each outcome), and
 `AdminOptions::body_bytes` (1 MiB, `admin.body_bytes`); the body is read
@@ -91,8 +93,9 @@ durable, `headers` an object of strings) into a `Tenant`; POST requires
 `not_found`; changed 412 `changed`; no If-Match 428
 `if_match_required`; refused or a bad body 400 `invalid`; busy 503
 `busy`, unavailable and unknown 503 `unavailable`, each with Retry-After.
-A PUT's `matches` compares If-Match with `tag_of(decode(record))`, a weak
-or `*` tag refused 412. The root sets `request_deadline` from
+A PUT's `matches` compares If-Match with `tag_of(decode(record))`
+strongly: a weak tag never matches, `*` matches any record there is
+(RFC 9110 13.1.1). The root sets `request_deadline` from
 `admin.write_deadline` (30 s), documented in the README; (4) one full suite run, then
 push; then the rest of the listeners list (below).
 
