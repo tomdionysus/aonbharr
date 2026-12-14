@@ -45,7 +45,7 @@ describe("The Overview", () => {
 	it("shows the node that answered, its checks, and the members of the cluster", async () => {
 		dashboard(fresh(), "/");
 		expect(await screen.findByText("42 s")).toBeTruthy();
-		expect((await row("listeners")).textContent).toContain("not serving yet");
+		expect((await screen.findByText("listeners")).closest("li")!.textContent).toContain("not serving yet");
 		for (const id of ["n2", "n3"]) expect(await screen.findByText(id)).toBeTruthy();
 		expect((await row("192.0.2.3:7400")).textContent).toContain("down");
 	});
