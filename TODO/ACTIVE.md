@@ -137,6 +137,15 @@ order:
 
 `feature/single-page-app` is merged in again whenever it moves.
 
+Dannan register forwarding is on its develop at `b5ea978a`, untagged, for
+0.16.0 (the coordinator, 2026-12-14): `Registers::apply(RegisterOp)` forwards
+set, clear, compare-and-set and forget from a node outside a slot's set; a
+set, clear or forget that meets silence answers unknown, so a safe retry is a
+compare-and-set; `agree::Unanswered` gains `refused` (an ABI change);
+`transact` from outside a part's set is refused until 0.17.0. Take it up at
+the next repin: check every switch over `Unanswered` and that no retry of an
+unknown set is blind.
+
 Dannan 0.16.0 also carries a public helper that logs an exception escaping
 an `io.run()` thread before terminate: take it up with the move to 0.16.0
 (the coordinator, 2026-12-13).
