@@ -40,8 +40,8 @@ passed, 5 failed, all Dagda's.
 Next, in order: the admin API, as its design note
 [`2026-12-14-admin-api.md`](2026-12-14-admin-api.md) says (only our own
 resources; `whoami`, `cluster`, `node` and CORS are Dannan 0.16.0's kit),
-tests first, starting with the check and the envelope, then the listing
-(item 2 below); then the rest of the listeners list (below); the pair when
+tests first. In progress: the listing's query parser is written, not yet
+built (the note's "The listing, decided" says what is done and next); then the rest of the listeners list (below); the pair when
 dagda-ee asks.
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
