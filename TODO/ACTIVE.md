@@ -1,21 +1,38 @@
 # Aonbharr - Active Work
 
-Last updated: 2026-12-13. `COMPLETED.md` is the record. The specification
+Last updated: 2026-12-14. `COMPLETED.md` is the record. The specification
 is [`2026-12-06-spec.md`](2026-12-06-spec.md); the asks of the other
 projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
 Tom, directly (2026-12-13): carry on autonomously, commit and push as
-required, ask interactively. The branch is `feature/single-page-app`, pushed
-to GitHub and the forge; `develop` (`134c430`) waits for Dagda's mend before
-the merge. Committed on the branch: the dashboard, the tenant change and the
-add, the Dagda 0.8.5 repin, response headers by name, the path put with
-the upload's second try (entry format 2), the capability fixes 11 to
-13 (record bounds, `tenants.bytes`, chunked uploads), and the witness
-naming whom a member lags or did not hear (`1949cbc`), and the header line
-as the operator's setting, `http.header_line_bytes`. Linked as installed packages:
-Dannan 0.14.2 and Dagda 0.8.5 (0.8.2 on `develop`).
+required, ask interactively. `develop` (`134c430`) waits for Dagda's mend
+before the merge. `feature/single-page-app` is pushed to GitHub and the
+forge, except its last records commit ("Note the development Dagda's
+build on jupiter"), which is pushed after the held-word scan. It holds the
+dashboard, the tenant change and add, the 0.8.5 repin, response headers by
+name, the path put (entry format 2), capability fixes 11 to 13, the witness,
+and `http.header_line_bytes`.
+
+**Now (2026-12-14), on `feature/listeners`:** `feature/single-page-app` is
+merged into it (`a771eac`, local). The repin to Dannan 0.15.0, the suite's
+`TlsTuning` and loopback plain HTTP are written and uncommitted (see "The
+listeners" below). A build is running on jupiter (background job; claim
+"main", 2 cores, to 05:02Z), against the dev prefix
+`/home/tom/aonbharr/build-dev/prefix/usr` (Dannan 0.15.0 debs, and Dagda
+develop 021e87b3 built from `git archive`, still 0.8.5), into
+`/home/tom/aonbharr/aonbharr/build-dev/release`, logs in
+`build-dev-{configure,build}.log` there. Next: fix the compile errors 0.15.0
+brings, run `build-dev/release/aonbharr_tests` once, read the relaxation's
+key from `aonbharrd --help` into `settings.h`, commit (code and records
+apart), push; then the four intake cases once on the dev Dagda, results to
+Dagda; then the rest of the listeners list.
+
+D3 (Dannan's body source) is settled with Aonbharr's four additions and two
+last points (2026-12-14): a read past its deadline before the head is 503
+with Retry-After, and `retry_after` and `read_deadline` sit in
+`ServeOptions`. Nothing more is owed on it.
 
 In progress, in order:
 
@@ -104,9 +121,15 @@ with the coordinator's fresh yes, naming the functionality.
 once they pass, none switched off), on the development Dagda. In hand
 (2026-12-14): `feature/single-page-app` merged into it (`a771eac`, local,
 conflicts in the root, settings.h, CMake and LLMS.yaml resolved, not yet
-built); next the repin to Dannan 0.15.0 and Dagda develop through
-`CMAKE_PREFIX_PATH=/home/tom/aonbharr/build-dev/prefix/usr` on jupiter,
-then the items below. `feature/single-page-app` is merged into it again
+built). Written and not yet built (2026-12-14): the repin (the root makes
+`StandardSuite`, `SystemWallClock` and `PosixFileSystem` and hands the suite
+to `run_node_program`; our OpenSSL lookup gone, the tests alone link it for
+their certificate fixture), the suite's `TlsTuning` passed into
+`listener_config`, and loopback plain HTTP (`loopback.plain`, tests in
+`node_listeners_test.cpp`). Built through
+`CMAKE_PREFIX_PATH=/home/tom/aonbharr/build-dev/prefix/usr` on jupiter
+(Dagda develop 021e87b3, still 0.8.5, so the pin stands), then the items
+below. `feature/single-page-app` is merged into it again
 whenever it moves:
 
 - the repin: the root builds `SteadyTimeSource` and `SystemWallClock` (the
@@ -339,7 +362,10 @@ routes is packaged or deployed before the kit.
   (HAProxy, which holds 443) may serve plain HTTP. Like every relaxation it is
   logged WARN on each start, and a setting refuses it. A listener on any other
   address stays post-quantum TLS only. It is built with the listeners on Dannan
-  0.15.0, not before. Until then the console's files are returned by HAProxy
+  0.15.0, not before. As written (2026-12-14): the relaxation `loopback.plain`,
+  the same for both listeners; a listener with no certificate on `127.0.0.0/8`
+  or `::1` serves plain HTTP; a host name, a wildcard or an IPv4-mapped
+  address is refused, since what a name resolves to is not known at the read. Until then the console's files are returned by HAProxy
   itself (Tom, in Tir Admin's session), and Tir Admin is told when the
   listeners are merged and packaged.
 - **Adding a tenant needs every member, as a change does** (the coordinator,
