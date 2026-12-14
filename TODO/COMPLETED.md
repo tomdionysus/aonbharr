@@ -2,6 +2,41 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## The admin API's listing, in the root; Dagda's pair (2026-12-14)
+
+On `feature/listeners`. `serve/admin_api.{h,cpp}` (`185c730`, pushed):
+`GET`/`HEAD /api/v1/tenants/{tenant}/paths` lists one directory a page,
+each subdirectory once, with `cursor`, `limit`, `sort` (path only; the rest
+refused, naming G10), `filter` and `q`, and `/api/v1/openapi.json` gives
+the document compiled in from `aonbharr/admin/openapi.json`. Every error is
+the contract's envelope, no-store. `ServeAdminApi`, 13 cases, restates
+ServePathsApi's 11: red against a stub, then 13 of 13 once. `5d0b4f6`: the
+root answers it on the operations listener, with `NoCaller` resolving no
+credential (401 to every request until the identity provider) and the
+operations server's own refusals in the envelope. `admin.page_max`
+(default 1000) and `admin.listing_visits` (default 100000) are settings,
+with `TheAdminListingsBoundsAreTheOperators`. Once on jupiter: NodeSettings,
+ServeAdminApi and the IoC check, 43 of 43. `ci.sh check` passes.
+`3808bdf` removes PathsApi and its 11 cases, all restated in ServeAdminApi.
+The suite went from 365 cases to 354, the drop being exactly those 11. The
+suite once at `3808bdf` on jupiter: 349 passed, 5 failed, all Dagda's (the
+four intake cases and the cut-off witness). Since the last full run (346):
+the 11 removed; ServeAdminApi's 13, ServeListingQuery's 5 and the settings
+case added.
+
+Dagda's pair for dagda-ee, run once each on jupiter: the four intake cases
+plus the cut-off witness case. With maintenance on:
+- 0.8.5: 4 of 5;
+- `80ecf737`: 4 of 5.
+On both, `AChangeIsMadeToWhatThePeersHold` fails and the rest pass. With
+maintenance off, `80ecf737` gives 2 of 5: the three heal cases need fault
+1, mended on develop only. The probe on 0.8.5 with maintenance on: the
+heads are converged at generation 4 on both nodes, and the intake made 279
+retries. The first failure was a lease release short of its majority;
+every later try was an acquire answered "lost: no holder", a fault of
+Dagda's lease, sent to dagda-ee. The logs are in
+`/home/tom/aonbharr/build-086` (`m-run-*.log`, `m-probe3-*.log`).
+
 ## The request head and uploads in memory as settings (2026-12-14)
 
 On `feature/listeners`. `http.header_bytes` (default 32768, nginx's four

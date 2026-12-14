@@ -23,31 +23,34 @@ that constructor, the branch builds only against the dev prefix
 The five failures left are Dagda's: the four intake cases, and
 `NamesTenantWitness.ANodeCutOffNamesThePeersItDidNotHear` on develop.
 
-**Dagda's two faults, both taken by dagda-ee (2026-12-14),** found by our
-probes on the candidate `788fb8d0`:
-- a lagging node learns a peer's newer head from the caught-up tracker and
-  never fetches it, because only a converged read does;
-- the tracker counts only Dannan's active roster as holders, so a node cut
-  off for longer than `dead_after` answers caught up with nothing compared.
-dagda-ee asked (2026-12-14) for the pair on Dagda's candidate `80ecf737`
-(the caught-up holders mend `7a81c994`): the four intake cases and the
-witness case once each, with `SimStoreOptions::maintenance = true` (the
-deployed configuration; SimStore's default is off), on jupiter, on plain
-0.8.5 (red expected) and on `80ecf737` (4 of 4 needed); then, if the claim
-has room, one run of `80ecf737` with maintenance off, for develop. Promised
-within a few hours. The probe patches live only in
-`/home/tom/aonbharr/build-086/aonbharr-src`, with the originals beside them
-as `*.orig`; restore those before the pair.
+**Dagda's faults, all with dagda-ee.** Fault 1 (a lagging node learns a
+peer's newer head from the caught-up tracker and never fetches it) is
+mended on Dagda develop only. The holders fault (a node cut off past
+`dead_after` answers caught up with nothing compared) is mended in
+`7a81c994`. The pair, run once each (2026-12-14; `COMPLETED.md`): with
+maintenance on, 0.8.5 and `80ecf737` each give 4 of 5. The three heal
+cases pass, and `AChangeIsMadeToWhatThePeersHold` fails on both. With
+maintenance off, `80ecf737` gives 2 of 5: the three heal cases need fault
+1's mend. The probe of the maintenance-on failure, sent to dagda-ee: the
+heads are converged at generation 4 on both nodes, and the change lease
+is stuck. One release fell short of its majority, and afterwards every
+fresh acquire is "lost: no holder", a new fault of Dagda's. dagda-ee has
+traced it (a release short of its majority hides the lease on the node
+that made it, and nothing clears the mark) and mended it on Dagda develop
+(`e0b77757`, forced test `1d361bdb`, red first); nothing changes here, and the intake's fresh acquire is right. The evidence
+tree `/home/tom/aonbharr/build-086/aonbharr-src` carries the maintenance
+patch and the probe; restore it from `*.orig`, `m-intake-src.orig` and
+`m-witness-on.cpp` before another pair.
 
-`feature/listeners` is at `0af994e`, pushed; the suite once at `9705503`:
-341 passed, 5 failed, all Dagda's.
+`feature/listeners` is at `3808bdf`, pushed: the root answers the admin
+API on the operations listener with a check that resolves no credential,
+`admin.page_max` and `admin.listing_visits` are settings, and PathsApi is
+gone, its 11 cases restated in ServeAdminApi. The suite once at `3808bdf`:
+354 cases, 349 passed, 5 failed, all Dagda's.
 
-Next, in order: the admin API, as its design note
-[`2026-12-14-admin-api.md`](2026-12-14-admin-api.md) says (only our own
-resources; `whoami`, `cluster`, `node` and CORS are Dannan 0.16.0's kit),
-tests first. In progress: AdminApi is written and green (13 of 13), not
-yet in the root (the note's "The listing, decided" says what is done and next); then the
-pair above; then the rest of the listeners list (below).
+Next: the admin API's tenant reads and writes, as
+[`2026-12-14-admin-api.md`](2026-12-14-admin-api.md) says; then the rest of
+the listeners list (below).
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
 last points (2026-12-14): a read past its deadline before the head is 503
@@ -59,14 +62,8 @@ In progress, in order:
 1. **LLMS.yaml** is brought current and rationalised before any release
    (Tom's standing order, relayed 2026-12-13). The capability gaps of ours
    (11 to 13, `writing_max`, `header_bytes`) are done: `COMPLETED.md`.
-2. **The daemon's listing in the common shape** (the dashboard's tests are
-   done: `COMPLETED.md`). `GET /api/v1/tenants/{tenant}/paths` in
-   `aonbharr/serve/paths_api.cpp` still answers the older shape (`after`,
-   `{tenant, under, paths, next}`, upload-key auth, its own embedded partial
-   document). It moves to `aonbharr/admin/openapi.json`: `cursor`, `limit`
-   cut to 1000, `{items, next}`, `sort`, `filter`, `q`, the error table and
-   the scopes, tests first and seen red. Its auth waits for Dannan 0.16.0's
-   admin kit (the verifier port); what does not is written now. The Tenants
+2. **The admin API's listing** is done and in the root (`COMPLETED.md`);
+   its credential check waits for Dannan 0.16.0's admin kit. The Tenants
    screen still filters one page in the browser (`filterText`): it moves to
    the service's `q` with tir-admin-ui's list screens, once tagged. The
    shared Overview replaces ours when tir-admin-ui tags it.
@@ -111,9 +108,8 @@ Waiting on Dagda, in its order (no dates; it reports each step):
    `AChangeIsMadeToWhatThePeersHold`,
    `AnIdRetiredWhileItsMemberWasDownIsNotAddedAgain`,
    `NamesTenantIntakeOfThree.AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`;
-   then they run once, with the cut-off witness case. The probe patches in
-   `/home/tom/aonbharr/build-086/aonbharr-src` are restored from `*.orig`
-   first;
+   then they run once, with the cut-off witness case (the evidence tree
+   restored first, as above). Also the stuck change lease above;
 4. `RegisterOptions::majority`, in 0.9.0 (Decisions);
 5. G10, ordered reads over a space's values, after 0.9.0;
 6. the rest of 0.9.0 (wrap/2, DurableStore v2, the v20 layout prepare, the
@@ -139,7 +135,7 @@ test of a missing operations certificate; `http.header_bytes` and
 `http.header_line_bytes` to `Files` and `Uploads` (`af57ba9`). Left, in
 order:
 
-- the admin API behind a refuse-all check; `stand_down`, the operator's
+- `stand_down`, the operator's
   command for a dead member, showing which members have not done it;
 - `build/try-node.sh <aonbharrd> <scratch directory>` drives one member with
   `curl`; the README and `LLMS.yaml` (the post-quantum line, "no listener
