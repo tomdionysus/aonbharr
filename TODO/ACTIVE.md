@@ -238,6 +238,9 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
   `/api/v1/cluster?limit=50`; a list bounded by design may answer whole,
   which does not let it refuse the parameters. The document and the
   stand-in page it like any list. The route itself is Dannan's kit's.
+  Tir Admin's `admin-api.md` now says so (develop `44623b6`): a bounded
+  list takes cursor, limit, sort, filter and q, and pages by them; with no
+  limit it may answer whole. Tir Admin has told the coordinator, for the kit.
 
 - **The admin API writes tenants through a request on the intake** (Tom,
   2026-12-14): `TenantIntake` gains a second entry, a record or a change
