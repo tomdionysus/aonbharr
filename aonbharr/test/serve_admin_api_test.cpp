@@ -9,19 +9,28 @@
 // (../tir-admin/docs/admin-api.md: "Authentication", "Errors", "Lists", "Every request and answer"),
 // aonbharr/admin/openapi.json, and the note TODO/2026-12-14-admin-api.md ("The listing, decided"):
 // one directory a page, its subdirectories once each, only with the route's scope. These restate the
-// eleven cases of the paths API it replaced, whose listing it took over.
+// eleven cases of the paths API it replaced, whose listing it took over. And of the writes ("The
+// tenant writes, decided"): a tenant is added (201) or its settings changed whole (200) only by
+// `aonbharr:admin`, answered with its strong ETag; each of the intake's outcomes is its status; a PUT
+// needs If-Match (428); a body that is not a NewTenant or TenantSettings asks nothing (400).
+// RFC 9110 13.1.1 (If-Match), 15.5.13 (412), 8.8.3 (a strong tag); RFC 6585 3 (428).
 // RFC 6750 3 (the challenge); RFC 9110 9.1 (HEAD wherever GET is); OpenAPI 3.1 4.8.
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <boost/asio/post.hpp>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "aonbharr/names/path.h"
+#include "aonbharr/names/tenant.h"
+#include "aonbharr/names/tenant_intake.h"
 #include "aonbharr/serve/admin_api.h"
 #include "aonbharr/serve/cache_control.h"
 #include "aonbharr/serve/listing_query.h"
@@ -57,13 +66,30 @@ class GrantingCheck final : public AdminCheck {
   }
 };
 
+// Stands in for the intake: keeps what it is asked, and answers what the case sets, posted.
+struct FakeIntake {
+  std::vector<TenantWrite> asked;
+  std::function<TenantWritten(const TenantWrite&)> answer = [](const TenantWrite& write) {
+    return TenantWritten{TenantWritten::Outcome::made, {}, encode(write.record)};
+  };
+
+  RequestWrite request() {
+    return [this](TenantWrite write, boost::asio::any_io_executor executor, std::function<void(TenantWritten)> done) {
+      auto written = answer(write);
+      asked.push_back(std::move(write));
+      boost::asio::post(executor, [done = std::move(done), written = std::move(written)]() mutable { done(std::move(written)); });
+    };
+  }
+};
+
 class Administering : public HttpServing {
  public:
   explicit Administering(std::shared_ptr<const Tenants> given = keyed({{"acme", 100}, {"other", 100}}), NamespaceOptions options = {},
                          AdminOptions admin_options = {})
       : HttpServing(std::move(given), 1, options) {
     api = std::make_unique<AdminApi>(
-        *cluster.names, [this] { return current; }, check, admin_options, cluster.world.io.get_executor(), dannan::status::ScopedLogger(log, "aonbharr.admin"));
+        *cluster.names, [this] { return current; }, intake.request(), check, admin_options, cluster.world.io.get_executor(),
+        dannan::status::ScopedLogger(log, "aonbharr.admin"));
     dannan::http::Router router;
     api->add_routes(router);
     start(std::move(router), admin_core_error);
@@ -83,9 +109,60 @@ class Administering : public HttpServing {
     for (const auto& path : paths) ASSERT_EQ(cluster.put(tenant, path, entry).outcome, WriteOutcome::committed) << path;
   }
 
+  Answer send(const std::string& method, const std::string& target, const std::string& body, const std::string& fields = admin) {
+    const auto got = exchange(connect(), method + " " + target + " HTTP/1.1\r\nHost: node.example\r\n" + fields +
+                                             "Content-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body);
+    EXPECT_TRUE(got) << method << " " << target;
+    return got.value_or(Answer{});
+  }
+  std::string tag(const std::string& tenant) { return field(ask_as("/api/v1/tenants/" + tenant), Field::etag); }
+
   GrantingCheck check;
+  FakeIntake intake;
   std::unique_ptr<AdminApi> api;
 };
+
+// A tenant's settings, whole, as the contract's TenantSettings; `id` makes it a NewTenant.
+std::string settings_body(const std::string& id = {}, const std::string& durability = "replicated", const std::string& cache = "max-age=60") {
+  return std::string("{") + (id.empty() ? "" : "\"id\":\"" + id + "\",") + "\"hosts\":[\"b.example\",\"a.example\"],\"durability\":\"" + durability +
+         "\",\"entries_max\":5000,\"upload_max\":1048576,\"cache\":\"" + cache +
+         "\",\"index\":\"home.html\",\"fallback\":\"/index.html\",\"fallback_except\":[\"/api/\"],"
+         "\"headers\":{\"x-frame-options\":\"DENY\"}}";
+}
+
+// What settings_body() asks for, as a record.
+Tenant settings_record() {
+  Tenant out;
+  out.hosts = {"a.example", "b.example"};
+  out.durability = Durability::replicated;
+  out.entries_max = 5000;
+  out.upload_max = 1048576;
+  out.cache.max_age = 60;
+  out.index = "home.html";
+  out.fallback = "/index.html";
+  out.fallback_except = {"/api/"};
+  out.headers = {{"x-frame-options", "DENY"}};
+  return out;
+}
+
+// The settings body with one field taken out.
+std::string without(const std::string& name) {
+  const std::map<std::string, std::string> fields{
+      {"hosts", R"("hosts":["a.example"])"},
+      {"durability", R"("durability":"replicated")"},
+      {"entries_max", R"("entries_max":1)"},
+      {"upload_max", R"("upload_max":1)"},
+      {"cache", R"("cache":"")"},
+      {"index", R"("index":"")"},
+      {"fallback", R"("fallback":"")"},
+      {"fallback_except", R"("fallback_except":[])"},
+      {"headers", R"("headers":{})"},
+  };
+  std::string out;
+  for (const auto& [key, text] : fields)
+    if (key != name) out += (out.empty() ? "" : ",") + text;
+  return "{" + out + "}";
+}
 
 std::vector<std::string> paths_of(const Answer& answer) {
   std::vector<std::string> out;
@@ -546,4 +623,143 @@ TEST(ServeAdminApi, TheTenantsNeedTheReadScopeAndWaitForTheirLoad) {
     expect_error(early, 503, "busy", target);
     EXPECT_EQ(field(early, Field::retry_after), "1");
   }
+}
+
+TEST(ServeAdminApi, ATenantIsAddedAndAnsweredWithItsTag) {
+  Administering serving;
+  const auto got = serving.send("POST", "/api/v1/tenants", settings_body("fresh"));
+  ASSERT_EQ(got.result_int(), 201u) << got.body();
+  EXPECT_EQ(field(got, Field::cache_control), "no-store");
+  ASSERT_EQ(serving.intake.asked.size(), 1u);
+  const auto& asked = serving.intake.asked.front();
+  EXPECT_EQ(asked.kind, TenantWrite::Kind::add);
+  EXPECT_EQ(asked.tenant, "fresh");
+  EXPECT_EQ(asked.record, settings_record());
+  const auto whole = object_of(got);
+  EXPECT_EQ(text_at(whole, "id"), "fresh");
+  EXPECT_EQ(text_at(whole, "durability"), "replicated");
+  EXPECT_EQ(text_at(whole, "cache"), "max-age=60");
+  EXPECT_EQ(text_at(whole.at("headers").as_object(), "x-frame-options"), "DENY");
+  EXPECT_TRUE(whole.at("upload_keys").as_array().empty());
+  const auto tag = field(got, Field::etag);
+  ASSERT_EQ(tag.size(), 66u) << tag;
+  EXPECT_EQ(tag.front(), '"');
+}
+
+TEST(ServeAdminApi, AChangeIsOfTheRecordIfMatchNamesAndAnsweredWithItsTag) {
+  Administering serving;
+  ASSERT_SERVES(serving, "acme");
+  const auto read = serving.tag("acme");
+  ASSERT_FALSE(read.empty());
+  const auto held = serving.current->records.at("acme");
+  const auto got = serving.send("PUT", "/api/v1/tenants/acme", settings_body(), admin + "If-Match: \"other\", " + read + "\r\n");
+  ASSERT_EQ(got.result_int(), 200u) << got.body();
+  ASSERT_EQ(serving.intake.asked.size(), 1u);
+  const auto& asked = serving.intake.asked.front();
+  EXPECT_EQ(asked.kind, TenantWrite::Kind::change);
+  EXPECT_EQ(asked.tenant, "acme");
+  EXPECT_EQ(asked.record, settings_record());
+  // The record the tag was taken from matches; any other does not.
+  ASSERT_TRUE(asked.matches);
+  EXPECT_TRUE(asked.matches(encode(held)));
+  EXPECT_FALSE(asked.matches(encode(settings_record())));
+  EXPECT_EQ(text_at(object_of(got), "id"), "acme");
+  EXPECT_EQ(text_at(object_of(got), "index"), "home.html");
+  EXPECT_NE(field(got, Field::etag), read);
+  EXPECT_EQ(field(got, Field::etag).size(), 66u);
+
+  // A weak tag never matches strongly (RFC 9110 13.1.1); `*` matches any record there is.
+  serving.send("PUT", "/api/v1/tenants/acme", settings_body(), admin + "If-Match: W/" + read + "\r\n");
+  ASSERT_EQ(serving.intake.asked.size(), 2u);
+  EXPECT_FALSE(serving.intake.asked.back().matches(encode(held)));
+  serving.send("PUT", "/api/v1/tenants/acme", settings_body(), admin + "If-Match: *\r\n");
+  ASSERT_EQ(serving.intake.asked.size(), 3u);
+  EXPECT_TRUE(serving.intake.asked.back().matches(encode(settings_record())));
+}
+
+TEST(ServeAdminApi, EachOutcomeOfTheIntakeIsItsStatus) {
+  using Outcome = TenantWritten::Outcome;
+  Administering serving;
+  ASSERT_SERVES(serving, "acme");
+  const auto if_match = admin + "If-Match: " + serving.tag("acme") + "\r\n";
+  const std::vector<std::tuple<Outcome, unsigned, std::string>> cases{
+      {Outcome::duplicate, 409u, "duplicate"}, {Outcome::absent, 404u, "not_found"}, {Outcome::changed, 412u, "changed"},
+      {Outcome::refused, 400u, "invalid"},     {Outcome::busy, 503u, "busy"},        {Outcome::unavailable, 503u, "unavailable"},
+      {Outcome::unknown, 503u, "unavailable"},
+  };
+  for (const auto& [outcome, status, code] : cases) {
+    serving.intake.answer = [outcome = outcome](const TenantWrite&) { return TenantWritten{outcome, "because", {}}; };
+    for (const bool post : {true, false}) {
+      const auto got =
+          post ? serving.send("POST", "/api/v1/tenants", settings_body("fresh")) : serving.send("PUT", "/api/v1/tenants/acme", settings_body(), if_match);
+      const auto context = std::string(outcome_name(outcome)) + (post ? " POST" : " PUT");
+      expect_error(got, status, code, context);
+      EXPECT_EQ(field(got, Field::retry_after).empty(), status != 503u) << context;
+      EXPECT_TRUE(field(got, Field::etag).empty()) << context;
+    }
+  }
+}
+
+TEST(ServeAdminApi, AChangeWithoutIfMatchIsRefusedAndAsksNothing) {
+  Administering serving;
+  ASSERT_SERVES(serving, "acme");
+  expect_error(serving.send("PUT", "/api/v1/tenants/acme", settings_body()), 428u, "if_match_required");
+  EXPECT_TRUE(serving.intake.asked.empty());
+}
+
+TEST(ServeAdminApi, OnlyTheAdminScopeWrites) {
+  Administering serving;
+  ASSERT_SERVES(serving, "acme");
+  const auto if_match = "If-Match: " + serving.tag("acme") + "\r\n";
+  for (const std::string& who : {reader, nobody}) {
+    expect_error(serving.send("POST", "/api/v1/tenants", settings_body("fresh"), who), 403u, "forbidden", who);
+    expect_error(serving.send("PUT", "/api/v1/tenants/acme", settings_body(), who + if_match), 403u, "forbidden", who);
+  }
+  for (const std::string& who : {std::string(), root_key}) {
+    expect_error(serving.send("POST", "/api/v1/tenants", settings_body("fresh"), who), 401u, "unauthorized", who);
+    expect_error(serving.send("PUT", "/api/v1/tenants/acme", settings_body(), who + if_match), 401u, "unauthorized", who);
+  }
+  EXPECT_TRUE(serving.intake.asked.empty());
+}
+
+TEST(ServeAdminApi, ABodyThatIsNotATenantIsRefusedAndAsksNothing) {
+  Administering serving;
+  ASSERT_SERVES(serving, "acme");
+  const auto if_match = admin + "If-Match: " + serving.tag("acme") + "\r\n";
+  std::vector<std::string> bodies{
+      "",
+      "not json",
+      "[]",
+      settings_body().substr(1),
+      settings_body("", "forever"),
+      settings_body("", "replicated", "max-age=60, private"),
+      "{\"extra\":1," + settings_body().substr(1),
+      R"({"hosts":"a.example","durability":"replicated","entries_max":1,"upload_max":1,"cache":"","index":"","fallback":"","fallback_except":[],"headers":{}})",
+      R"({"hosts":[],"durability":"replicated","entries_max":-1,"upload_max":1,"cache":"","index":"","fallback":"","fallback_except":[],"headers":{}})",
+      R"({"hosts":[],"durability":"replicated","entries_max":1,"upload_max":1.5,"cache":"","index":"","fallback":"","fallback_except":[],"headers":{}})",
+      R"({"hosts":[],"durability":"replicated","entries_max":1,"upload_max":1,"cache":"","index":"","fallback":"","fallback_except":[],"headers":{"x-a":1}})",
+      R"({"hosts":[1],"durability":"replicated","entries_max":1,"upload_max":1,"cache":"","index":"","fallback":"","fallback_except":[],"headers":{}})",
+  };
+  for (const auto& name : {"hosts", "durability", "entries_max", "upload_max", "cache", "index", "fallback", "fallback_except", "headers"})
+    bodies.push_back(without(name));
+  for (const auto& body : bodies) {
+    expect_error(serving.send("PUT", "/api/v1/tenants/acme", body, if_match), 400u, "invalid", body);
+    // A NewTenant is the same with an id; a TenantSettings has none.
+    const auto added = body.size() > 1 && body.front() == '{' ? "{\"id\":\"fresh\"," + body.substr(1) : body;
+    expect_error(serving.send("POST", "/api/v1/tenants", added), 400u, "invalid", added);
+  }
+  expect_error(serving.send("PUT", "/api/v1/tenants/acme", settings_body("acme"), if_match), 400u, "invalid", "an id in TenantSettings");
+  expect_error(serving.send("POST", "/api/v1/tenants", settings_body()), 400u, "invalid", "a NewTenant without its id");
+  expect_error(serving.send("POST", "/api/v1/tenants", settings_body("Not-An-Id")), 400u, "invalid", "an id outside the grammar");
+  EXPECT_TRUE(serving.intake.asked.empty());
+}
+
+TEST(ServeAdminApi, ABodyPastItsBoundIsRefusedAndAsksNothing) {
+  AdminOptions bounded;
+  bounded.body_bytes = 64;
+  Administering serving(keyed({{"acme", 100}}), {}, bounded);
+  ASSERT_SERVES(serving, "acme");
+  const auto got = serving.send("POST", "/api/v1/tenants", settings_body("fresh"));
+  EXPECT_EQ(got.result_int(), 413u) << got.body();
+  EXPECT_TRUE(serving.intake.asked.empty());
 }

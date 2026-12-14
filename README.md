@@ -101,7 +101,12 @@ when it is moved off loopback. The API asks for a bearer credential holding
 given its identity provider it resolves none, so every API request is
 answered 401. `admin.page_max` (default 1000) is the most items a page of
 any list holds, and `admin.listing_visits` (default 100000) the most keys one
-page of a tenant's paths visits. The cluster's key also gives the store's key,
+page of a tenant's paths visits. A tenant is added with `POST
+/api/v1/tenants` and its settings changed whole with `PUT
+/api/v1/tenants/{tenant}`, which needs the `ETag` from `GET` in `If-Match`;
+either is answered once every member holds it, or 503 after
+`admin.write_deadline` seconds (default 30), when `GET` says whether it was
+made. Its body is at most `admin.body_bytes` (default 1 MiB). The cluster's key also gives the store's key,
 so every member's file has to be the same. OpenSSL 3.5 makes a certificate:
 
 ```sh

@@ -335,11 +335,13 @@ int main(int argc, char** argv) {
     witness = std::make_unique<names::TenantWitness>(store->context(), context.nodes(), context.routes(), context.time().executor());
 
     // The loader sees what this writes as it sees any change.
+    names::TenantIntakeOptions intake_options;
+    intake_options.request_deadline = settings.write_deadline;
     intake = std::make_unique<names::TenantIntake>(
         store->context(), context.nodes(), *witness, disk, state_path / names::waiting_tenants_directory, context.workers(), context.time().executor(),
         context.time().source(), wall,
         [numbers = std::mt19937_64(std::random_device{}())]() mutable { return std::uniform_real_distribution<double>()(numbers); },
-        program.logger("aonbharr.intake"));
+        program.logger("aonbharr.intake"), intake_options);
     intake->take_up();
 
     const auto current = [&loader = *tenants] { return loader.current(); };
@@ -358,7 +360,10 @@ int main(int argc, char** argv) {
           return id;
         },
         program.logger("aonbharr.uploads"), uploads_options);
-    admin_api = std::make_unique<serve::AdminApi>(*paths, current, no_caller, settings.admin, context.time().executor(), program.logger("aonbharr.api"));
+    const auto write = [&written = *intake](names::TenantWrite asked, boost::asio::any_io_executor on, std::function<void(names::TenantWritten)> done) {
+      written.request(std::move(asked), std::move(on), std::move(done));
+    };
+    admin_api = std::make_unique<serve::AdminApi>(*paths, current, write, no_caller, settings.admin, context.time().executor(), program.logger("aonbharr.api"));
 
     // Two servers, as the operations server's own paths would be taken from every tenant: the files
     // server is given no readiness, so /health there is a tenant's.

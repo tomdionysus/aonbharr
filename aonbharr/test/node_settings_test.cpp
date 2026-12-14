@@ -93,6 +93,8 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"uploads.writing_max", {"--uploads-writing-max", "AONBHARR_UPLOADS_WRITING_MAX"}},
       {"admin.page_max", {"--admin-page-max", "AONBHARR_ADMIN_PAGE_MAX"}},
       {"admin.listing_visits", {"--admin-listing-visits", "AONBHARR_ADMIN_LISTING_VISITS"}},
+      {"admin.body_bytes", {"--admin-body-bytes", "AONBHARR_ADMIN_BODY_BYTES"}},
+      {"admin.write_deadline", {"--admin-write-deadline", "AONBHARR_ADMIN_WRITE_DEADLINE"}},
       {"spool.limit", {"--spool-limit", "AONBHARR_SPOOL_LIMIT"}},
       {"spool.principal_limit", {"--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT"}},
       {"tenant.id", {"--tenant-id", "AONBHARR_TENANT_ID"}},
@@ -235,6 +237,20 @@ TEST(NodeSettings, TheAdminListingsBoundsAreTheOperators) {
   EXPECT_EQ(small.admin.bounds.limit_default, 10u);
   EXPECT_THROW((void)node_settings(read({"--admin-page-max", "0"})), config::ConfigError);
   EXPECT_THROW((void)node_settings(read({"--admin-listing-visits", "0"})), config::ConfigError);
+}
+
+// A tenant write's body is bounded (law 4), at 1 MiB unless the operator says; its deadline is
+// whole seconds, 30 unless the operator says. Neither may be zero, or no write could be made.
+TEST(NodeSettings, TheAdminWritesBoundsAreTheOperators) {
+  const auto unset = node_settings(read({}));
+  EXPECT_EQ(unset.admin.body_bytes, uint64_t{1} << 20);
+  EXPECT_EQ(unset.write_deadline, std::chrono::seconds(30));
+  const auto given = node_settings(read({"--admin-body-bytes", "4096", "--admin-write-deadline", "90"}));
+  EXPECT_EQ(given.admin.body_bytes, 4096u);
+  EXPECT_EQ(given.write_deadline, std::chrono::seconds(90));
+  EXPECT_THROW((void)node_settings(read({"--admin-body-bytes", "0"})), config::ConfigError);
+  EXPECT_THROW((void)node_settings(read({"--admin-write-deadline", "0"})), config::ConfigError);
+  EXPECT_THROW((void)node_settings(read({"--admin-write-deadline", "30s"})), config::ConfigError);
 }
 
 // The tenant's Cache-Control is read as the field is, within the operator's line.
