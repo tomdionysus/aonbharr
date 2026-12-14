@@ -11,10 +11,12 @@
 #include <utility>
 
 #include "aonbharr/admin_document.h"
+#include "aonbharr/serve/cache_control.h"
 #include "aonbharr/serve/request.h"
 #include "aonbharr/version.h"
 #include "dannan/contract/thread_safety.h"
 #include "dannan/encoding/base.h"
+#include "dannan/identity/crypto.h"
 
 namespace aonbharr::serve {
 
@@ -64,6 +66,39 @@ json::object described(const names::ListedPath& listed) {
   return out;
 }
 
+// A tenant as the admin API answers it (openapi.json, Tenant): an upload key's id and scope, never
+// its verifier.
+json::object described(const std::string& id, const names::Tenant& tenant) {
+  json::array hosts, fallback_except, upload_keys;
+  for (const auto& host : tenant.hosts) hosts.emplace_back(host);
+  for (const auto& prefix : tenant.fallback_except) fallback_except.emplace_back(prefix);
+  for (const auto& key : tenant.upload_keys) upload_keys.emplace_back(json::object{{"id", key.id}, {"scope", key.scope}});
+  json::object headers;
+  for (const auto& header : tenant.headers) headers[header.name] = header.value;
+  return {
+      {"id", id},
+      {"hosts", std::move(hosts)},
+      {"durability", tenant.durability == names::Durability::replicated ? "replicated" : "durable"},
+      {"entries_max", tenant.entries_max},
+      {"upload_max", tenant.upload_max},
+      {"cache", cache_control(tenant.cache)},
+      {"index", tenant.index},
+      {"fallback", tenant.fallback},
+      {"fallback_except", std::move(fallback_except)},
+      {"headers", std::move(headers)},
+      {"upload_keys", std::move(upload_keys)},
+  };
+}
+
+// The tenant's version, strong (RFC 9110 8.8.3): the digest of its record, which changes with
+// anything the tenant answers with.
+std::string tag_of(const names::Tenant& tenant) {
+  dannan::identity::Sha256Hasher hasher;
+  const auto bytes = names::encode(tenant);
+  hasher.update(std::span<const uint8_t>(bytes));
+  return "\"" + dannan::identity::hex(hasher.finish()) + "\"";
+}
+
 // Where the namespace goes on from, given the place a page reached: past a directory's contents, or
 // past a file.
 std::string resumed_from(const std::string& place) { return place.ends_with('/') ? place + past_every_key : place; }
@@ -110,6 +145,8 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
   const AdminOptions options;
   const asio::any_io_executor executor;
   const dannan::status::ScopedLogger log;
+  const ListShape paths = path_list();
+  const ListShape tenant_shape = tenant_list();
 
   dannan::contract::Mutex mutex;
   bool stopped DANNAN_GUARDED_BY(mutex) = false;
@@ -152,17 +189,67 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
     if (permitted(*exchange, read_scope)) exchange->respond(json_answer(Status::ok, admin_document()));
   }
 
+  // The tenants in force, or none when the exchange has been answered.
+  std::shared_ptr<const names::Tenants> in_force(Exchange& exchange) {
+    std::shared_ptr<const names::Tenants> all;
+    if (!unless_stopped([&] { all = tenants(); })) {
+      exchange.respond(unavailable("busy", "the server is stopping"));
+      return nullptr;
+    }
+    if (!all) exchange.respond(unavailable("busy", "the server is starting"));
+    return all;
+  }
+
+  // The tenants are held whole, so they are sorted and filtered whole, then paged.
+  void list_tenants(const ExchangePtr& exchange) {
+    if (!permitted(*exchange, read_scope)) return;
+    const auto all = in_force(*exchange);
+    if (!all) return;
+    ListingQuery query;
+    try {
+      query = read_list_query(exchange->query(), tenant_shape, options.bounds);
+    } catch (const BadQuery& why) {
+      return exchange->respond(admin_error(Status::bad_request, "invalid", why.what()));
+    }
+    std::vector<json::object> kept;
+    for (const auto& [id, tenant] : all->records) {
+      auto item = described(id, tenant);
+      if (keeps(query, tenant_shape, item) && past_cursor(query, tenant_shape, item)) kept.push_back(std::move(item));
+    }
+    const auto before = [&](const json::object& a, const json::object& b) { return comes_before(query, tenant_shape, a, b); };
+    const bool more = kept.size() > query.limit;
+    const auto shown = more ? query.limit : kept.size();
+    std::partial_sort(kept.begin(), kept.begin() + static_cast<std::ptrdiff_t>(shown), kept.end(), before);
+    kept.resize(shown);
+    json::object out;
+    out["next"] = more ? json::value(list_cursor(query, tenant_shape, kept.back())) : json::value(nullptr);
+    json::array items;
+    for (auto& item : kept) items.emplace_back(std::move(item));
+    out["items"] = std::move(items);
+    exchange->respond(json_answer(Status::ok, out));
+  }
+
+  void one_tenant(const ExchangePtr& exchange) {
+    if (!permitted(*exchange, read_scope)) return;
+    const auto all = in_force(*exchange);
+    if (!all) return;
+    const auto found = all->records.find(exchange->parameters().at("tenant"));
+    if (found == all->records.end()) return exchange->respond(admin_error(Status::not_found, "not_found", "no such tenant"));
+    auto out = json_answer(Status::ok, described(found->first, found->second));
+    out.headers.set(Field::etag, tag_of(found->second));
+    exchange->respond(std::move(out));
+  }
+
   void list(const ExchangePtr& exchange) {
     if (!permitted(*exchange, read_scope)) return;
-    std::shared_ptr<const names::Tenants> all;
-    if (!unless_stopped([&] { all = tenants(); })) return exchange->respond(unavailable("busy", "the server is stopping"));
-    if (!all) return exchange->respond(unavailable("busy", "the server is starting"));
+    const auto all = in_force(*exchange);
+    if (!all) return;
     auto walk = std::make_shared<Walk>();
     walk->exchange = exchange;
     walk->tenant = exchange->parameters().at("tenant");
     if (!all->records.contains(walk->tenant)) return exchange->respond(admin_error(Status::not_found, "not_found", "no such tenant"));
     try {
-      walk->query = read_listing_query(exchange->query(), options.bounds);
+      walk->query = read_list_query(exchange->query(), paths, options.bounds);
     } catch (const BadQuery& why) {
       return exchange->respond(admin_error(Status::bad_request, "invalid", why.what()));
     }
@@ -195,11 +282,11 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
       std::string place;
       if (slash != std::string_view::npos) {
         place = under + std::string(rest.substr(0, slash + 1));
-        if (keeps(walk->query, json::object{{"path", place}})) walk->items.emplace_back(json::object{{"path", place}});
+        if (keeps(walk->query, paths, json::object{{"path", place}})) walk->items.emplace_back(json::object{{"path", place}});
       } else {
         place = item.path;
         auto described_item = described(item);
-        if (keeps(walk->query, described_item)) walk->items.emplace_back(std::move(described_item));
+        if (keeps(walk->query, paths, described_item)) walk->items.emplace_back(std::move(described_item));
       }
       if (walk->items.size() >= walk->query.limit || walk->visits >= options.listing_visits) return finish(walk, place);
       if (slash != std::string_view::npos) {
@@ -229,6 +316,8 @@ AdminApi::~AdminApi() { stop(); }
 
 void AdminApi::add_routes(dannan::http::Router& router) {
   for (const auto verb : {Verb::get, Verb::head}) {
+    router.add(verb, "/api/v1/tenants", [core = _core](ExchangePtr exchange) { core->list_tenants(exchange); });
+    router.add(verb, "/api/v1/tenants/{tenant}", [core = _core](ExchangePtr exchange) { core->one_tenant(exchange); });
     router.add(verb, "/api/v1/tenants/{tenant}/paths", [core = _core](ExchangePtr exchange) { core->list(exchange); });
     router.add(verb, "/api/v1/openapi.json", [core = _core](ExchangePtr exchange) { core->document(exchange); });
   }

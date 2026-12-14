@@ -11,6 +11,7 @@
 #include <cmath>
 #include <span>
 #include <string_view>
+#include <utility>
 
 #include "aonbharr/names/path.h"
 #include "dannan/encoding/base.h"
@@ -21,17 +22,12 @@ namespace {
 
 namespace json = dannan::json;
 
-enum class Kind : uint8_t { text, number, access };
+using Kind = ListField::Kind;
 
-// The fields of an item of the listing (aonbharr/admin/openapi.json, PathItem) that it filters on.
-std::optional<Kind> kind_of(std::string_view field) {
-  if (field == "length" || field == "modified") return Kind::number;
-  if (field == "access") return Kind::access;
-  if (field == "path" || field == "sha256" || field == "media_type" || field == "principal" || field == "unreadable") return Kind::text;
-  return std::nullopt;
+const ListField* field_of(const ListShape& shape, std::string_view name) {
+  const auto found = std::find_if(shape.fields.begin(), shape.fields.end(), [&](const ListField& field) { return field.name == name; });
+  return found == shape.fields.end() ? nullptr : &*found;
 }
-
-inline constexpr std::string_view text_fields[] = {"path", "sha256", "media_type", "access", "principal", "unreadable"};
 
 // A number as a filter takes it: an optional minus, digits, and an optional fraction.
 std::optional<long double> number_of(std::string_view text) {
@@ -87,14 +83,15 @@ std::string_view name_of(Compare compare) {
 }
 
 // `filter[field]` or `filter[field][op]`, its value checked against the field's kind.
-ListFilter read_filter(const std::string& name, const std::string& value) {
+ListFilter read_filter(const std::string& name, const std::string& value, const ListShape& shape) {
   const std::string_view rest = std::string_view(name).substr(std::string_view("filter[").size());
   const auto close = rest.find(']');
   if (close == std::string_view::npos || close == 0) throw BadQuery("a filter's name is filter[field] or filter[field][op]");
   ListFilter out;
   out.field = std::string(rest.substr(0, close));
-  const auto kind = kind_of(out.field);
-  if (!kind) throw BadQuery("filter: the items have no such field");
+  const auto* field = field_of(shape, out.field);
+  if (!field) throw BadQuery("filter: the items have no such field");
+  const auto kind = &field->kind;
   const auto after = rest.substr(close + 1);
   if (!after.empty()) {
     if (after.size() < 3 || after.front() != '[' || after.back() != ']') throw BadQuery("a filter's name is filter[field] or filter[field][op]");
@@ -108,18 +105,25 @@ ListFilter read_filter(const std::string& name, const std::string& value) {
   for (const auto& each : out.values) {
     if (each.empty()) throw BadQuery("filter[" + out.field + "]: an empty value");
     if (*kind == Kind::number && !number_of(each)) throw BadQuery("filter[" + out.field + "]: not a number");
-    if (*kind == Kind::access && each != "everyone" && each != "authorised") throw BadQuery("filter[access]: everyone or authorised");
+    if (*kind == Kind::state && std::find(field->states.begin(), field->states.end(), each) == field->states.end())
+      throw BadQuery("filter[" + out.field + "]: not one of its values");
   }
   return out;
 }
 
-void read_sort(const std::string& value) {
-  if (value == "path") return;
+std::vector<SortKey> read_sort(const std::string& value, const ListShape& shape) {
+  std::vector<SortKey> out;
   for (const auto& each : split_values(value)) {
-    const std::string_view field = std::string_view(each).substr(each.starts_with('-') ? 1 : 0);
-    if (!kind_of(field)) throw BadQuery("sort: the items have no such field");
+    SortKey key{.field = each.substr(each.starts_with('-') ? 1 : 0), .descending = each.starts_with('-')};
+    if (!field_of(shape, key.field)) throw BadQuery("sort: the items have no such field");
+    if (std::any_of(out.begin(), out.end(), [&](const SortKey& seen) { return seen.field == key.field; })) throw BadQuery("sort: a field named twice");
+    out.push_back(std::move(key));
   }
-  throw BadQuery("sort: the listing is in the order of its paths until the store reads a directory in another (Dagda, G10)");
+  if (shape.directory) {
+    if (out == std::vector<SortKey>{{shape.key, false}}) return {};
+    throw BadQuery("sort: the listing is in the order of its paths until the store reads a directory in another (Dagda, G10)");
+  }
+  return out;
 }
 
 size_t read_limit(const std::string& value, const ListingBounds& bounds) {
@@ -133,41 +137,89 @@ size_t read_limit(const std::string& value, const ListingBounds& bounds) {
   return out;
 }
 
-// What a cursor is read under: everything but its place, the page's size and the order (which is
-// one). The array's compact text is the cursor's one spelling.
-json::array read_under(const ListingQuery& asked) {
+// What a cursor is read under: everything but its place and the page's size. A directory's order is
+// one, so it carries none. The array's compact text is the cursor's one spelling.
+json::array read_under(const ListingQuery& asked, const ListShape& shape) {
   json::array filters;
   for (const auto& filter : asked.filters) {
     json::array values;
     for (const auto& each : filter.values) values.emplace_back(each);
     filters.emplace_back(json::array{json::value(filter.field), json::value(name_of(filter.compare)), std::move(values)});
   }
-  json::array out{1, json::value(asked.under), std::move(filters)};
+  json::array out{1, shape.directory ? json::value(asked.under) : json::value(nullptr), std::move(filters)};
   out.emplace_back(asked.text ? json::value(*asked.text) : json::value(nullptr));
+  if (!shape.directory) {
+    json::array sort;
+    for (const auto& key : asked.sort) sort.emplace_back((key.descending ? "-" : "") + key.field);
+    out.emplace_back(std::move(sort));
+  }
   return out;
+}
+
+std::string encode_cursor(json::array held) {
+  const auto bytes = json::to_bytes(held);
+  return dannan::encoding::base64url(std::span<const uint8_t>(bytes));
+}
+
+// A number held in an item, or none.
+std::optional<long double> number_in(const json::value& held) {
+  if (held.is_int64()) return static_cast<long double>(held.as_int64());
+  if (held.is_uint64()) return static_cast<long double>(held.as_uint64());
+  if (held.is_double()) return held.as_double();
+  return std::nullopt;
+}
+
+// Whether a value is one a field of its kind may hold in a cursor's place.
+bool fits(const ListField& field, const json::value& held) {
+  if (held.is_null()) return true;
+  switch (field.kind) {
+    case Kind::number:
+      return number_in(held).has_value();
+    case Kind::state:
+      return held.is_string() && std::find(field.states.begin(), field.states.end(), std::string_view(held.as_string())) != field.states.end();
+    case Kind::text:
+      return held.is_string();
+  }
+  return false;
 }
 
 inline constexpr size_t cursor_max_chars = 64 * 1024;
 
-std::string read_cursor(const std::string& text, const ListingQuery& asked) {
-  const auto refused = [] { return BadQuery("cursor: not one this listing gave"); };
+// Reads a cursor into the query's place, refusing one given for another list or under another
+// directory, filter, search or order.
+void read_cursor(const std::string& text, ListingQuery& asked, const ListShape& shape) {
+  const auto refused = [] { return BadQuery("cursor: not one this list gave"); };
   if (text.empty() || text.size() > cursor_max_chars) throw refused();
   const auto bytes = dannan::encoding::base64url_decode(text, dannan::encoding::Padding::none, dannan::encoding::Strictness::canonical);
   if (!bytes) throw refused();
   const auto parsed = json::parse(std::span<const uint8_t>(*bytes));
   if (!parsed || !parsed->is_array() || json::to_bytes(*parsed) != *bytes) throw refused();
   auto held = parsed->as_array();
-  if (held.size() != 5 || !held.back().is_string()) throw refused();
-  std::string place(held.back().as_string());
+  const auto under = read_under(asked, shape);
+  if (held.size() != under.size() + 1) throw refused();
+  auto place = std::move(held.back());
   held.pop_back();
-  if (held != read_under(asked)) throw BadQuery("cursor: given with another directory, filter or search than it was read under");
-  bool normal = false;
-  try {
-    normal = names::normalise_path(place) == place;
-  } catch (const names::BadPath&) {
+  if (held != under) throw BadQuery("cursor: given with another directory, filter, search or order than it was read under");
+  if (shape.directory) {
+    if (!place.is_string()) throw refused();
+    std::string path(place.as_string());
+    bool normal = false;
+    try {
+      normal = names::normalise_path(path) == path;
+    } catch (const names::BadPath&) {
+    }
+    if (!normal || !path.starts_with(asked.under) || path.size() == asked.under.size()) throw refused();
+    asked.after = std::move(path);
+    return;
   }
-  if (!normal || !place.starts_with(asked.under) || place.size() == asked.under.size()) throw refused();
-  return place;
+  if (!place.is_array()) throw refused();
+  const auto& values = place.as_array();
+  if (values.size() != asked.sort.size() + 1 || !values.back().is_string()) throw refused();
+  for (std::size_t at = 0; at < asked.sort.size(); ++at) {
+    if (!fits(*field_of(shape, asked.sort[at].field), values[at])) throw refused();
+    if (asked.sort[at].field == shape.key && values[at] != values.back()) throw refused();
+  }
+  asked.after_item = values;
 }
 
 std::string lower(std::string_view text) {
@@ -179,10 +231,9 @@ std::string lower(std::string_view text) {
 
 bool passes(const ListFilter& filter, const json::value& held) {
   if (held.is_string()) return std::find(filter.values.begin(), filter.values.end(), std::string_view(held.as_string())) != filter.values.end();
-  if (!held.is_number()) return false;
-  const auto number = held.is_int64()    ? static_cast<long double>(held.as_int64())
-                      : held.is_uint64() ? static_cast<long double>(held.as_uint64())
-                                         : held.as_double();
+  const auto found = number_in(held);
+  if (!found) return false;
+  const auto number = *found;
   if (filter.compare == Compare::equal)
     return std::any_of(filter.values.begin(), filter.values.end(), [&](const std::string& each) { return *number_of(each) == number; });
   const auto bound = *number_of(filter.values.front());
@@ -201,9 +252,80 @@ bool passes(const ListFilter& filter, const json::value& held) {
   return false;
 }
 
+bool found_in(const json::value& held, const std::string& text) {
+  if (held.is_string()) return lower(held.as_string()).find(text) != std::string::npos;
+  if (held.is_array()) return std::any_of(held.as_array().begin(), held.as_array().end(), [&](const json::value& each) { return found_in(each, text); });
+  return false;
+}
+
+const json::value null_value;
+
+const json::value& value_at(const json::object& item, std::string_view field) {
+  const auto* held = item.if_contains(field);
+  return held ? *held : null_value;
+}
+
+// Below, equal or above, as -1, 0 or 1, of two values of one field, ascending, a null after every
+// value; a value its field cannot hold sorts as a null.
+int order_of(const ListField& field, const json::value& a, const json::value& b) {
+  const bool a_null = a.is_null() || !fits(field, a), b_null = b.is_null() || !fits(field, b);
+  if (a_null || b_null) return a_null == b_null ? 0 : (a_null ? 1 : -1);
+  const auto three = [](const auto& x, const auto& y) { return x < y ? -1 : (y < x ? 1 : 0); };
+  switch (field.kind) {
+    case Kind::number:
+      return three(*number_in(a), *number_in(b));
+    case Kind::state: {
+      const auto rank = [&](const json::value& v) {
+        return std::find(field.states.begin(), field.states.end(), std::string_view(v.as_string())) - field.states.begin();
+      };
+      return three(rank(a), rank(b));
+    }
+    case Kind::text:
+      return three(std::string_view(a.as_string()), std::string_view(b.as_string()));
+  }
+  return 0;
+}
+
+int compare_items(const ListingQuery& asked, const ListShape& shape, const json::object& a, const json::object& b) {
+  for (const auto& key : asked.sort) {
+    const auto& field = *field_of(shape, key.field);
+    const auto& x = value_at(a, key.field);
+    const auto& y = value_at(b, key.field);
+    auto order = order_of(field, x, y);
+    const bool either_null = x.is_null() || y.is_null() || !fits(field, x) || !fits(field, y);
+    if (key.descending && !either_null) order = -order;
+    if (order != 0) return order;
+  }
+  return order_of(*field_of(shape, shape.key), value_at(a, shape.key), value_at(b, shape.key));
+}
+
+ListField text(std::string name) { return {.name = std::move(name), .kind = Kind::text, .states = {}}; }
+ListField number(std::string name) { return {.name = std::move(name), .kind = Kind::number, .states = {}}; }
+ListField state(std::string name, std::vector<std::string> states) { return {.name = std::move(name), .kind = Kind::state, .states = std::move(states)}; }
+
 }  // namespace
 
-ListingQuery read_listing_query(const std::multimap<std::string, std::string>& query, ListingBounds bounds) {
+ListShape path_list() {
+  return {
+      .key = "path",
+      .fields = {text("path"), number("length"), number("modified"), text("media_type"), text("sha256"), state("access", {"everyone", "authorised"}),
+                 text("principal"), text("unreadable")},
+      .text_fields = {"path", "sha256", "media_type", "access", "principal", "unreadable"},
+      .directory = true,
+  };
+}
+
+ListShape tenant_list() {
+  return {
+      .key = "id",
+      .fields = {text("id"), state("durability", {"replicated", "durable"}), number("entries_max"), number("upload_max"), text("cache"), text("index"),
+                 text("fallback")},
+      .text_fields = {"id", "hosts", "cache", "index", "fallback"},
+      .directory = false,
+  };
+}
+
+ListingQuery read_list_query(const std::multimap<std::string, std::string>& query, const ListShape& shape, ListingBounds bounds) {
   ListingQuery out;
   out.limit = std::min(bounds.limit_default, bounds.limit_max);
   const std::string* cursor = nullptr;
@@ -213,7 +335,7 @@ ListingQuery read_listing_query(const std::multimap<std::string, std::string>& q
       const bool known = name == "under" || name == "cursor" || name == "limit" || name == "sort" || name == "q" || name.starts_with("filter[");
       throw BadQuery(known ? name.substr(0, name.find(']') + 1) + ": given more than once" : "a parameter given more than once");
     }
-    if (name == "under") {
+    if (name == "under" && shape.directory) {
       try {
         out.under = names::normalise_path(value);
       } catch (const names::BadPath& why) {
@@ -225,36 +347,62 @@ ListingQuery read_listing_query(const std::multimap<std::string, std::string>& q
     } else if (name == "limit") {
       out.limit = read_limit(value, bounds);
     } else if (name == "sort") {
-      read_sort(value);
+      out.sort = read_sort(value, shape);
     } else if (name == "q") {
       out.text = lower(value);
     } else if (name.starts_with("filter[")) {
-      out.filters.push_back(read_filter(name, value));
+      out.filters.push_back(read_filter(name, value, shape));
     } else {
-      throw BadQuery("a listing takes under, cursor, limit, sort, filter and q");
+      throw BadQuery(shape.directory ? "a listing takes under, cursor, limit, sort, filter and q" : "a list takes cursor, limit, sort, filter and q");
     }
   }
-  if (cursor) out.after = read_cursor(*cursor, out);
+  if (cursor) read_cursor(*cursor, out, shape);
   return out;
 }
 
-std::string listing_cursor(const ListingQuery& asked, const std::string& place) {
-  auto held = read_under(asked);
-  held.emplace_back(place);
-  const auto bytes = json::to_bytes(held);
-  return dannan::encoding::base64url(std::span<const uint8_t>(bytes));
+ListingQuery read_listing_query(const std::multimap<std::string, std::string>& query, ListingBounds bounds) {
+  return read_list_query(query, path_list(), bounds);
 }
 
-bool keeps(const ListingQuery& asked, const json::object& item) {
+std::string listing_cursor(const ListingQuery& asked, const std::string& place) {
+  auto held = read_under(asked, path_list());
+  held.emplace_back(place);
+  return encode_cursor(std::move(held));
+}
+
+std::string list_cursor(const ListingQuery& asked, const ListShape& shape, const json::object& item) {
+  json::array place;
+  for (const auto& key : asked.sort) place.push_back(value_at(item, key.field));
+  place.push_back(value_at(item, shape.key));
+  auto held = read_under(asked, shape);
+  held.emplace_back(std::move(place));
+  return encode_cursor(std::move(held));
+}
+
+bool comes_before(const ListingQuery& asked, const ListShape& shape, const json::object& a, const json::object& b) {
+  return compare_items(asked, shape, a, b) < 0;
+}
+
+bool past_cursor(const ListingQuery& asked, const ListShape& shape, const json::object& item) {
+  if (!asked.after_item) return true;
+  json::object reached;
+  for (std::size_t at = 0; at < asked.sort.size(); ++at) reached[asked.sort[at].field] = asked.after_item->at(at);
+  reached[shape.key] = asked.after_item->back();
+  return compare_items(asked, shape, reached, item) < 0;
+}
+
+bool keeps(const ListingQuery& asked, const ListShape& shape, const json::object& item) {
   for (const auto& filter : asked.filters) {
     const auto* held = item.if_contains(filter.field);
     if (!held || held->is_null() || !passes(filter, *held)) return false;
   }
   if (!asked.text) return true;
-  return std::any_of(std::begin(text_fields), std::end(text_fields), [&](std::string_view field) {
+  return std::any_of(shape.text_fields.begin(), shape.text_fields.end(), [&](const std::string& field) {
     const auto* held = item.if_contains(field);
-    return held && held->is_string() && lower(held->as_string()).find(*asked.text) != std::string::npos;
+    return held && found_in(*held, *asked.text);
   });
 }
+
+bool keeps(const ListingQuery& asked, const json::object& item) { return keeps(asked, path_list(), item); }
 
 }  // namespace aonbharr::serve

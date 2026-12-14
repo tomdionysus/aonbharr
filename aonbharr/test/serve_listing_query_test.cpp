@@ -12,8 +12,10 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "aonbharr/names/path.h"
 #include "aonbharr/serve/listing_query.h"
@@ -194,6 +196,117 @@ TEST(ServeListingQuery, ACursorIsRefusedWithAnotherDirectoryFilterOrSearch) {
            Query{{"under", "/"}, {"filter[length][gt]", "1"}, {"q", "a"}},
        })
     EXPECT_NE(with(other), "accepted");
+}
+
+// A list held whole, the tenants, sorts and filters on every field of its items that is a string or a
+// number ("Lists": "A list sorts and filters on every field of its items that is a string, number,
+// boolean or time"), and on nothing else.
+std::string tenant_refusal(const Query& query) {
+  try {
+    read_list_query(query, tenant_list());
+    return "accepted";
+  } catch (const BadQuery& why) {
+    return why.what();
+  }
+}
+
+TEST(ServeListingQuery, ATenantListSortsOnEveryScalarFieldEitherWay) {
+  EXPECT_TRUE(read_list_query({}, tenant_list()).sort.empty()) << "the default order, by id";
+  EXPECT_EQ(read_list_query(Query{{"sort", "upload_max,-id"}}, tenant_list()).sort, (std::vector<SortKey>{{"upload_max", false}, {"id", true}}));
+  for (const std::string sort : {"id", "-id", "durability", "-entries_max", "upload_max", "cache", "index", "-fallback"})
+    EXPECT_EQ(tenant_refusal(Query{{"sort", sort}}), "accepted") << sort;
+  for (const std::string sort : {"hosts", "headers", "upload_keys", "fallback_except", "nonsense", "path", "id,id", "id,-id", "", "-", "id,", ",id", "--id"}) {
+    const auto why = tenant_refusal(Query{{"sort", sort}});
+    EXPECT_NE(why, "accepted") << sort;
+    EXPECT_EQ(why.find("G10"), std::string::npos) << sort << ": a list held whole sorts itself: " << why;
+  }
+  EXPECT_NE(tenant_refusal(Query{{"under", "/"}}), "accepted") << "the tenants are no directory";
+}
+
+TEST(ServeListingQuery, ATenantListFiltersOnItsScalarFields) {
+  const auto asked = read_list_query(Query{{"filter[durability]", "durable"}, {"filter[entries_max][gt]", "10"}, {"filter[id]", "acme,other"}}, tenant_list());
+  EXPECT_EQ(asked.filters, (std::vector<ListFilter>{
+                               {"durability", Compare::equal, {"durable"}},
+                               {"entries_max", Compare::gt, {"10"}},
+                               {"id", Compare::equal, {"acme", "other"}},
+                           }));
+  for (const auto& [name, value] : std::vector<std::pair<std::string, std::string>>{
+           {"filter[durability]", "public"},  // not one of its values
+           {"filter[durability][gt]", "durable"},
+           {"filter[id][gt]", "a"},
+           {"filter[hosts]", "acme.org"},  // not a string, a number or a state
+           {"filter[upload_keys]", "ci"},
+           {"filter[length]", "1"},  // a path's, not a tenant's
+       })
+    EXPECT_NE(tenant_refusal(Query{{name, value}}), "accepted") << name << "=" << value;
+}
+
+TEST(ServeListingQuery, TheOrderIsTotalWithNullLastAndTheKeyBreakingTies) {
+  const json::object a{{"id", "a"}, {"durability", "durable"}, {"upload_max", 5}, {"fallback", "/x"}};
+  const json::object b{{"id", "b"}, {"durability", "replicated"}, {"upload_max", 5}, {"fallback", nullptr}};
+  const json::object c{{"id", "c"}, {"durability", "durable"}, {"upload_max", 40}, {"fallback", "/a"}};
+  const auto order = [&](const std::string& sort) {
+    const auto asked = read_list_query(sort.empty() ? Query{} : Query{{"sort", sort}}, tenant_list());
+    std::vector<json::object> items{c, b, a};
+    std::stable_sort(items.begin(), items.end(), [&](const json::object& x, const json::object& y) { return comes_before(asked, tenant_list(), x, y); });
+    std::string out;
+    for (const auto& item : items) out += item.at("id").as_string();
+    return out;
+  };
+  EXPECT_EQ(order(""), "abc");
+  EXPECT_EQ(order("-id"), "cba");
+  EXPECT_EQ(order("upload_max"), "abc") << "5 and 5 tie, broken by the id";
+  EXPECT_EQ(order("-upload_max"), "cab") << "the tie is broken by the id ascending";
+  EXPECT_EQ(order("durability"), "bac") << "a state sorts in the order its values are listed: replicated, durable";
+  EXPECT_EQ(order("-durability,-id"), "cab");
+  EXPECT_EQ(order("fallback"), "cab") << "a null after every value";
+  EXPECT_EQ(order("-fallback"), "acb") << "a null after every value, descending too";
+  EXPECT_FALSE(comes_before(read_list_query({}, tenant_list()), tenant_list(), a, a));
+}
+
+TEST(ServeListingQuery, ATenantListsCursorCarriesItsOrderAndGoesOnFromItsItem) {
+  const Query asked_query{{"sort", "-upload_max"}, {"filter[durability]", "durable"}, {"q", "org"}};
+  const auto asked = read_list_query(asked_query, tenant_list());
+  const json::object last{{"id", "m"}, {"durability", "durable"}, {"upload_max", 10}, {"hosts", json::array{"m.org"}}};
+  const auto cursor = list_cursor(asked, tenant_list(), last);
+  EXPECT_EQ(cursor.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"), std::string::npos);
+  auto resumed_query = asked_query;
+  resumed_query.emplace("cursor", cursor);
+  resumed_query.emplace("limit", "3");
+  const auto resumed = read_list_query(resumed_query, tenant_list());
+  EXPECT_TRUE(resumed.after_item.has_value());
+  EXPECT_TRUE(past_cursor(asked, tenant_list(), last)) << "no cursor: every item is on the page";
+  EXPECT_FALSE(past_cursor(resumed, tenant_list(), last)) << "the item it was given is not after itself";
+  EXPECT_FALSE(past_cursor(resumed, tenant_list(), json::object{{"id", "z"}, {"upload_max", 11}}));
+  EXPECT_FALSE(past_cursor(resumed, tenant_list(), json::object{{"id", "a"}, {"upload_max", 10}}));
+  EXPECT_TRUE(past_cursor(resumed, tenant_list(), json::object{{"id", "n"}, {"upload_max", 10}}));
+  EXPECT_TRUE(past_cursor(resumed, tenant_list(), json::object{{"id", "a"}, {"upload_max", 9}}));
+  EXPECT_TRUE(past_cursor(resumed, tenant_list(), json::object{{"id", "a"}})) << "a null after every value";
+
+  for (Query other : {
+           Query{{"sort", "upload_max"}, {"filter[durability]", "durable"}, {"q", "org"}},
+           Query{{"filter[durability]", "durable"}, {"q", "org"}},
+           Query{{"sort", "-upload_max"}, {"q", "org"}},
+           Query{{"sort", "-upload_max"}, {"filter[durability]", "durable"}},
+       }) {
+    other.emplace("cursor", cursor);
+    EXPECT_NE(tenant_refusal(other), "accepted") << "a cursor carries its list's sort and filter";
+  }
+  EXPECT_NE(tenant_refusal(Query{{"cursor", listing_cursor(read_listing_query({}), "/a")}}), "accepted") << "a listing's cursor is no tenant list's";
+  EXPECT_NE(refusal(Query{{"cursor", list_cursor(read_list_query({}, tenant_list()), tenant_list(), last)}}), "accepted") << "nor the other way";
+}
+
+TEST(ServeListingQuery, TheTenantsSearchCoversTheirHosts) {
+  const json::object tenant{{"id", "acme"},          {"hosts", json::array{"www.Example.org", "cdn.example.net"}},
+                            {"cache", "max-age=60"}, {"index", "index.html"},
+                            {"fallback", ""},        {"upload_max", 100}};
+  const auto search = [&](const std::string& text) { return keeps(read_list_query(Query{{"q", text}}, tenant_list()), tenant_list(), tenant); };
+  EXPECT_TRUE(search("ACME"));
+  EXPECT_TRUE(search("example.net"));
+  EXPECT_TRUE(search("www.example"));
+  EXPECT_TRUE(search("max-age"));
+  EXPECT_FALSE(search("100")) << "a number is not a text field";
+  EXPECT_FALSE(search("nowhere"));
 }
 
 }  // namespace
