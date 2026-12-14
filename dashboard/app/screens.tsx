@@ -5,22 +5,26 @@
 // Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 //
 
-// The dashboard's screens, one route table for both roots: the Overview every Tir plugin opens on
-// (whoami, cluster and node; the library's shared one replaces it once tir-admin-ui has it), the tenants, one tenant with
-// its settings changed in place, and a tenant's paths a directory at a time. They ask the library's
+// The dashboard's screens, one route table for both roots: the library's shared Overview every Tir
+// plugin opens on (who you are, this node, the cluster, and Dannan's partition and clock) with
+// Dannan's own screens, the tenants, one tenant with its settings changed in place, and a tenant's paths a directory at a time. They ask the library's
 // contexts for the client and so do not know whether they are in the console or on their own page;
 // `embedded` only tells the shell which parts the console draws. What needs aonbharr:admin is
 // offered only to one who holds it, and the API refuses it to anyone else whatever is offered.
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Outlet, type RouteObject, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
-import { AdminShell, DataTable, DetailPanel, Messages, StatusPill, useAct, useApi, useCursorPages, useLoad, when } from "tir-admin-ui";
+import { AdminShell, dannanRoutes, dannanSections, DataTable, DetailPanel, Messages, Overview, useAct, useApi, useCursorPages, useLoad, when } from "tir-admin-ui";
 
 import { admin_scope, AonbharrApi, read_scope, security_headers, type Tenant, type TenantSettings, type Whoami } from "./api";
+
+// The service name the library reads scopes by: aonbharr:read and aonbharr:admin.
+const service = "aonbharr";
 
 const SECTIONS = [
 	{ to: "/", label: "Overview", scope: read_scope },
 	{ to: "/tenants", label: "Tenants", scope: read_scope },
+	...dannanSections(service),
 ];
 
 // Who is signed in, read once by the layout and handed to every screen.
@@ -45,54 +49,6 @@ function Page({ title, actions, children }: { title: string; actions?: ReactNode
 			</div>
 			{children}
 		</div>
-	);
-}
-
-const member_tones = { up: "good", joining: "warn", leaving: "warn", down: "bad" } as const;
-const check_tones = { ok: "good", failing: "bad" } as const;
-
-function Overview() {
-	const api = useApi<AonbharrApi>();
-	const whoami = useWhoami();
-	const node = useLoad(() => api.node(), [api]);
-	const cluster = useLoad(() => api.cluster(), [api]);
-	return (
-		<Page title="Overview">
-			<Messages loadError={node.error ?? cluster.error} />
-			{node.value && (
-				<DetailPanel
-					title="This node"
-					details={[
-						{ label: "Node", value: node.value.id, mono: true, copy: node.value.id },
-						{ label: "Version", value: node.value.version, mono: true },
-						{ label: "Up for", value: `${node.value.uptime_s} s` },
-						{ label: "Signed in as", value: whoami?.name ?? whoami?.subject ?? "" },
-						{ label: "Scopes", value: whoami?.scopes.join(", ") ?? "" },
-					]}
-				/>
-			)}
-			<DataTable
-				label="Checks"
-				columns={[
-					{ key: "name", label: "Check" },
-					{ key: "state", label: "State", render: check => <StatusPill state={check.ok ? "ok" : "failing"} tones={check_tones} /> },
-					{ key: "detail", label: "Detail", render: check => check.detail ?? "" },
-				]}
-				rows={node.value?.checks}
-				rowKey={check => check.name}
-			/>
-			<DataTable
-				label="Members"
-				columns={[
-					{ key: "id", label: "Member", render: member => <span className="mono">{member.id}</span>, sortBy: member => member.id },
-					{ key: "address", label: "Address", render: member => <span className="mono">{member.address}</span> },
-					{ key: "state", label: "State", render: member => <StatusPill state={member.state} tones={member_tones} />, sortBy: member => member.state },
-					{ key: "version", label: "Version" },
-				]}
-				rows={cluster.value?.items}
-				rowKey={member => member.id}
-			/>
-		</Page>
 	);
 }
 
@@ -389,7 +345,8 @@ export function screens(embedded: boolean): RouteObject[] {
 		{
 			element: <Layout embedded={embedded} />,
 			children: [
-				{ index: true, element: <Overview /> },
+				{ index: true, element: <Overview service={service} dannan /> },
+				...dannanRoutes(service),
 				{ path: "tenants", element: <Tenants /> },
 				{ path: "tenants/new", element: <NewTenant /> },
 				{ path: "tenants/:id", element: <TenantScreen /> },
