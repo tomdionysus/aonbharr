@@ -34,13 +34,10 @@ seven route cases seen red first.
 
 Next, in order:
 
-1. move the dashboard to `tir-admin-ui` 0.1.7, take the library's
-   Overview, and alias `react-router` to its production build (asked by Tir
-   Admin, 2026-12-14);
-2. the rest of the listeners list (below): `stand_down`,
+1. the rest of the listeners list (below): `stand_down`,
    `build/try-node.sh`, the README and `LLMS.yaml` corrections, the classical
    certificate settings when Dannan carries `aa420c14`;
-3. later on the admin API: the real credential check (Dannan 0.16.0), the
+2. later on the admin API: the real credential check (Dannan 0.16.0), the
    dashboard's `PathItem.version`, `set-tenant` gaining hosts, bounds,
    durability and index.
 
@@ -58,8 +55,9 @@ In progress, in order:
 2. **The admin API's listing** is done and in the root (`COMPLETED.md`);
    its credential check waits for Dannan 0.16.0's admin kit. The Tenants
    screen still filters one page in the browser (`filterText`): it moves to
-   the service's `q` with tir-admin-ui's list screens, once tagged. The
-   shared Overview replaces ours when tir-admin-ui tags it.
+   the service's `q` with tir-admin-ui's list screens, 0.1.7 is tagged as
+   carrying "the whole list", to be read for it next. The dashboard takes
+   the library's Overview and Dannan screens on 0.1.7 (`COMPLETED.md`).
 3. **The tenant change's guards**, once the add's cases pass: each forced
    order once with its guard out (`build/scratch/guard.py <guard> out|in`),
    seen red: the lease (`AChangeWaitsForOneThatHasReadAndNotWritten`), the
@@ -234,6 +232,12 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+- **The cluster list takes `cursor` and `limit`** (2026-12-14): the
+  contract's lists page with them and the shared Overview asks
+  `/api/v1/cluster?limit=50`; a list bounded by design may answer whole,
+  which does not let it refuse the parameters. The document and the
+  stand-in page it like any list. The route itself is Dannan's kit's.
 
 - **The admin API writes tenants through a request on the intake** (Tom,
   2026-12-14): `TenantIntake` gains a second entry, a record or a change
