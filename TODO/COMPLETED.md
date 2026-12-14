@@ -2,6 +2,20 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-14: the intake answers a tenant write
+
+`TenantIntake::request()` (`99cf280`), for the admin API's POST and PUT.
+The members are asked first, the tenants space opened as a round opens it,
+so a duplicate, a missing tenant or a record not the one read is refused
+with nothing written; otherwise the request's file is left with
+`durable_create_file`, so of two writers one wins and the other is busy,
+and the round answers it when it removes the file (made) or refuses it
+(duplicate, changed, absent, refused: answered and the file removed). Its
+deadline (`request_deadline`, 30 s) answers unknown and keeps the file;
+stop answers every waiting request unknown. Seen red on a stub, 11 of 11;
+then `NamesTenantIntakeRequest` 11 of 11, and the tenant suites 112 of 116,
+the four failures the known Dagda cut-off cases.
+
 ## 2026-12-14: change format 3, for the admin API's PUT
 
 `TenantChange` format 3 adds hosts (5), durability (6), `entries_max` (7),
