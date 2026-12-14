@@ -150,6 +150,10 @@ void add_settings(config::Reader& reader) {
       {"admin.page_max", Kind::value, "--admin-page-max", "AONBHARR_ADMIN_PAGE_MAX", "the most items one page of an admin listing holds (default 1000)"});
   reader.settings.push_back({"admin.listing_visits", Kind::value, "--admin-listing-visits", "AONBHARR_ADMIN_LISTING_VISITS",
                              "the entries one page of an admin listing visits at most (default 100000)"});
+  reader.settings.push_back(
+      {"admin.body_bytes", Kind::value, "--admin-body-bytes", "AONBHARR_ADMIN_BODY_BYTES", "a tenant write's body at most, past it 413 (default 1 MiB)"});
+  reader.settings.push_back({"admin.write_deadline", Kind::value, "--admin-write-deadline", "AONBHARR_ADMIN_WRITE_DEADLINE",
+                             "seconds a tenant write waits for every member to hold it (default 30)"});
   reader.settings.push_back({"spool.path", Kind::value, "--spool-path", "AONBHARR_SPOOL_PATH", "the directory uploads wait in, the spool's alone"});
   reader.settings.push_back({"spool.limit", Kind::value, "--spool-limit", "AONBHARR_SPOOL_LIMIT", "the most bytes uploads hold in the spool"});
   reader.settings.push_back({"spool.principal_limit", Kind::value, "--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT",
@@ -210,6 +214,9 @@ NodeSettings node_settings(const config::Settings& settings) {
     out.admin.bounds.limit_default = std::min(out.admin.bounds.limit_default, out.admin.bounds.limit_max);
   }
   if (const auto visits = settings.number("admin.listing_visits", 1, most)) out.admin.listing_visits = static_cast<std::size_t>(*visits);
+  if (const auto body = settings.number("admin.body_bytes", 1, most)) out.admin.body_bytes = *body;
+  // In milliseconds the deadline must fit a signed count.
+  if (const auto seconds = settings.number("admin.write_deadline", 1, most / 1000)) out.write_deadline = std::chrono::seconds(*seconds);
   return out;
 }
 

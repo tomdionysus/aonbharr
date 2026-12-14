@@ -16,6 +16,8 @@
 //   GET /api/v1/tenants                        aonbharr:read
 //   GET /api/v1/tenants/{tenant}               aonbharr:read
 //   GET /api/v1/tenants/{tenant}/paths         aonbharr:read
+//   POST /api/v1/tenants                       aonbharr:admin
+//   PUT /api/v1/tenants/{tenant}               aonbharr:admin
 //
 // The tenants are those in force, as the loader last read them; before its first load a tenant
 // route is 503 `busy`. They are held whole, so their list is sorted and filtered whole on every
@@ -33,6 +35,13 @@
 // one seek, not the subdirectory's contents. A page holds `limit` items, or fewer with a `next` once
 // it has visited `listing_visits` keys, so that a sparse filter is bounded work a request.
 //
+// A write is the intake's (names/tenant_intake.h): POST adds a tenant, PUT gives its settings whole
+// and needs If-Match, its tags compared strongly with the record the members hold, `*` any. The body,
+// at most `body_bytes`, is read whole and parsed strictly: every field the contract's NewTenant or
+// TenantSettings names, and no other. The answer waits for the intake's: made is 201 or 200 with the
+// tenant and its tag; duplicate 409, absent 404, changed 412, refused 400; busy, unavailable and
+// unknown 503 with Retry-After, as whether an unknown write landed is learned with GET.
+//
 // It is control work (law 1): a bounded number of namespace pages a request, each with the
 // namespace's deadline.
 //
@@ -49,6 +58,7 @@
 #include <vector>
 
 #include "aonbharr/names/namespace.h"
+#include "aonbharr/names/tenant_intake.h"
 #include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/serve/listing_query.h"
 #include "dannan/http/server.h"
@@ -90,16 +100,22 @@ dannan::http::Response admin_core_error(dannan::http::Status status, const std::
 struct AdminOptions {
   ListingBounds bounds;                 // a page's items: 100 unless asked, at most 1000
   std::size_t listing_visits = 100000;  // keys visited for one page, at most
+  uint64_t body_bytes = 1 << 20;        // a write's body, at most; past it 413
 };
+
+// Asks for a tenant write: names::TenantIntake::request's shape. Called on any thread; `done` is
+// posted to the executor given, once.
+using RequestWrite = std::function<void(names::TenantWrite asked, boost::asio::any_io_executor executor, std::function<void(names::TenantWritten)> done)>;
 
 class AdminApi {
  public:
   // The tenants in force, null before the first load. Called on any thread.
   using CurrentTenants = std::function<std::shared_ptr<const names::Tenants>()>;
 
-  // `names`, `check`, what `tenants` reads and the executor's context outlive this one's stop().
-  AdminApi(names::Namespace& names, CurrentTenants tenants, const AdminCheck& check, AdminOptions options, boost::asio::any_io_executor executor,
-           dannan::status::ScopedLogger log);
+  // `names`, `check`, what `tenants` and `write` call and the executor's context outlive this one's
+  // stop().
+  AdminApi(names::Namespace& names, CurrentTenants tenants, RequestWrite write, const AdminCheck& check, AdminOptions options,
+           boost::asio::any_io_executor executor, dannan::status::ScopedLogger log);
   // Stops it, if it was not.
   ~AdminApi();
   AdminApi(const AdminApi&) = delete;

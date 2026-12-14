@@ -38,6 +38,9 @@
 //     larger limit is cut to it, and the default page (100) is never over it.
 //   admin.listing_visits (default 100000, at least 1): the entries one page of a listing visits at
 //     most, so that a page over many entries a filter skips still ends (law 4) and gives a cursor.
+//   admin.body_bytes (default 1 MiB, at least 1): a tenant write's body at most, past it 413.
+//   admin.write_deadline (seconds, default 30, at least 1): how long a tenant write waits for every
+//     member to hold it before it is answered 503, its outcome to be learned with GET.
 //   spool.path (default "spool" under the node's state directory), spool.limit (default 1 GiB),
 //     spool.principal_limit (default 256 MiB, or the limit if that is less): where uploads wait, and
 //     the most they hold, in all and for one principal. Neither may be under one whole upload.
@@ -61,6 +64,7 @@
 
 #include "aonbharr/names/tenant.h"
 #include "aonbharr/names/tenant_change.h"
+#include "aonbharr/names/tenant_intake.h"
 #include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/serve/admin_api.h"
 #include "aonbharr/serve/field_text.h"
@@ -99,6 +103,7 @@ struct NodeSettings {
   std::size_t header_bytes = header_default_bytes;
   std::size_t writing_max = serve::UploadsOptions{}.writing_max;
   serve::AdminOptions admin;
+  std::chrono::milliseconds write_deadline = names::TenantIntakeOptions{}.request_deadline;
 };
 
 // Adds Aonbharr's own settings to the helper's reader.
