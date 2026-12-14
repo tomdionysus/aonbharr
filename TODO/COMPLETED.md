@@ -2,6 +2,20 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-14: the dashboard on tir-admin-ui 0.1.7
+
+The dashboard moved from `tir-admin-ui` 0.1.6 to 0.1.7 and takes the
+library's `Overview` (`service="aonbharr"`, with the Dannan panel) and
+`dannanRoutes`/`dannanSections` in place of its own Overview. The
+production alias of `react-router` was already in `vite.shared.ts`. The
+shared Overview pages the cluster with `?limit=50`, which the document and
+the stand-in refused; `/cluster` now takes `cursor` and `limit` and its
+`next` may be a cursor (Decisions). Gate on jupiter, once: `tsc` clean,
+vitest 28 of 28 (the cluster case's refusal of `limit` became paging, and
+the Overview case reads checks as the library draws them), `npm run build`
+green, `ServeAdminApi` 24 of 24 on the rebuilt daemon, `ci.sh check` 0.
+Playwright's headless Chromium is now installed for root on jupiter.
+
 ## 2026-12-14: the dev prefix on Dagda's cut-off mends
 
 The dev prefix on jupiter was rebuilt from Dagda develop `37e5d90f` (the
