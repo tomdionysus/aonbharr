@@ -96,7 +96,11 @@ A listener on a loopback address with no certificate serves plain HTTP, for a
 TLS front on the same host: that is the relaxation `loopback.plain`, logged
 WARN on each use and refused by `tls.relaxations.loopback.plain.refuse`. So
 the operations listener, on 127.0.0.1 by default, needs a certificate only
-when it is moved off loopback. The cluster's key also gives the store's key,
+when it is moved off loopback. The API asks for a bearer credential holding
+`aonbharr:read` (and `aonbharr:admin` to change anything); until the node is
+given its identity provider it resolves none, so every API request is
+answered 401. `admin.page_max` (default 1000) and `admin.listing_visits`
+(default 100000) bound one page of a listing. The cluster's key also gives the store's key,
 so every member's file has to be the same. OpenSSL 3.5 makes a certificate:
 
 ```sh
