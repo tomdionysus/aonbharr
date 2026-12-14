@@ -146,6 +146,10 @@ void add_settings(config::Reader& reader) {
                              "the request head's bytes at most, never under http.header_line_bytes (default 32768)"});
   reader.settings.push_back({"uploads.writing_max", Kind::value, "--uploads-writing-max", "AONBHARR_UPLOADS_WRITING_MAX",
                              "the uploads whose objects are in memory at once while written; the rest wait on disk (default 4)"});
+  reader.settings.push_back(
+      {"admin.page_max", Kind::value, "--admin-page-max", "AONBHARR_ADMIN_PAGE_MAX", "the most items one page of an admin listing holds (default 1000)"});
+  reader.settings.push_back({"admin.listing_visits", Kind::value, "--admin-listing-visits", "AONBHARR_ADMIN_LISTING_VISITS",
+                             "the entries one page of an admin listing visits at most (default 100000)"});
   reader.settings.push_back({"spool.path", Kind::value, "--spool-path", "AONBHARR_SPOOL_PATH", "the directory uploads wait in, the spool's alone"});
   reader.settings.push_back({"spool.limit", Kind::value, "--spool-limit", "AONBHARR_SPOOL_LIMIT", "the most bytes uploads hold in the spool"});
   reader.settings.push_back({"spool.principal_limit", Kind::value, "--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT",
@@ -201,6 +205,11 @@ NodeSettings node_settings(const config::Settings& settings) {
     out.header_bytes = out.header_line_bytes;
   }
   if (const auto writing = settings.number("uploads.writing_max", 1, most)) out.writing_max = static_cast<std::size_t>(*writing);
+  if (const auto page = settings.number("admin.page_max", 1, most)) {
+    out.admin.bounds.limit_max = static_cast<std::size_t>(*page);
+    out.admin.bounds.limit_default = std::min(out.admin.bounds.limit_default, out.admin.bounds.limit_max);
+  }
+  if (const auto visits = settings.number("admin.listing_visits", 1, most)) out.admin.listing_visits = static_cast<std::size_t>(*visits);
   return out;
 }
 

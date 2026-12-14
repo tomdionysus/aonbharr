@@ -34,6 +34,10 @@
 //     nginx's; it goes with the move to Dannan 0.16.0, whose default is past it.
 //   uploads.writing_max (default 4, at least 1): the uploads whose objects are in memory at once
 //     while written (law 4); the rest wait on disk in order, so it refuses none.
+//   admin.page_max (default 1000, at least 1): the most items one page of an admin listing holds; a
+//     larger limit is cut to it, and the default page (100) is never over it.
+//   admin.listing_visits (default 100000, at least 1): the entries one page of a listing visits at
+//     most, so that a page over many entries a filter skips still ends (law 4) and gives a cursor.
 //   spool.path (default "spool" under the node's state directory), spool.limit (default 1 GiB),
 //     spool.principal_limit (default 256 MiB, or the limit if that is less): where uploads wait, and
 //     the most they hold, in all and for one principal. Neither may be under one whole upload.
@@ -58,6 +62,7 @@
 #include "aonbharr/names/tenant.h"
 #include "aonbharr/names/tenant_change.h"
 #include "aonbharr/names/tenant_loader.h"
+#include "aonbharr/serve/admin_api.h"
 #include "aonbharr/serve/field_text.h"
 #include "aonbharr/serve/new_tenant.h"
 #include "aonbharr/serve/spool.h"
@@ -93,6 +98,7 @@ struct NodeSettings {
   std::size_t header_line_bytes = serve::header_line_default_bytes;
   std::size_t header_bytes = header_default_bytes;
   std::size_t writing_max = serve::UploadsOptions{}.writing_max;
+  serve::AdminOptions admin;
 };
 
 // Adds Aonbharr's own settings to the helper's reader.

@@ -91,6 +91,8 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"http.header_line_bytes", {"--http-header-line-bytes", "AONBHARR_HTTP_HEADER_LINE_BYTES"}},
       {"http.header_bytes", {"--http-header-bytes", "AONBHARR_HTTP_HEADER_BYTES"}},
       {"uploads.writing_max", {"--uploads-writing-max", "AONBHARR_UPLOADS_WRITING_MAX"}},
+      {"admin.page_max", {"--admin-page-max", "AONBHARR_ADMIN_PAGE_MAX"}},
+      {"admin.listing_visits", {"--admin-listing-visits", "AONBHARR_ADMIN_LISTING_VISITS"}},
       {"spool.limit", {"--spool-limit", "AONBHARR_SPOOL_LIMIT"}},
       {"spool.principal_limit", {"--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT"}},
       {"tenant.id", {"--tenant-id", "AONBHARR_TENANT_ID"}},
@@ -214,6 +216,25 @@ TEST(NodeSettings, TheUploadsWrittenAtOnceAreTheOperators) {
   EXPECT_EQ(node_settings(read({})).writing_max, serve::UploadsOptions{}.writing_max);
   EXPECT_EQ(node_settings(read({"--uploads-writing-max", "16"})).writing_max, 16u);
   EXPECT_THROW((void)node_settings(read({"--uploads-writing-max", "0"})), config::ConfigError);
+}
+
+// A listing's page is cut to the operator's most, and a page smaller than the default is the default;
+// the entries one page visits are bounded so that a page of skipped paths still ends (law 4). Each at
+// least one, or no page would hold anything.
+TEST(NodeSettings, TheAdminListingsBoundsAreTheOperators) {
+  const auto unset = node_settings(read({}));
+  EXPECT_EQ(unset.admin.bounds.limit_max, serve::ListingBounds{}.limit_max);
+  EXPECT_EQ(unset.admin.bounds.limit_default, serve::ListingBounds{}.limit_default);
+  EXPECT_EQ(unset.admin.listing_visits, serve::AdminOptions{}.listing_visits);
+  const auto given = node_settings(read({"--admin-page-max", "5000", "--admin-listing-visits", "7"}));
+  EXPECT_EQ(given.admin.bounds.limit_max, 5000u);
+  EXPECT_EQ(given.admin.bounds.limit_default, serve::ListingBounds{}.limit_default);
+  EXPECT_EQ(given.admin.listing_visits, 7u);
+  const auto small = node_settings(read({"--admin-page-max", "10"}));
+  EXPECT_EQ(small.admin.bounds.limit_max, 10u);
+  EXPECT_EQ(small.admin.bounds.limit_default, 10u);
+  EXPECT_THROW((void)node_settings(read({"--admin-page-max", "0"})), config::ConfigError);
+  EXPECT_THROW((void)node_settings(read({"--admin-listing-visits", "0"})), config::ConfigError);
 }
 
 // The tenant's Cache-Control is read as the field is, within the operator's line.

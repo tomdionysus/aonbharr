@@ -36,6 +36,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -50,10 +51,10 @@
 #include "aonbharr/node/settings.h"
 #include "aonbharr/node/status.h"
 #include "aonbharr/node/versions.h"
+#include "aonbharr/serve/admin_api.h"
 #include "aonbharr/serve/drain.h"
 #include "aonbharr/serve/files.h"
 #include "aonbharr/serve/new_tenant.h"
-#include "aonbharr/serve/paths_api.h"
 #include "aonbharr/serve/spool.h"
 #include "aonbharr/serve/spool_opener.h"
 #include "aonbharr/serve/upload_key.h"
@@ -82,6 +83,13 @@ constexpr const char* uploads_check = "aonbharr.uploads";
 // The listeners' names are their settings' too.
 constexpr const char* https_listener = "https";
 constexpr const char* operations_listener = "operations";
+
+// Resolves no credential, so the admin API answers every request 401 until the node is given its
+// identity provider (Lugh, through Dannan's admin kit): nothing of a tenant is shown to anyone unproved.
+class NoCaller final : public aonbharr::serve::AdminCheck {
+ public:
+  std::optional<aonbharr::serve::Caller> check(const dannan::http::Request&) const override { return std::nullopt; }
+};
 
 // Why this process may not leave a file in `state` for the daemon, empty when it may: the daemon
 // runs as the directory's owner, and could not read a file of anyone else's.
@@ -238,7 +246,8 @@ int main(int argc, char** argv) {
   std::unique_ptr<names::TenantIntake> intake;
   std::unique_ptr<serve::Files> files;
   std::unique_ptr<serve::Uploads> uploads;
-  std::unique_ptr<serve::PathsApi> paths_api;
+  NoCaller no_caller;
+  std::unique_ptr<serve::AdminApi> admin_api;
   std::unique_ptr<dannan::listen::StreamListener> files_accepting;
   std::unique_ptr<dannan::listen::StreamListener> operations_accepting;
   std::unique_ptr<dannan::http::Server> files_server;
@@ -260,8 +269,8 @@ int main(int argc, char** argv) {
       operations_server.reset();
       files_accepting.reset();
       operations_accepting.reset();
-      if (paths_api) paths_api->stop();
-      paths_api.reset();
+      if (admin_api) admin_api->stop();
+      admin_api.reset();
       if (uploads) uploads->stop();
       uploads.reset();
       if (files) files->stop();
@@ -349,7 +358,7 @@ int main(int argc, char** argv) {
           return id;
         },
         program.logger("aonbharr.uploads"), uploads_options);
-    paths_api = std::make_unique<serve::PathsApi>(*paths, current, context.time().executor(), program.logger("aonbharr.api"));
+    admin_api = std::make_unique<serve::AdminApi>(*paths, current, no_caller, settings.admin, context.time().executor(), program.logger("aonbharr.api"));
 
     // Two servers, as the operations server's own paths would be taken from every tenant: the files
     // server is given no readiness, so /health there is a tenant's.
@@ -362,9 +371,12 @@ int main(int argc, char** argv) {
     uploads->add_routes(files_routes);
     files_server = std::make_unique<dannan::http::Server>(executor, bounds, std::move(files_routes), nullptr, program.logger("aonbharr.http"));
     dannan::http::Router operations_routes;
-    paths_api->add_routes(operations_routes);
-    operations_server =
-        std::make_shared<dannan::http::Server>(executor, bounds, std::move(operations_routes), &context.readiness(), program.logger("aonbharr.http"));
+    admin_api->add_routes(operations_routes);
+    // What the operations server refuses itself is said in the admin API's envelope.
+    auto operations_bounds = bounds;
+    operations_bounds.error_body = serve::admin_core_error;
+    operations_server = std::make_shared<dannan::http::Server>(executor, operations_bounds, std::move(operations_routes), &context.readiness(),
+                                                               program.logger("aonbharr.http"));
     program.on_drain(
         [&](dannan::contract::Deadline, std::function<void()> done) { serve::drain(*files_server, *uploads, operations_server, std::move(done)); });
 
