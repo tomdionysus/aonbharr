@@ -2,6 +2,32 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## The repin to Dannan 0.15.0 and Dagda develop's node (2026-12-14)
+
+`bac6622` on `feature/listeners`, pushed to GitHub and the forge with
+`feature/single-page-app`'s last records commit. Dannan 0.15.0 (OpenSSL
+only through Dannan; the tests link it for their certificate fixture), the
+suite's TLS tuning on each listener, plain HTTP on a loopback listener with
+no certificate (`loopback.plain`, refused by
+`tls.relaxations.loopback.plain.refuse`), and Dagda develop 021e87b3's node
+constructor: the store's key from the cluster key file loaded as version 1
+(`node::store_key`, two tests), the root's `WrapSuite`, a WARN naming the
+bridge. Every test moved to Dannan 0.15's test API; two tests restated
+where the requirement moved (a classical certificate refused when the
+listener is set up; the operations listener plain on its default loopback
+address). Gate on jupiter, release build against the dev prefix: the suite
+once, 337 passed and 7 failed, then the two restated tests' suites (24)
+passed. The 5 left are Dagda's: the four intake cases, and
+`NamesTenantWitness.ANodeCutOffNamesThePeersItDidNotHear` new on develop.
+
+Handoff: dagda-ee has both faults, found from our probes on the candidate
+`788fb8d0`. A lagging node learns a peer's newer head and never fetches it,
+because only a converged read does. Dagda's tracker counts only the active
+roster as holders, so a node cut off long enough answers caught up. Both
+are theirs to mend, with a fresh pair on jupiter when they say. The probe
+patches live only in `/home/tom/aonbharr/build-086/aonbharr-src` (the
+originals as `*.orig` beside it).
+
 ## The dashboard tested against a stand-in held to the contract (2026-12-13)
 
 `17f1152`. The stand-in (`dashboard/standin/standin.ts`) is a pure handler,

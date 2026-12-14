@@ -8,56 +8,37 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 Tom, directly (2026-12-13): carry on autonomously, commit and push as
 required, ask interactively. `develop` (`134c430`) waits for Dagda's mend
-before the merge. `feature/single-page-app` is pushed to GitHub and the
-forge, except its last records commit ("Note the development Dagda's
-build on jupiter"), which is pushed after the held-word scan. It holds the
-dashboard, the tenant change and add, the 0.8.5 repin, response headers by
-name, the path put (entry format 2), capability fixes 11 to 13, the witness,
-and `http.header_line_bytes`.
+before the merge. `feature/single-page-app` (`0a016b5`) and
+`feature/listeners` (`6ea59d1`) are pushed to GitHub and the forge.
 
 Uploads write content at the tenant's durability, `durable` by default and
 never below `replicated`, which answers the coordinator's ask (2026-12-14);
 only the names registers wait for Dagda 0.9.0's majority.
 
-**Now (2026-12-14), on `feature/listeners`:** `feature/single-page-app` is
-merged into it (`a771eac`, local). Written and uncommitted: the repin to
-Dannan 0.15.0 against the dev prefix `/home/tom/aonbharr/build-dev/prefix/usr`
-(Dannan 0.15.0 debs, Dagda develop 021e87b3 from `git archive`), the
-suite's `TlsTuning`, loopback plain HTTP, Dagda develop's node constructor
-(`node::store_key` from the cluster key file loaded as version 1, the
-root's `WrapSuite`, a WARN naming the v1 bridge, upload ids from the
-suite's entropy), and every test moved to Dannan 0.15's test API. It
-builds clean on jupiter (`build-dev/release`). The suite once: 337 passed,
-7 failed:
-- the four intake cases, Dagda's (as on 0.8.5);
-- `NamesTenantWitness.ANodeCutOffNamesThePeersItDidNotHear`, new on
-  develop: a node cut off answers a fresh `caught_up` as caught up with
-  nobody unheard. Sent to dagda-ee as a develop finding;
-- `NodeListeners.AnEcdsaCertificateServesNoClient` and
-  `Aonbharrd.AListenerWithoutItsCertificateIsRefusedAsASetting`, ours: the
-  requirements moved (Dannan 0.15 refuses a classical certificate when the
-  listener is set up; the operations listener's default loopback address now
-  serves plain HTTP). Both tests are restated, formatted and checked, not
-  yet rebuilt.
+**Now, on `feature/listeners`:** `feature/single-page-app` is merged in,
+and the repin to Dannan 0.15.0 and Dagda develop 021e87b3's node constructor
+is committed (`bac6622`; `COMPLETED.md` has the gate). Until Dagda releases
+that constructor, the branch builds only against the dev prefix
+`/home/tom/aonbharr/build-dev/prefix/usr` on jupiter (`build-dev/release`).
+The five failures left are Dagda's: the four intake cases, and
+`NamesTenantWitness.ANodeCutOffNamesThePeersItDidNotHear` on develop.
 
-**Dagda's intake fault (dagda-ee, for the coordinator):** the pair on
-Dannan 0.14.2 (plain 0.8.5 fails all four cases; Dagda's candidate
-`788fb8d0` passes `AChangeIsMadeToWhatThePeersHold` only) and a first probe
-(after the heal, node 1's witness reports it lags node 0 through the whole
-retry loop; a converged read and a fresh `caught_up` from node 0 mend it at
-once) are sent. Probe 2 (each false `caught_up` in node 1's witness with
-node 0's local head, and Dagda's log lines after the heal) is patched into
-the candidate copy `/home/tom/aonbharr/build-086/aonbharr-src` only (the
-originals are saved beside it as `*.orig`) and runs once on jupiter as
-background job; results go to dagda-ee. Told them our retries step the
-intake's clock 60 s every 100 ms, so node 0 takes and gives back the lease
-each round. Dagda's to find; we run what they ask, once.
+**Dagda's two faults, both taken by dagda-ee (2026-12-14),** found by our
+probes on the candidate `788fb8d0`:
+- a lagging node learns a peer's newer head from the caught-up tracker and
+  never fetches it, because only a converged read does;
+- the tracker counts only Dannan's active roster as holders, so a node cut
+  off for longer than `dead_after` answers caught up with nothing compared.
+dagda-ee is writing red tests and mends, then asks for a fresh pair on
+jupiter, once each. The probe patches live only in
+`/home/tom/aonbharr/build-086/aonbharr-src`, with the originals beside them
+as `*.orig`; restore those before the pair.
 
-Next, in order: probe 2's result to dagda-ee; rebuild and run the two
-restated tests once; read the relaxation's key from `aonbharrd --help` into
-`settings.h`; commit (code and records apart); held-word scan; push
-`feature/listeners` and the pending `feature/single-page-app` records
-commit; then the rest of the listeners list.
+Next, in order: the rest of the listeners list (the handshake tests, the
+root's missing-operations-certificate test, the admin API behind
+refuse-all, `stand_down`, `build/try-node.sh`, `header_bytes` and
+`writing_max` as settings, the classical certificate settings, deadlines
+from the node's TimeSource); the pair when dagda-ee asks.
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
 last points (2026-12-14): a read past its deadline before the head is 503
