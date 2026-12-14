@@ -2,6 +2,20 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-14: the dev prefix on Dagda's cut-off mends
+
+The dev prefix on jupiter was rebuilt from Dagda develop `37e5d90f` (the
+cut-off mends `9d36ab75`, `7f36c8aa`, `6d66aac2`, on Dannan 0.15.0),
+installed in `lib/aarch64-linux-gnu`. Aonbharr's exact Dagda pin moved
+to the version that tree reports: with the old pin, CMake fell back to
+the system's older Dagda and the link failed. A fresh configure with the
+prefix in `CMAKE_PREFIX_PATH` finds the prefix's Dagda and Dannan, and the
+test binary loads both from it. Gate, once each: the five cut-off cases 5
+of 5; the full suite 385 of 385. Told dagda-ee. Answered Tir Admin: the
+packaged listeners wait on a Dagda release on Dannan 0.15.0 and the merge
+into develop; the manifest, CORS and cache headers are Dannan 0.16.0's
+admin kit.
+
 ## 2026-12-14: the history carries Tom's address
 
 Tom's ruling: every commit moves to Tom Cully <mail@tomcully.com>. All 238
