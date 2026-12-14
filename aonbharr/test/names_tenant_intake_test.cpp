@@ -1146,5 +1146,25 @@ TEST_F(NamesTenantIntakeRequest, StopAnswersAWaitingWriteUnknown) {
   EXPECT_EQ(after->outcome, Outcome::unavailable) << "nothing is asked once stopped";
 }
 
+// Forced order: the request's file is left, and before its round looks at it another writes the id.
+// The round refuses it (judge_new), answers the caller, and removes the file, as nobody else would.
+TEST_F(NamesTenantIntakeRequest, AnAddOvertakenBeforeItsRoundIsAnsweredAndItsFileRemoved) {
+  hold_on_threads();
+  files.before_open = [this](const dannan::storage::Path& path, int times) {
+    if (path == directory / "acme" && times == 1) gate.hold();
+  };
+  const auto answer = asking(adding("acme", serving("acme.org")));
+  ASSERT_TRUE(until([&] { return gate.held(); })) << told();
+  EXPECT_TRUE(waits("acme")) << "the round looks at a file left";
+  ASSERT_NO_FATAL_FAILURE(write("acme", record(serving("acme.net"))));
+  gate.open();
+  ASSERT_TRUE(until([&] { return answer->has_value(); })) << told();
+  EXPECT_EQ((*answer)->outcome, Outcome::duplicate) << (*answer)->why;
+  EXPECT_TRUE(until([&] { return !waits("acme"); })) << "its file is removed";
+  EXPECT_EQ(written("acme"), record(serving("acme.net")));
+  EXPECT_EQ(log->count(LogLevel::info, "is not made (duplicate), and its file is removed"), 1u) << told();
+  EXPECT_EQ(warnings(), 0u) << told();
+}
+
 }  // namespace
 }  // namespace aonbharr::names
