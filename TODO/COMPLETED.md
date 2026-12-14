@@ -2,6 +2,43 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-14: the admin API adds and changes a tenant
+
+POST `/api/v1/tenants` and PUT `/api/v1/tenants/{tenant}` (`2f2ea39`), as
+`2026-12-14-admin-api.md` ("The tenant writes, decided") says. `AdminApi`
+takes a `RequestWrite` function that the root binds to
+`TenantIntake::request`, with the intake's `request_deadline` from
+`admin.write_deadline` (30 s). The body is read whole within
+`admin.body_bytes` (1 MiB, 413 past it) and parsed strictly into a
+`Tenant`. A PUT needs If-Match (428), compared strongly: a weak tag never
+matches and `*` matches any record (RFC 9110 13.1.1). Outcomes: made gives 201 or 200
+with the strong ETag, duplicate gives 409, absent 404, changed 412, refused or a bad body 400,
+and busy or unavailable 503 with Retry-After. The README documents both settings.
+`f3998b0` adds the intake's forced-order case owed since `99cf280`: a
+request overtaken by another write before its round is answered duplicate
+and its file removed.
+
+Gate, jupiter, dev prefix (Dannan 0.15.0, Dagda develop `021e87b3`):
+the seven route cases red on the unapplied routes (56 others passed), then
+`ServeAdminApi.*:NodeSettings.*:NamesTenantIntakeRequest.*` 63 of 63. The
+full suite once at `f3998b0`: 385 cases (354 at `3808bdf`), 381 passed, 4
+failed, all Dagda's known cut-off cases (`ATenantIsNotAddedWhileItsNodeIsCutOff`,
+`AnIdRetiredWhileItsMemberWasDownIsNotAddedAgain`,
+`AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`,
+`NamesTenantWitness.ANodeCutOffNamesThePeersItDidNotHear`).
+`AChangeIsMadeToWhatThePeersHold`, red at `3808bdf`, passed in this run; it
+waits on the same mend and is not counted as fixed. `ci.sh check` 0, 113
+sources.
+
+Dagda's pair on candidate `0c8e95ba` (jupiter `build-086/pair-0c8.log`, one
+run each, the five cut-off cases): maintenance off, 0.8.5 1 of 5 and the
+candidate 5 of 5; maintenance on, 0.8.5 4 of 5 (`AChangeIsMadeToWhatThePeersHold`
+at its deadline) and the candidate 5 of 5. Sent to dagda-ee, who keeps
+`build-086` until their release is settled.
+
+Handoff: push `b9b49f2..` to both remotes after the held-word scan; then
+the listeners list in `ACTIVE.md`.
+
 ## 2026-12-14: the intake answers a tenant write
 
 `TenantIntake::request()` (`99cf280`), for the admin API's POST and PUT.

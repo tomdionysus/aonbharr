@@ -8,110 +8,45 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 Tom, directly (2026-12-13): carry on autonomously, commit and push as
 required, ask interactively. `develop` (`134c430`) waits for Dagda's mend
-before the merge. `feature/single-page-app` (`0a016b5`) and
-`feature/listeners` (`6ea59d1`) are pushed to GitHub and the forge.
+before the merge. `feature/single-page-app` (`0a016b5`) is pushed to both
+remotes; `feature/listeners` is pushed to `964cefe`, and `b9b49f2` to
+`f3998b0` are local.
 
 Uploads write content at the tenant's durability, `durable` by default and
-never below `replicated`, which answers the coordinator's ask (2026-12-14);
-only the names registers wait for Dagda 0.9.0's majority.
+never below `replicated`; only the names registers wait for Dagda 0.9.0's
+majority.
 
-**Now, on `feature/listeners`:** `feature/single-page-app` is merged in,
-and the repin to Dannan 0.15.0 and Dagda develop 021e87b3's node constructor
-is committed (`bac6622`; `COMPLETED.md` has the gate). Until Dagda releases
-that constructor, the branch builds only against the dev prefix
-`/home/tom/aonbharr/build-dev/prefix/usr` on jupiter (`build-dev/release`).
-The five failures left are Dagda's: the four intake cases, and
-`NamesTenantWitness.ANodeCutOffNamesThePeersItDidNotHear` on develop.
+**Now, on `feature/listeners`.** It builds only against the dev prefix
+`/home/tom/aonbharr/build-dev/prefix/usr` on jupiter (Dannan 0.15.0, Dagda
+develop `021e87b3`), in `/home/tom/aonbharr/aonbharr/build-dev/release`. The
+admin API answers on the operations listener with a check that resolves no
+credential (everyone gets 401 until Dannan 0.16.0's admin kit): the paths and
+tenants listings, the tenant reads, and now the tenant writes
+([`2026-12-14-admin-api.md`](2026-12-14-admin-api.md), "The tenant writes,
+decided"): POST `/api/v1/tenants` and PUT `/api/v1/tenants/{tenant}` with
+If-Match, through `names::TenantIntake::request` (`2f2ea39`), and the
+forced-order case of a request overtaken before its round (`f3998b0`).
+`ServeAdminApi`, `NodeSettings` and `NamesTenantIntakeRequest`: 63 of 63, the
+seven route cases seen red first.
 
-**Dagda's faults, all with dagda-ee.** Fault 1 (a lagging node learns a
-peer's newer head from the caught-up tracker and never fetches it) is
-mended on Dagda develop only. The holders fault (a node cut off past
-`dead_after` answers caught up with nothing compared) is mended in
-`7a81c994`. The pair, run once each (2026-12-14; `COMPLETED.md`): with
-maintenance on, 0.8.5 and `80ecf737` each give 4 of 5. The three heal
-cases pass, and `AChangeIsMadeToWhatThePeersHold` fails on both. With
-maintenance off, `80ecf737` gives 2 of 5: the three heal cases need fault
-1's mend. The probe of the maintenance-on failure, sent to dagda-ee: the
-heads are converged at generation 4 on both nodes, and the change lease
-is stuck. One release fell short of its majority, and afterwards every
-fresh acquire is "lost: no holder", a new fault of Dagda's. dagda-ee has
-traced it (a release short of its majority hides the lease on the node
-that made it, and nothing clears the mark) and mended it on Dagda develop
-(`e0b77757`, forced test `1d361bdb`, red first); nothing changes here, and the intake's fresh acquire is right. The evidence
-tree `/home/tom/aonbharr/build-086/aonbharr-src` carries the maintenance
-patch and the probe; restore it from `*.orig`, `m-intake-src.orig` and
-`m-witness-on.cpp` before another pair.
+Next, in order:
 
-In flight: dagda-ee asked (2026-12-14) for a pair on their
-candidate `0c8e95ba` against 0.8.5, the five cut-off cases, maintenance off
-then on, from a clean export of `feature/single-page-app` `0a016b5` in
-`/home/tom/aonbharr/build-086/spa-src` (script `pair-0c8.sh`, logs
-`p-{off,on}-{085,0c8}-run.log`, summary `pair-0c8.log`); it runs in the
-background under the jupiter claim. When it ends: send dagda-ee the counts
-and log paths, with the `dagda.heads` log if `AChangeIsMadeToWhatThePeersHold`
-is red on the candidate, and release the claim.
+1. the full suite once at `f3998b0` (running), `ci.sh check`, the held-word
+   scan, then push `b9b49f2..f3998b0` to both remotes;
+2. the rest of the listeners list (below): `stand_down`,
+   `build/try-node.sh`, the README and `LLMS.yaml` corrections, the classical
+   certificate settings when Dannan carries `aa420c14`;
+3. later on the admin API: the real credential check (Dannan 0.16.0), the
+   dashboard's `PathItem.version`, `set-tenant` gaining hosts, bounds,
+   durability and index.
 
-`feature/listeners` is at `3808bdf`, pushed: the root answers the admin
-API on the operations listener with a check that resolves no credential,
-`admin.page_max` and `admin.listing_visits` are settings, and PathsApi is
-gone, its 11 cases restated in ServeAdminApi. The suite once at `3808bdf`:
-354 cases, 349 passed, 5 failed, all Dagda's.
-
-The admin API's tenant reads are written, as
-[`2026-12-14-admin-api.md`](2026-12-14-admin-api.md) ("The tenant reads,
-decided") says: `ListShape` in `serve/listing_query` (the paths and the
-tenants), GET and HEAD `/api/v1/tenants` and `/api/v1/tenants/{tenant}`,
-and the listing fuzz target driving both shapes. Nine new cases (five
-ServeListingQuery, four ServeAdminApi) were seen red on stubs, then
-green with the other 23 (`COMPLETED.md`). `964cefe` is pushed (both
-remotes, 2026-12-14) under the maintainer's standing ruling: a liveness
-fault of a released sibling may be named publicly; one that exposes data,
-forges or loses a write goes to the coordinator first. `b9b49f2` onward
-waits for one full suite run before it is pushed. Next: the tenant writes (POST and PUT with
-If-Match), through a new request entry on `names::TenantIntake`
-(Decisions, 2026-12-14). Its design is in the note ("The tenant writes,
-decided": a request is a file, its completion follows the file, one
-waiting write a tenant, `admin.write_deadline`; a PUT is the change
-format 3 naming every setting, made to the version If-Match matched). Now,
-in order: (1) change format 3 is done (12 of 12 change cases, 14 with
-the fuzz smoke, `ci.sh check` 0; the tenant suites 101 of 105, the four
-failures being the known Dagda cases); (2) the intake's `request()`, done at `99cf280`
-(`NamesTenantIntakeRequest` 11 of 11; untested still, and owed a forced-order
-case: a request's file refused in the round, `refuse`, is removed and
-answered); (3) the routes POST and PUT, in progress and uncommitted: seven cases in
-`test/serve_admin_api_test.cpp` (a fake intake, `send`, `settings_body`),
-`admin_api.h` given `RequestWrite` and `body_bytes`, the root binding the
-intake and its `request_deadline`, `admin.body_bytes` and
-`admin.write_deadline` in `node/settings` with
-`NodeSettings.TheAdminWritesBoundsAreTheOperators`, and the README. The
-routes are drafted, not applied, in `build/scratch/admin_write_routes.py`:
-build on jupiter once the pair frees the cores, see the seven red
-(`ServeAdminApi.*:NodeSettings.*`), apply the draft, see them green. Owed
-after it: the forced-order `refuse` case (hold the round's first look at
-`tenants.d/acme` with `files.before_open`, commit a different `acme`
-record directly as line 345 of the intake test does, open: duplicate,
-file removed, an info line). The design: `AdminApi` takes a
-`RequestWrite` function (`names::TenantIntake::request`'s shape; the root
-binds the intake, the test fakes it and answers each outcome), and
-`AdminOptions::body_bytes` (1 MiB, `admin.body_bytes`); the body is read
-with `Exchange::read_whole` and parsed strictly (every field required, no
-others, `cache` through `read_cache_control`, `durability` replicated or
-durable, `headers` an object of strings) into a `Tenant`; POST requires
-`aonbharr:admin`, its `id` the grammar's. Outcomes: made 201 (POST) / 200
-(PUT) with the tenant and `tag_of`; duplicate 409 `duplicate`; absent 404
-`not_found`; changed 412 `changed`; no If-Match 428
-`if_match_required`; refused or a bad body 400 `invalid`; busy 503
-`busy`, unavailable and unknown 503 `unavailable`, each with Retry-After.
-A PUT's `matches` compares If-Match with `tag_of(decode(record))`
-strongly: a weak tag never matches, `*` matches any record there is
-(RFC 9110 13.1.1). The root sets `request_deadline` from
-`admin.write_deadline` (30 s), documented in the README; (4) one full suite run, then
-push; then the rest of the listeners list (below).
-
-D3 (Dannan's body source) is settled with Aonbharr's four additions and two
-last points (2026-12-14): a read past its deadline before the head is 503
-with Retry-After, and `retry_after` and `read_deadline` sit in
-`ServeOptions`. Nothing more is owed on it.
+**Dagda's faults, all with dagda-ee.** Its candidate `0c8e95ba` mends them:
+the pair (2026-12-14, one run each, jupiter `build-086/pair-0c8.log`) is 5 of
+5 on the candidate with maintenance off and on, against 1 of 5 (off) and 4 of
+5 (on) on 0.8.5. Sent to dagda-ee. The four intake cases and the cut-off
+witness case stay red on our dev prefix until Dagda releases the mend; then
+they run once. `build-086` on jupiter is the pair's tree, kept until dagda-ee
+says otherwise.
 
 In progress, in order:
 
@@ -273,11 +208,6 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
 - Everything on GitHub is on the forge too; branches completely merged are
   removed from both after a check that their content is in `develop`.
   `github-pull/2` is on the forge only; the dependabot branch is kept.
-
-**Held:** the local record commit "Record the admin API in the root and
-Dagda's pair" names a fault in released Dagda 0.8.5's lease, and is not
-pushed until the coordinator relays the maintainer's word. Push it as it
-is on yes; on no, reword it to "a fault sent to dagda-ee".
 
 **Open with Tom**: nothing.
 
