@@ -55,7 +55,9 @@ tenants), GET and HEAD `/api/v1/tenants` and `/api/v1/tenants/{tenant}`,
 and the listing fuzz target driving both shapes. Nine new cases (five
 ServeListingQuery, four ServeAdminApi) were seen red on stubs, then
 green with the other 23 (`COMPLETED.md`). Next: the tenant writes (POST
-and PUT with If-Match, through `names::TenantIntake`); then the rest of
+and PUT with If-Match), through a new request entry on
+`names::TenantIntake` (Decisions, 2026-12-14): design it in the note,
+tests red, then code; then the rest of
 the listeners list (below).
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
@@ -240,6 +242,16 @@ is on yes; on no, reword it to "a fault sent to dagda-ee".
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+- **The admin API writes tenants through a request on the intake** (Tom,
+  2026-12-14): `TenantIntake` gains a second entry, a record or a change
+  with the version read, whose completion is called once every member
+  holds it, so POST answers 201 and PUT 200 with the tenant and its ETag,
+  as the contract asks. One writer, under the same lease and witness as
+  the files. A request not confirmed by its deadline is 503 `unavailable`
+  with Retry-After; the client reads back with GET, and If-Match makes a
+  retry safe. Not chosen: a file and 202 (the contract has none), or
+  holding the writes for Dagda.
 
 - **The store's key comes from the cluster key file loaded as version 1**
   (2026-12-14): Dagda develop takes the key from the root, and the v1
