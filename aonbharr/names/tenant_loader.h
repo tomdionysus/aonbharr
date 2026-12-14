@@ -19,7 +19,8 @@
 // costs one catch-up. A record that will not decode is refused, not fatal (discipline 3); a call
 // that fails is retried by Dannan's one work-item policy, waited on the injected time
 // (discipline 2); a catch-up that cannot be answered loads again from the start (discipline 1).
-// The set is bounded by `tenants_max` (law 4, discipline 5).
+// The set is bounded by its bytes, `tenants_bytes`, an operator setting, and by no count of
+// tenants (law 4, discipline 5; the capability principle).
 //
 // Lifecycle: the composition root starts it once the store is open and stops it before the store
 // stops. It never stops the context it is handed.
@@ -63,9 +64,9 @@ struct Tenants {
 };
 
 struct TenantLoaderOptions {
-  std::chrono::milliseconds deadline{10000};  // each call to the store
-  std::size_t page_operations = 256;          // keys visited per page
-  std::size_t tenants_max = 1000;             // records, refused ones included
+  std::chrono::milliseconds deadline{10000};     // each call to the store
+  std::size_t page_operations = 256;             // keys visited per page
+  uint64_t tenants_bytes = uint64_t{256} << 20;  // keys and values held, refused ones included
   dannan::sched::RetryPolicy retry = dannan::sched::RetryPolicy::unbounded(std::chrono::seconds(1), std::chrono::seconds(300));
 };
 

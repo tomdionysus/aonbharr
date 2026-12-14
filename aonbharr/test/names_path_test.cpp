@@ -9,7 +9,7 @@
 // 3.3's path-absolute characters, 6.2.2.1 (upper-case escapes), 6.2.2.2 (an escape of a character
 // that may stand in a segment as itself is decoded, so one resource is one key), 5.2.4 (dot-segment
 // removal), and the note's refusals: no leading slash, an empty segment, a climb above the root,
-// a malformed escape, a control byte, a character a path may not carry, and the 4096-byte bound.
+// a malformed escape, a control byte, a character a path may not carry, and Dagda's tree key bound.
 
 #include <gtest/gtest.h>
 
@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "aonbharr/names/path.h"
+#include "dagda/heads/tree.h"
 
 namespace aonbharr::names {
 namespace {
@@ -81,7 +82,7 @@ TEST(NamesPath, RefusesWhatThePathMayNotBe) {
       "/a#b",
       "/a\\b",
       "/caf\xc3\xa9",
-      "/" + std::string(4096, 'a'),  // 4097 bytes in normal form
+      "/" + std::string(path_max_bytes, 'a'),  // one byte past the longest normal form
       "/" + std::string(3 * path_max_bytes, 'a'),
   };
   for (const auto& input : refused) EXPECT_THROW(normalise_path(input), BadPath) << input;
@@ -89,6 +90,10 @@ TEST(NamesPath, RefusesWhatThePathMayNotBe) {
 
 // The bound is on the normal form: escapes that decode count once.
 TEST(NamesPath, BoundsTheNormalForm) {
+  // The longest is what Dagda keys, its tree's own bound, and follows it when Dagda lifts it; a
+  // request's target is bound by the operator's header line (serve::read_target).
+  EXPECT_EQ(path_max_bytes, dagda::heads::TreeLimits{}.key_max_bytes);
+  EXPECT_EQ(normalise_path("/" + std::string(path_max_bytes - 1, 'a')), "/" + std::string(path_max_bytes - 1, 'a'));
   std::string input = "/";
   for (int i = 0; i < 4095; ++i) input += "%7E";
   EXPECT_EQ(normalise_path(input), "/" + std::string(4095, '~'));

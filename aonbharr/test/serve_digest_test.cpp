@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "aonbharr/serve/digest.h"
+#include "aonbharr/serve/field_text.h"
 #include "dannan/encoding/base.h"
 
 namespace aonbharr::serve {
@@ -30,6 +31,12 @@ constexpr std::string_view empty = "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=
 std::string sf(std::string_view base64, std::string_view key = "sha-256") { return std::string(key) + "=:" + std::string(base64) + ":"; }
 std::string old(std::string_view base64, std::string_view name = "sha-256") { return std::string(name) + "=" + std::string(base64); }
 
+// The operator's bound, http.header_line_bytes; nginx's one header line by default.
+AskedDigest asked(const std::vector<std::string_view>& content_digest, const std::vector<std::string_view>& digest,
+                  std::size_t bound = header_line_default_bytes) {
+  return read_digest(content_digest, digest, bound);
+}
+
 void expect_hello(const AskedDigest& asked) {
   EXPECT_EQ(asked.refused, "");
   ASSERT_TRUE(asked.sha256);
@@ -41,36 +48,36 @@ void expect_refused(const AskedDigest& asked) {
   EXPECT_FALSE(asked.sha256) << "a refused field gives no digest";
 }
 
-TEST(ServeDigest, NoFieldAsksForNoCheck) { expect_nothing_asked(read_digest({}, {})); }
+TEST(ServeDigest, NoFieldAsksForNoCheck) { expect_nothing_asked(asked({}, {})); }
 
-TEST(ServeDigest, AContentDigestIsRead) { expect_hello(read_digest({sf(hello)}, {})); }
+TEST(ServeDigest, AContentDigestIsRead) { expect_hello(asked({sf(hello)}, {})); }
 
 TEST(ServeDigest, AnotherAlgorithmIsReadPast) {
   const std::string sha512 = sf("AAAA", "sha-512");
-  expect_hello(read_digest({sha512 + ", " + sf(hello)}, {}));
-  expect_hello(read_digest({sf(hello) + "," + sha512}, {}));
-  expect_nothing_asked(read_digest({sha512}, {}));
-  expect_nothing_asked(read_digest({sf("AAAA", "*x_1-2.3*")}, {}));
+  expect_hello(asked({sha512 + ", " + sf(hello)}, {}));
+  expect_hello(asked({sf(hello) + "," + sha512}, {}));
+  expect_nothing_asked(asked({sha512}, {}));
+  expect_nothing_asked(asked({sf("AAAA", "*x_1-2.3*")}, {}));
 }
 
-TEST(ServeDigest, LinesOfOneFieldAreCombinedInOrder) { expect_hello(read_digest({sf("AAAA", "sha-512"), sf(empty), sf(hello)}, {})); }
+TEST(ServeDigest, LinesOfOneFieldAreCombinedInOrder) { expect_hello(asked({sf("AAAA", "sha-512"), sf(empty), sf(hello)}, {})); }
 
 // RFC 9651 4.2: spaces around the whole; 4.2.2: spaces and tabs around a comma.
 TEST(ServeDigest, WhitespaceIsTakenOnlyWhereTheSyntaxHasIt) {
-  expect_hello(read_digest({"  " + sf("AAAA", "sha-512") + " \t,\t " + sf(hello) + "  "}, {}));
+  expect_hello(asked({"  " + sf("AAAA", "sha-512") + " \t,\t " + sf(hello) + "  "}, {}));
   const std::string value(hello);
   for (const std::string& field :
        std::vector<std::string>{"sha-256 =:" + value + ":", "sha-256= :" + value + ":", "sha-256=: " + value + ":", "\t" + sf(hello)}) {
     SCOPED_TRACE(field);
-    expect_refused(read_digest({field}, {}));
+    expect_refused(asked({field}, {}));
   }
 }
 
 // RFC 9651 4.2.2: of one key twice, the last is the value.
-TEST(ServeDigest, OfOneKeyTwiceTheLastIsTaken) { expect_hello(read_digest({sf(empty) + ", " + sf(hello)}, {})); }
+TEST(ServeDigest, OfOneKeyTwiceTheLastIsTaken) { expect_hello(asked({sf(empty) + ", " + sf(hello)}, {})); }
 
 // RFC 9651 4.2.7: a parser should take a byte sequence without its padding.
-TEST(ServeDigest, PaddingMayBeLeftOut) { expect_hello(read_digest({sf(hello.substr(0, hello.size() - 1))}, {})); }
+TEST(ServeDigest, PaddingMayBeLeftOut) { expect_hello(asked({sf(hello.substr(0, hello.size() - 1))}, {})); }
 
 TEST(ServeDigest, AFieldThatIsNotADictionaryOfByteSequencesIsRefused) {
   const std::string good = sf(hello);
@@ -102,48 +109,53 @@ TEST(ServeDigest, AFieldThatIsNotADictionaryOfByteSequencesIsRefused) {
   };
   for (const std::string& field : fields) {
     SCOPED_TRACE(field);
-    expect_refused(read_digest({field}, {}));
+    expect_refused(asked({field}, {}));
   }
 }
 
 TEST(ServeDigest, ASha256OfAnotherLengthIsRefused) {
   for (const std::string& value : std::vector<std::string>{"", "AAAA", std::string(44, 'A')}) {  // 0, 3 and 33 bytes
     SCOPED_TRACE(value);
-    expect_refused(read_digest({sf(value)}, {}));
-    expect_refused(read_digest({}, {old(value)}));
+    expect_refused(asked({sf(value)}, {}));
+    expect_refused(asked({}, {old(value)}));
   }
 }
 
 // One wrong member refuses the field, the good one beside it included: nothing is half read.
 TEST(ServeDigest, AWrongMemberRefusesTheWholeField) {
-  expect_refused(read_digest({"sha-512=x, " + sf(hello)}, {}));
-  expect_refused(read_digest({sf(hello), "sha-512=x"}, {}));
+  expect_refused(asked({"sha-512=x, " + sf(hello)}, {}));
+  expect_refused(asked({sf(hello), "sha-512=x"}, {}));
 }
 
 TEST(ServeDigest, AFieldPastItsBoundIsRefusedAndOneAtItIsRead) {
-  const std::string rest = ", " + sf(hello);
-  const std::string filler = std::string(digest_field_max_bytes - rest.size() - 3, 'a') + "=::";
-  ASSERT_EQ((filler + rest).size(), digest_field_max_bytes);
-  expect_hello(read_digest({filler + rest}, {}));
-  expect_refused(read_digest({"a" + filler + rest}, {}));
-  // The lines count together.
-  expect_refused(read_digest({filler, sf(hello), sf(hello)}, {}));
+  // The operator's bound, as nginx's large_client_header_buffers, 8 KiB by default.
+  EXPECT_EQ(header_line_default_bytes, 8192u);
+  for (const std::size_t bound : {std::size_t{100}, header_line_default_bytes, std::size_t{20000}}) {
+    SCOPED_TRACE(bound);
+    const std::string rest = ", " + sf(hello);
+    const std::string filler = std::string(bound - rest.size() - 3, 'a') + "=::";
+    ASSERT_EQ((filler + rest).size(), bound);
+    expect_hello(asked({filler + rest}, {}, bound));
+    expect_refused(asked({"a" + filler + rest}, {}, bound));
+    // The lines count together.
+    expect_refused(asked({filler, sf(hello), sf(hello)}, {}, bound));
+  }
 }
 
 // RFC 3230 4.1.1: an algorithm's name is compared without case; 4.3.2: a list of name=value.
 TEST(ServeDigest, TheOldDigestIsRead) {
-  expect_hello(read_digest({}, {old(hello)}));
-  expect_hello(read_digest({}, {old(hello, "SHA-256")}));
-  expect_hello(read_digest({}, {"MD5=HUXZLQLMuI/KZ5KDcJPcOA==, " + old(hello, "SHA-256") + ",UNIXsum=30637"}));
-  expect_hello(read_digest({}, {"MD5=HUXZLQLMuI/KZ5KDcJPcOA==", old(hello)}));
-  expect_nothing_asked(read_digest({}, {"UNIXsum=30637"}));
+  expect_hello(asked({}, {old(hello)}));
+  expect_hello(asked({}, {old(hello, "SHA-256")}));
+  expect_hello(asked({}, {"MD5=HUXZLQLMuI/KZ5KDcJPcOA==, " + old(hello, "SHA-256") + ",UNIXsum=30637"}));
+  expect_hello(asked({}, {"MD5=HUXZLQLMuI/KZ5KDcJPcOA==", old(hello)}));
+  expect_nothing_asked(asked({}, {"UNIXsum=30637"}));
 }
 
 // RFC 9110 5.6.1.2: a recipient reads past a list's empty elements.
 TEST(ServeDigest, AnOldDigestsEmptyElementsAreReadPast) {
-  expect_hello(read_digest({}, {old(hello) + ","}));
-  expect_hello(read_digest({}, {", ,\t" + old(hello)}));
-  expect_nothing_asked(read_digest({}, {""}));
+  expect_hello(asked({}, {old(hello) + ","}));
+  expect_hello(asked({}, {", ,\t" + old(hello)}));
+  expect_nothing_asked(asked({}, {""}));
 }
 
 TEST(ServeDigest, AnOldDigestThatIsNotOneIsRefused) {
@@ -151,25 +163,25 @@ TEST(ServeDigest, AnOldDigestThatIsNotOneIsRefused) {
   for (const std::string& field : std::vector<std::string>{"sha-256", "sha-256=", "=" + std::string(hello), sf(hello), good + ";q=1",
                                                            "sha-256=" + std::string(hello_hex), good + " " + good, "sha 256=AAAA"}) {
     SCOPED_TRACE(field);
-    expect_refused(read_digest({}, {field}));
+    expect_refused(asked({}, {field}));
   }
   // One algorithm twice with two values: RFC 3230 gives no rule to choose by.
-  expect_refused(read_digest({}, {good + ", " + old(empty)}));
-  expect_hello(read_digest({}, {good + ", " + good}));
-  expect_refused(read_digest({}, {"a=" + std::string(digest_field_max_bytes, 'a')}));
+  expect_refused(asked({}, {good + ", " + old(empty)}));
+  expect_hello(asked({}, {good + ", " + good}));
+  expect_refused(asked({}, {"a=" + std::string(header_line_default_bytes, 'a')}));
 }
 
 TEST(ServeDigest, BothFieldsMustAgree) {
-  expect_hello(read_digest({sf(hello)}, {old(hello)}));
-  expect_hello(read_digest({sf("AAAA", "sha-512")}, {old(hello)}));
-  expect_refused(read_digest({sf(hello)}, {old(empty)}));
-  expect_refused(read_digest({sf(hello)}, {"sha-256"}));
-  expect_refused(read_digest({"sha-256"}, {old(hello)}));
+  expect_hello(asked({sf(hello)}, {old(hello)}));
+  expect_hello(asked({sf("AAAA", "sha-512")}, {old(hello)}));
+  expect_refused(asked({sf(hello)}, {old(empty)}));
+  expect_refused(asked({sf(hello)}, {"sha-256"}));
+  expect_refused(asked({"sha-256"}, {old(hello)}));
 }
 
 // The refusal is put in the answer, so it carries nothing of the client's.
 TEST(ServeDigest, ARefusalRepeatsNothingSent) {
-  for (const AskedDigest& asked : {read_digest({"sha-512=marker"}, {}), read_digest({"marker=1"}, {}), read_digest({}, {"marker"})}) {
+  for (const AskedDigest& asked : {asked({"sha-512=marker"}, {}), asked({"marker=1"}, {}), asked({}, {"marker"})}) {
     expect_refused(asked);
     EXPECT_EQ(asked.refused.find("marker"), std::string::npos) << asked.refused;
   }

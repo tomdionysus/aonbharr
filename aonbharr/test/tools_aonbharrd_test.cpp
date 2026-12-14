@@ -11,13 +11,16 @@
 // (node/settings.h), listed by --help; a setting that cannot be used, or one a node needs and was
 // not given, stops it with exit 2 and one line naming it; a command word it does not know exits 2.
 // `aonbharrd add-tenant` (the namespace note, "The first tenants") leaves a tenant's record in the
-// node's state and prints its upload key once, only as the user the state belongs to.
+// node's state and prints its upload key once, only as the user the state belongs to; `aonbharrd
+// set-tenant` ("A single-page app", "Changing a tenant") leaves a change there, and says so and no
+// more.
 
 #include <gtest/gtest.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
@@ -28,6 +31,7 @@
 #include <vector>
 
 #include "aonbharr/names/tenant.h"
+#include "aonbharr/names/tenant_change.h"
 #include "aonbharr/serve/upload_key.h"
 #include "aonbharr/test/fixtures/tls_material.h"
 #include "aonbharr/version.h"
@@ -171,4 +175,48 @@ TEST(Aonbharrd, AddTenantNamesASettingItCannotUse) {
   const auto [code, printed] = run("add-tenant --cluster-state " + state.path().string() + " --tenant-id acme");
   EXPECT_EQ(code, 2) << printed;
   EXPECT_NE(printed.find("tenant."), std::string::npos) << printed;
+}
+
+TEST(Aonbharrd, SetTenantLeavesAChangeAndSaysItIsLeft) {
+  const dannan::test::TempDir state;
+  const std::string at = "set-tenant --cluster-state " + state.path().string() + " --tenant-id acme";
+  const auto before = std::chrono::system_clock::now();
+  const auto [code, printed] = run(at + " --tenant-fallback /index.html --tenant-referrer-policy= --tenant-headers=X-Robots-Tag:noindex");
+  ASSERT_EQ(code, 0) << printed;
+  EXPECT_NE(printed.find("left for the daemon"), std::string::npos) << printed;
+  EXPECT_NE(printed.find("reload"), std::string::npos) << printed;
+
+  const auto left = state.path() / "tenants.d" / "acme.change";
+  std::ifstream file(left, std::ios::binary);
+  const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  const auto change = aonbharr::names::decode_tenant_change(bytes);
+  EXPECT_EQ(change.fallback, "/index.html");
+  EXPECT_FALSE(change.cache);
+  EXPECT_EQ(change.headers, (std::vector<aonbharr::names::TenantHeader>{{"referrer-policy", ""}, {"x-robots-tag", "noindex"}}));
+  EXPECT_GE(change.left, std::chrono::duration_cast<std::chrono::seconds>(before.time_since_epoch()).count());
+
+  // One waits for a tenant: a second is refused, naming the file.
+  const auto [again, said] = run(at + " --tenant-fallback /other.html");
+  EXPECT_EQ(again, 1) << said;
+  EXPECT_NE(said.find(left.string()), std::string::npos) << said;
+}
+
+TEST(Aonbharrd, SetTenantRefusesWhatAddTenantDoes) {
+  const auto [stateless, without] = run("set-tenant --tenant-id acme --tenant-fallback /index.html");
+  EXPECT_EQ(stateless, 2) << without;
+  EXPECT_NE(without.find("cluster.state"), std::string::npos) << without;
+  const dannan::test::TempDir state;
+  const auto [nothing, said] = run("set-tenant --cluster-state " + state.path().string() + " --tenant-id acme");
+  EXPECT_EQ(nothing, 2) << said;
+  EXPECT_FALSE(std::filesystem::exists(state.path() / "tenants.d"));
+
+  const dannan::test::TempDir own;
+  const bool root = ::geteuid() == 0;
+  if (root) {
+    ASSERT_EQ(::chown(own.path().c_str(), 1, 1), 0);
+  }
+  const std::string other = root ? own.path().string() : "/";
+  const auto [code, printed] = run("set-tenant --cluster-state " + other + " --tenant-id acme --tenant-fallback /index.html");
+  EXPECT_EQ(code, 1) << printed;
+  EXPECT_FALSE(std::filesystem::exists(std::filesystem::path(other) / "tenants.d"));
 }

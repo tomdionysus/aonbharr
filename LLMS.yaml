@@ -43,6 +43,8 @@ project:
       - An upload is not acknowledged before it is as durable as it was asked to be.
       - A gap in a lower project is closed there, never filled here.
       - No RSA in anything a node serves, and all cryptography goes through Dannan.
+      - No bound comes from its own internals. nginx is the reference for files, and a bound it lacks is a protection the operator sets.
+      - Nobody signs in by pasting a token into a web page.
     audience:
       - Operators of small self-hosted clusters who need to serve files.
       - C++ developers who work on Aonbharr or on the projects it is built from.
@@ -95,7 +97,7 @@ integration:
     name: Run a node
     description: Build aonbharrd from source and join it to a cluster. It serves the files put there through its upload API.
     use_when: You are developing or trying out Aonbharr. Nothing is packaged yet.
-    interfaces: [aonbharrd settings, aonbharrd add-tenant]
+    interfaces: [aonbharrd settings, aonbharrd add-tenant, aonbharrd set-tenant]
     entry_point: tools/aonbharrd.cpp
     documentation: README.md
     requirements:
@@ -109,6 +111,10 @@ interfaces:
     description: >-
       A node's settings, from a YAML file, the environment or the command
       line. Each of the two listeners needs its own certificate.
+      tenants.bytes bounds the tenants' records a node loads by their size,
+      and by no count of tenants. http.header_line_bytes (default 8192, as
+      nginx) bounds what a node stores or keys from one request line or
+      header line, up to Dagda's tree key bound.
     specification:
       path: aonbharr/node/settings.h
       authority: reference
@@ -119,6 +125,18 @@ interfaces:
       Adds a tenant, the host names files are served under, and prints its
       upload key once. The daemon writes it to the cluster when it reloads or
       starts. It only adds.
+    specification:
+      path: README.md
+      authority: reference
+  - name: aonbharrd set-tenant
+    kind: command-line
+    direction: provides
+    description: >-
+      Changes what a tenant's answers carry: the file that answers for a path
+      that has none, the caching of files uploaded without any, the security
+      headers, and other response headers by name, less those HTTP answers
+      for. Only what is named changes. The daemon makes the change
+      when it reloads or starts.
     specification:
       path: README.md
       authority: reference
@@ -152,6 +170,25 @@ standards:
     references:
       - path: aonbharr/test/fixtures/rfc9110_cases.h
         description: Cases written from the clauses on ranges and conditional requests, for when those are built.
+  - name: HTTP/1.1
+    title: HTTP/1.1
+    publisher: IETF
+    identifier: RFC 9112
+    url: https://www.rfc-editor.org/rfc/rfc9112
+    relationship: implements
+    conformance: >-
+      Through Dannan, which parses the messages. In a part aonbharrd does not
+      start yet, an upload is taken with a Content-Length or sent in chunks.
+  - name: HTTP Caching
+    title: HTTP Caching
+    publisher: IETF
+    identifier: RFC 9111
+    url: https://www.rfc-editor.org/rfc/rfc9111
+    relationship: implements
+    conformance: >-
+      Partial, and in a part aonbharrd does not start yet. Cache-Control is sent
+      with a file, and read on an upload for no-store, no-cache, immutable and
+      max-age; any other directive is refused. Nothing is cached yet.
   - name: Digest Fields
     title: Digest Fields
     publisher: IETF
@@ -214,7 +251,7 @@ components:
   - name: Daemon
     description: The program, and the one place its parts are made and joined.
     path: tools/aonbharrd.cpp
-    interfaces: [aonbharrd settings, aonbharrd add-tenant, Dannan node API]
+    interfaces: [aonbharrd settings, aonbharrd add-tenant, aonbharrd set-tenant, Dannan node API]
   - name: Names
     description: Tenants, their host names, and the paths that name files.
     path: aonbharr/names/

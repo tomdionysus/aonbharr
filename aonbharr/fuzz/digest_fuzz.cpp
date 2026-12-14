@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "aonbharr/serve/digest.h"
+#include "aonbharr/serve/field_text.h"
 #include "dannan/encoding/base.h"
 #include "dannan/fuzz/fuzz.h"
 
@@ -29,7 +30,7 @@ void check_one(const AskedDigest& asked) {
   const std::string base64 = dannan::encoding::base64(asked.sha256->bytes);
   const std::string content = "sha-256=:" + base64 + ":";
   const std::string old = "sha-256=" + base64;
-  if (read_digest({content}, {old}) != asked) throw std::logic_error("digest: its canonical form is read as another");
+  if (read_digest({content}, {old}, header_line_default_bytes) != asked) throw std::logic_error("digest: its canonical form is read as another");
 }
 
 void check(std::span<const uint8_t> data) {
@@ -41,9 +42,9 @@ void check(std::span<const uint8_t> data) {
     if (end == std::string_view::npos) break;
     text.remove_prefix(end + 1);
   }
-  check_one(read_digest(lines, {}));
-  check_one(read_digest({}, lines));
-  check_one(read_digest(lines, lines));
+  check_one(read_digest(lines, {}, header_line_default_bytes));
+  check_one(read_digest({}, lines, header_line_default_bytes));
+  check_one(read_digest(lines, lines, header_line_default_bytes));
 }
 
 std::vector<dannan::net::Bytes> seeds() {

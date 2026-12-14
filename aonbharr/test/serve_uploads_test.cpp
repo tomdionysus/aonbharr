@@ -10,14 +10,16 @@
 // "Delete"): nothing acknowledged before it is as durable as the tenant asks, and whatever can
 // refuse an upload refusing it before its body is read. RFC 9110: 9.3.4 and 9.3.5 (PUT, its 201 and
 // 200, and DELETE), 10.1.1 (Expect), 13.1 (the conditional fields), 14.5 (Content-Range in a PUT),
-// 15.5.12, 15.5.14 and 15.5.16 (411, 413, 415). RFC 9530 2 (Content-Digest). RFC 6750 3 (the
+// 15.5.12, 15.5.14 and 15.5.16 (411, 413, 415). RFC 9112 6.1, 6.3 and 7.1 (a body sent in chunks). RFC 9530 2 (Content-Digest). RFC 6750 3 (the
 // challenge). RFC 6585 4 (429).
 
 #include <gtest/gtest.h>
 
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -29,6 +31,7 @@
 #include "aonbharr/serve/uploads.h"
 #include "aonbharr/test/fixtures/keys.h"
 #include "aonbharr/test/fixtures/uploading.h"
+#include "dagda/heads/spaces.h"
 #include "dannan/identity/crypto.h"
 #include "dannan/json/json.h"
 
@@ -45,6 +48,62 @@ std::string long_text(size_t size) {
   std::string out;
   for (size_t i = 0; out.size() < size; ++i) out += std::to_string(i) + ",";
   out.resize(size);
+  return out;
+}
+
+// Holds the thread that does every head space's work on node 0 from the moment the next put's
+// commit is about to be handed to it, so that commit is answered late and never begun. Let go at the
+// latest when this ends, as the store cannot stop before.
+class SpacesHeld {
+ public:
+  explicit SpacesHeld(Uploading& serving) : _serving(serving) {
+    _serving.cluster.clock.tell([this](std::size_t reading) {
+      if (reading != commit_reading) return;
+      _held = _serving.cluster.stores.node(0).spaces()->submit([until = _until] { until.wait(); });
+    });
+  }
+  ~SpacesHeld() {
+    _serving.cluster.clock.tell({});
+    let_go();
+  }
+  SpacesHeld(const SpacesHeld&) = delete;
+  SpacesHeld& operator=(const SpacesHeld&) = delete;
+
+  bool held() const { return _held; }
+  void let_go() {
+    if (!std::exchange(_gone, true)) _end.set_value();
+  }
+
+ private:
+  Uploading& _serving;
+  std::promise<void> _end;
+  const std::shared_future<void> _until = _end.get_future().share();
+  bool _held = false;
+  bool _gone = false;
+};
+
+// An upload of "hello" to /a whose first commit does not finish, `between` written to the path
+// before its second try reads it. The answer to it, none if it went otherwise.
+std::optional<Answer> tried_again(Uploading& serving, const std::function<std::vector<RegisterOp>()>& between) {
+  const auto space = serving.cluster.space_of("acme");
+  PathsCluster::Queued queued;
+  std::optional<Answer> out;
+  {
+    SpacesHeld spaces(serving);
+    const auto reading = serving.begin(serving.connect(), Uploading::head("/a", 5) + "hello");
+    EXPECT_TRUE(serving.cluster.until([&] { return serving.log->count(dannan::status::LogLevel::warn, "/a: try 1 of its commit did not finish") == 1; }));
+    EXPECT_TRUE(spaces.held());
+    queued = serving.cluster.queue(space, between());
+    spaces.let_go();
+    out = serving.finish(reading);
+  }
+  EXPECT_TRUE(serving.cluster.was_made(queued));
+  return out;
+}
+Served with_short_commits() {
+  Served out;
+  out.options.tries_max = 2;
+  out.paths.deadline = milliseconds(2000);
   return out;
 }
 
@@ -113,6 +172,19 @@ TEST(ServeUploads, AnEmptyBodyWithNoTypeIsAnEntry) {
   EXPECT_EQ(field(got, Field::content_type), "application/octet-stream");
 }
 
+// "A single-page app", "Cache-Control on an upload": the file's own from then on, and the tenant's
+// again once it is put without one.
+TEST(ServeUploads, TheCacheControlSentIsTheOneServed) {
+  Served setup;
+  setup.given = keyed({{"acme", 10}}, [](Tenant& tenant) { tenant.cache.max_age = 60; });
+  Uploading serving(setup);
+  ASSERT_SERVES(serving, "acme");
+  ASSERT_EQ(serving.upload("/a", "one", root_key + "Cache-Control: max-age=31536000\r\nCache-Control: Immutable\r\n").result_int(), 201u);
+  EXPECT_EQ(field(serving.get("/a"), Field::cache_control), "immutable, max-age=31536000");
+  ASSERT_EQ(serving.upload("/a", "two").result_int(), 200u);
+  EXPECT_EQ(field(serving.get("/a"), Field::cache_control), "max-age=60");
+}
+
 TEST(ServeUploads, ABodyLongerThanAPieceArrivesWholeUpToTheExtent) {
   Served setup;
   setup.options.piece_bytes = 1000;
@@ -177,11 +249,15 @@ TEST(ServeUploads, WhatCanRefuseAnUploadRefusesItBeforeItsBody) {
       {"Content-Range", head(root_key + "Content-Range: bytes 0-2/10\r\n"), 400},
       {"Content-Encoding", head(root_key + "Content-Encoding: gzip\r\n"), 415},
       {"no length", "PUT /a HTTP/1.1\r\nHost: acme.org\r\n" + root_key + "\r\n", 411},
-      {"a length not given ahead", "PUT /a HTTP/1.1\r\nHost: acme.org\r\nTransfer-Encoding: chunked\r\n" + root_key + "\r\n", 411},
+      {"a length both ways", "PUT /a HTTP/1.1\r\nHost: acme.org\r\nContent-Length: 3\r\nTransfer-Encoding: chunked\r\n" + root_key + "\r\n", 400},
       {"past one extent", head(root_key, 512 * 1024 + 1), 413},
       {"a digest field that is not one", head(root_key + "Content-Digest: sha-256=nonsense\r\n"), 400},
       {"a media type that is not one", head(root_key + "Content-Type: nonsense\r\n"), 400},
+      {"a directive that is not kept", head(root_key + "Cache-Control: public, max-age=60\r\n"), 400},
       {"two media types", head(root_key + "Content-Type: text/plain\r\nContent-Type: text/html\r\n"), 400},
+      // RFC 9110 15.5.15 and nginx's large_client_header_buffers, 8 KiB by default.
+      {"a target past one line", head(root_key, 3, "/" + std::string(8192, 'a')), 414},
+      {"a media type past one line", head(root_key + "Content-Type: text/plain; a=" + std::string(8192, 'b') + "\r\n"), 400},
   };
   for (const auto& one : cases) {
     SCOPED_TRACE(one.what);
@@ -191,6 +267,54 @@ TEST(ServeUploads, WhatCanRefuseAnUploadRefusesItBeforeItsBody) {
   }
   EXPECT_EQ(serving.spool->used(), 0u);
   EXPECT_EQ(serving.cluster.lookup("acme", "/a").outcome, LookupOutcome::absent);
+}
+
+// RFC 9112 7.1: nginx takes a body sent in chunks, its length known only at its end, and so does
+// Aonbharr, up to the most an upload may be.
+TEST(ServeUploads, ABodySentInChunksIsAnEntryOfTheLengthThatCame) {
+  Uploading serving;
+  ASSERT_SERVES(serving, "acme");
+  const std::string chunked = "PUT /c HTTP/1.1\r\nHost: acme.org\r\nTransfer-Encoding: chunked\r\n" + root_key + "\r\n";
+  const auto client = serving.connect();
+  const auto made = serving.exchange(client, chunked + "3\r\none\r\n4\r\n two\r\n0\r\n\r\n");
+  ASSERT_TRUE(made);
+  EXPECT_EQ(made->result_int(), 201u) << made->body();
+  const auto got = serving.get("/c");
+  EXPECT_EQ(got.body(), "one two");
+  EXPECT_EQ(field(got, Field::content_length), "7");
+  EXPECT_EQ(serving.spool->used(), 0u);
+
+  // Past the most an upload may be, it is refused once that much has come, and nothing is kept.
+  const auto body = long_text(512 * 1024 + 1);
+  char size[32];
+  std::snprintf(size, sizeof size, "%zx", body.size());
+  const auto past = serving.exchange(serving.connect(), chunked + size + "\r\n" + body + "\r\n0\r\n\r\n");
+  ASSERT_TRUE(past);
+  EXPECT_EQ(past->result_int(), 413u) << past->body();
+  EXPECT_EQ(serving.get("/c").body(), "one two");
+  EXPECT_EQ(serving.spool->used(), 0u);
+}
+
+// "A single-page app", "The headers": an upload's answers are the tenant's as much as a file's are.
+TEST(ServeUploads, TheTenantsHeadersAreOnEveryAnswerOfItsOwn) {
+  Served setup;
+  setup.given = keyed({{"acme", 1}}, [](Tenant& tenant) { tenant.headers = {{"x-content-type-options", "nosniff"}}; });
+  Uploading serving(setup);
+  ASSERT_SERVES(serving, "acme");
+  const auto carries = [](const Answer& got, unsigned status) {
+    EXPECT_EQ(got.result_int(), status) << got.body();
+    EXPECT_EQ(std::string(got["X-Content-Type-Options"]), "nosniff") << status;
+  };
+  carries(serving.upload("/a", "one"), 201);
+  ASSERT_TRUE(serving.cluster.counts("acme", 1)) << serving.cluster.describe("acme");
+  carries(serving.refused(Uploading::head("/b", 3)), 507);
+  carries(serving.refused(Uploading::head("/a", 3, "")), 401);
+  carries(serving.refused(Uploading::head("/a", 3, bearer("ci", 1))), 403);
+  carries(serving.refused(Uploading::head("/a", 3, root_key + "If-Match: *\r\n")), 501);
+  carries(serving.refused(Uploading::head("/a", 512 * 1024 + 1)), 413);
+  carries(serving.remove("/a"), 200);
+  serving.uploads->stop();
+  EXPECT_EQ(serving.refused(Uploading::head("/a", 3)).count("X-Content-Type-Options"), 0u) << "stopped: no tenant is looked for";
 }
 
 TEST(ServeUploads, ALengthPastTheTenantsUploadMaxIsA413) {
@@ -230,6 +354,18 @@ TEST(ServeUploads, ANewPathPastTheEntryBoundIsA507AndAReplaceIsNot) {
   ASSERT_TRUE(serving.cluster.counts("acme", 1)) << serving.cluster.describe("acme");
   EXPECT_EQ(serving.refused(Uploading::head("/b", 3)).result_int(), 507u) << "before its body";
   EXPECT_EQ(serving.upload("/a", "two").result_int(), 200u);
+}
+
+// A lookup that ends at the fallback has not found the path asked for.
+TEST(ServeUploads, TheFallbackMakesNoRoomInAFullTenant) {
+  Served setup;
+  setup.given = keyed({{"acme", 1}}, [](Tenant& tenant) { tenant.fallback = "/app.html"; });
+  Uploading serving(setup);
+  ASSERT_SERVES(serving, "acme");
+  ASSERT_EQ(serving.upload("/app.html", "one").result_int(), 201u);
+  ASSERT_TRUE(serving.cluster.counts("acme", 1)) << serving.cluster.describe("acme");
+  EXPECT_EQ(serving.refused(Uploading::head("/b", 3)).result_int(), 507u);
+  EXPECT_EQ(serving.upload("/app.html", "two").result_int(), 200u);
 }
 
 TEST(ServeUploads, TheSpoolsBoundsRefuseBeforeTheBody) {
@@ -368,6 +504,42 @@ TEST(ServeUploads, AStopAnswersTheUploadsInFlightAndTakesNoMore) {
   EXPECT_EQ(serving.remove("/c").result_int(), 503u);
 }
 
+// "Writes": a commit that did not finish may have landed all the same. The second try finds its own
+// record by the upload's id, and undoes neither another's write nor a DELETE.
+TEST(ServeUploads, AnUploadWhoseFirstCommitLandedUnseenIsWrittenOnce) {
+  Uploading serving(with_short_commits());
+  ASSERT_SERVES(serving, "acme");
+  auto own = serving.cluster.entry("hello");
+  const auto made = tried_again(serving, [&] {
+    own.upload = serving.drawn;
+    return std::vector<RegisterOp>{put_op("/a", own)};
+  });
+  ASSERT_TRUE(made);
+  EXPECT_EQ(made->result_int(), 201u) << made->body();
+  const auto found = serving.cluster.lookup("acme", "/a");
+  EXPECT_EQ(found.entry, std::optional<Entry>(own)) << "written a second time";
+  EXPECT_EQ(text_at(object_of(*made).at("version").as_object(), "stamp"), std::to_string(found.version.stamp));
+}
+
+TEST(ServeUploads, AnUploadTriedAgainDoesNotUndoAnothersOfEqualContent) {
+  Uploading serving(with_short_commits());
+  ASSERT_SERVES(serving, "acme");
+  const auto others = serving.cluster.entry("hello");
+  const auto made = tried_again(serving, [&] { return std::vector<RegisterOp>{put_op("/a", others)}; });
+  ASSERT_TRUE(made);
+  EXPECT_EQ(made->result_int(), 503u) << made->body();
+  EXPECT_EQ(serving.cluster.lookup("acme", "/a").entry, std::optional<Entry>(others));
+}
+
+TEST(ServeUploads, AnUploadTriedAgainDoesNotUndoADelete) {
+  Uploading serving(with_short_commits());
+  ASSERT_SERVES(serving, "acme");
+  const auto made = tried_again(serving, [] { return std::vector<RegisterOp>{RegisterOp::remove("/a")}; });
+  ASSERT_TRUE(made);
+  EXPECT_EQ(made->result_int(), 503u) << made->body();
+  EXPECT_EQ(serving.cluster.lookup("acme", "/a").outcome, LookupOutcome::absent);
+}
+
 TEST(ServeUploads, ADeleteIsA200WithItsEvidenceEachTime) {
   Uploading serving;
   ASSERT_SERVES(serving, "acme");
@@ -398,7 +570,7 @@ TEST(ServeUploads, OptionsOutOfBoundsAreRefused) {
     change(options);
     Uploads(
         serving.cluster.stores.api(0), *serving.cluster.names, *serving.spool, [] { return nullptr; }, serving.cluster.world.io.get_executor(),
-        serving.cluster.time, serving.wall, dannan::status::ScopedLogger(serving.log, "aonbharr.uploads"), options);
+        serving.cluster.time, serving.wall, [] { return UploadId{}; }, dannan::status::ScopedLogger(serving.log, "aonbharr.uploads"), options);
   };
   EXPECT_THROW(make([](UploadsOptions& o) { o.extent_bytes = 0; }), std::invalid_argument);
   EXPECT_THROW(make([](UploadsOptions& o) { o.piece_bytes = 0; }), std::invalid_argument);
@@ -406,4 +578,22 @@ TEST(ServeUploads, OptionsOutOfBoundsAreRefused) {
   EXPECT_THROW(make([](UploadsOptions& o) { o.tries_max = 0; }), std::invalid_argument);
   EXPECT_THROW(make([](UploadsOptions& o) { o.write_deadline = milliseconds(0); }), std::invalid_argument);
   EXPECT_THROW(make([](UploadsOptions& o) { o.idle = o.write_deadline; }), std::invalid_argument);
+  EXPECT_THROW(make([](UploadsOptions& o) { o.line_bytes = 0; }), std::invalid_argument);
+}
+
+// The operator's line binds what an upload stores or keys: its target, its media type, its
+// Cache-Control and its digests; up to it each is taken.
+TEST(ServeUploads, TheHeaderLineIsTheOperators) {
+  Served setup;
+  setup.options.line_bytes = 100;
+  Uploading serving(setup);
+  ASSERT_SERVES(serving, "acme");
+  EXPECT_EQ(serving.upload("/" + std::string(100, 'a'), "one").result_int(), 414u);
+  EXPECT_EQ(serving.upload("/" + std::string(99, 'a'), "one").result_int(), 201u);
+  const std::string type = "text/plain; a=" + std::string(100 - 14, 'b');
+  ASSERT_EQ(type.size(), 100u);
+  EXPECT_EQ(serving.upload("/b", "one", root_key + "Content-Type: " + type + "b\r\n").result_int(), 400u);
+  EXPECT_EQ(serving.upload("/b", "one", root_key + "Content-Type: " + type + "\r\n").result_int(), 201u);
+  EXPECT_EQ(serving.upload("/c", "one", root_key + "Cache-Control: max-age=1" + std::string(100, ',') + "\r\n").result_int(), 400u);
+  EXPECT_TRUE(serving.spool_empties());
 }

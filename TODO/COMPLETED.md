@@ -2,6 +2,233 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## The dashboard tested against a stand-in held to the contract (2026-12-13)
+
+`17f1152`. The stand-in (`dashboard/standin/standin.ts`) is a pure handler,
+request in and answer out, with its state, `uptime` and bearer tokens handed
+in and no Node types; `dashboard/standin/plugin.ts` adapts Vite's requests to
+it for `npm run dev`, where a request without a credential is the page's
+session. It answers as `../tir-admin/docs/admin-api.md` says: 401
+`unauthorized` with `WWW-Authenticate: Bearer realm="aonbharr"`, 403
+`forbidden`, `aonbharr:read` to read and `aonbharr:admin` to change; `/health`,
+`/ready` and `/api/v1/openapi.json`; lists sorted, filtered (by value, any of
+several, ranges) and searched whole, nulls last, listed values in their order,
+the id breaking ties, the cursor carrying the query and refused with another;
+If-Match 428 and 412 changing nothing; unknown fields, wrong kinds and bodies
+past 64 KiB refused; no-store on every answer.
+
+`aonbharr/admin/openapi.json` (OpenAPI 3.1, Manannan's layout) is the
+operations API in the common shape, and the daemon will be held to it.
+
+Gate, on venus (one core), Vitest 5.1.2 with Chromium through Playwright
+1.63.0, our vite 7 and TypeScript 5.9 kept (vitest 5 accepts them):
+
+- `tsc` clean; `npm test` once: 28 of 28 (the `contract` project 22 in Node,
+  the `screens` project 6 in Chromium); `npm run build` clean.
+- Written with the code, so each test was seen to bite by mutation, once
+  each: the contract tests went red on five stand-in mutations (the cursor's
+  query check removed, the Bearer challenge dropped, nulls sorted first, an
+  extra field in whoami, no-store dropped) and the screens tests on three
+  (Change offered without `aonbharr:admin`, a file's row opened as a
+  directory, a change sent with a fresh ETag instead of the one read).
+- `ci.sh check` 0 (108 sources).
+
+## The header line is the operator's, bound where we store or key (2026-12-13)
+
+The coordinator's rule 3, accepted: nginx bounds a request line and each
+header line by one buffer of `large_client_header_buffers`, 8 KiB by
+default, configurable. Aonbharr's fixed constants for Cache-Control (2 KiB),
+the digest fields and the entry's text go. In their place:
+
+- `http.header_line_bytes`, default 8192 (`serve::header_line_default_bytes`),
+  refused at start when 0 or past Dagda's tree key bound, naming both;
+- applied only where Aonbharr stores or keys what it reads: the request
+  target, query counted (414), Cache-Control, the digests and Content-Type
+  (400), through `FilesOptions::line_bytes` and `UploadsOptions::line_bytes`,
+  each refusing 0; `tenant.cache` is read with it;
+- what is stored is bound only by Dagda: `names::path_max_bytes` is
+  `dagda::heads::TreeLimits{}.key_max_bytes`, and an entry's text fields only
+  by the entry's register value (`entry_text_max_bytes` goes). `encode` now
+  refuses an entry past `entry_max_bytes`, as `decode` always did.
+
+Separately, the holding test's duplicated id is built without inserting a
+vector into itself, which removes the build's one warning
+(`-Wstringop-overflow`).
+
+Gate (jupiter, release): 10 cases seen red, each for the right reason (400
+or 201 where 414 is required; an unbounded 20000-byte text refused; the key
+unknown); then the parsers, the entry, the path, the settings, the handlers'
+cases, the holding and the fuzz smoke, 80 of 80, with no warning; the full
+suite once, 329 ran (4 new), 325 passed, the 4 failures exactly the standing
+Dagda intake cases. `ci.sh check` 0 (108 sources); LLMS.yaml passes its
+checker.
+
+## The witness names whom a member lags and whom it did not hear (2026-12-13)
+
+A refusal to change a tenant said only "this node is behind its peers". Now
+the answer to the tenant question (`TenantHolding`, format 2) carries, for a
+member not caught up, the peers it lags (alive and ahead, so repair will
+bring it level) and those it did not hear from (which says nothing of its
+data), from Dagda's `CaughtUp` through `behind(roster, with)`. The words are
+"this node lags its peers: X", "this node is not known to be caught up, as
+it did not hear from Y", and for a peer "behind its peers: P, which lags X"
+or "..., which did not hear from Y". A current member names none: refused on
+encode, and the decoder takes each set strictly ascending, one encoding per
+value. A fuzz seed carries a lagging member.
+
+Gate (jupiter, release): the 7 new cases seen red first (6 in
+`names_tenant_holding_test.cpp`, `ANodeCutOffNamesThePeersItDidNotHear` in the
+witness's), then the holding, the witness and the fuzz smoke, 22 of 22; the
+full suite once, 325 ran, 321 passed, the 4 failures exactly the standing
+Dagda intake cases. `ci.sh check` 0 (108 sources).
+
+## The capability fixes of ours, 11 to 13 (2026-12-13)
+
+The coordinator relayed Tom's word, "Fix 11, 12 and 13 now, red first", under
+the capability principle (nginx, by RFC 9110 and 9111, the reference). The
+design note's "The bounds, by the capability principle" lists each bound
+beside nginx's.
+
+- 11, the record bounds (`b740479`): a tenant's record, a change and an
+  entry are bounded by Dagda's register value bound; the response headers
+  only by the record; paths, the index and scopes by 8192 bytes, Dagda's
+  tree key bound; an entry's text fields, Cache-Control and the digest
+  fields by 8192 bytes. Host and label bounds stay (DNS's own).
+- 12, the tenants' set (`96bbc58`): the count of 1000 became `tenants.bytes`
+  (`--tenants-bytes`, `AONBHARR_TENANTS_BYTES`), 256 MiB of keys and records
+  by default, never under one record.
+- 13, chunked uploads (`b94816a`): a chunked body is admitted to the spool at
+  `min(upload_max, extent_bytes)` (`Spool::Length::at_most`), and what it did
+  not use is given back at the end; past the bound, 413; another coding,
+  501; both headers, 400 (Dannan's parser already refused that); neither,
+  411 still.
+
+Gate (jupiter, release): each seen red first (11: 8 cases; 12: 3; 13: 2).
+Then `Names*:Serve*:NodeSettings*:Tools*` without the intake, once, 248 of
+248; the full suite once, 318 run, 314 pass, the 4 failures being the
+standing Dagda intake cases. `ci.sh check` 0 (108 sources); LLMS.yaml passes
+its check. Three older cases that pinned the old figures were rewritten to
+"just past the bound", none deleted.
+
+## The path put and the upload's second try (2026-12-13)
+
+`Namespace::write` judged the bound on paths on a read and committed with
+no condition, so a DELETE between the two let a tenant pass its bound by one
+and answered 200 for 201. A put now commits on the version it read (or on
+the path holding nothing), and on a conflict reads again, at most 3 times,
+then answers unavailable with nothing written. The read uses `get_register`,
+since `get` hides a tombstone. An upload whose commit did not finish tries
+again on the first try's condition, and is answered as made only if the
+record found carries its own upload id, so the entry moves to format 2 with
+a 16-byte upload id. The design note says so (`build/scratch/path-docs.py`).
+Written in `build/scratch/path/` on 2026-12-11. Before it was copied in, it
+was compared with HEAD: the only line it would have undone was the uploads
+test's tenant header, at its pre-headers-by-name spelling, put back by hand.
+
+Gate (jupiter, release): build clean; `NamesNamespace*:NamesEntry*:
+ServeUploads*:FuzzSmoke*` once, 63 of 63. Each guard out once, then restored
+and rebuilt: `get` for `get_register` turns red
+`APutMadeAgainDoesNotUndoADelete` and `AnUploadTriedAgainDoesNotUndoADelete`;
+no `expect` turns red `ADeleteBetweenAPutsReadAndItsCommitIsSeen` and
+`APutGivesUpWhenOthersWriteItsPathAtEachOfItsTries`; the base not carried
+turns red the three `AnUpload...` second-try cases. `ci.sh check` 0.
+
+## Response headers by name (2026-12-13)
+
+Tom's answer: keep the ten security headers and let a tenant add any other
+response header by name, less those HTTP answers for. The design is the
+namespace note's "Response headers by name". Tenant record format 3 and change
+format 2 carry headers as lower-case names with values; `is_tenant_header_name`
+holds the token rule and the refusal list; `tenant.headers` takes `Name: value`
+from YAML or the repeated `--tenant-headers` flag, with no variable; the
+dashboard form has a field for other headers. README and LLMS.yaml say so.
+
+Gate: release build on jupiter clean; the affected suites once (121 tests):
+113 passed, the four cases left to Dagda red as before, four of the new tests
+wrong and mended (the record layout still at format 2, three log searches in
+upper case); those and `NamesTenant.*` once more, 13 of 13. `ci.sh check` 0,
+LLMS.yaml check passes. The tests were written before the code but not run
+red alone: against the old code they do not compile.
+
+## 2026-12-13: the add committed, the guards proved
+
+On `feature/single-page-app`: `e874360` (the x86-64 release job), `c9de9f1`
+(single-page apps, the tenant change and the add, every member answering),
+`2b711ea` (Dagda 0.8.5), with plan records after. `NamesTenantIntake*` once on
+jupiter: 29 of 33; the four failures wait on a Dagda change, and went to
+dagda-ee as their reproductions. Each of the six guards taken out once
+turns its case red, and the tree was restored. The post-quantum inventory went
+to the coordinator and was accepted. Tom: `develop` waits for Dagda's mend.
+Handoff: next is the free header names, tests first.
+
+## 2026-12-13 handoff: the add, the 0.8.5 tree, the dashboard built
+
+- Moved to jupiter at the coordinator's word (no node preferred); the cold
+  tree there is on Dagda 0.8.5, so the repin went with it (uncommitted).
+- `away2`: the away case 0 of 1, node 2's fresh `caught_up` false with an empty
+  `why`. dagda-ee: within the contract, Dagda's to mend (an ask backing off
+  past the deadline after a heal). `away3`: passed, 5.3 s.
+- The add's code applied; `add-green` 71 of 76: four Dagda's, one ours
+  (`add_acme()` left before the lease was given back; mended, not yet run).
+- The dashboard built on neptune (typecheck clean, both builds, tir-admin-ui
+  0.1.6 at `8f73496`), committed `d09ab02`; Tir Admin mounted it in the console.
+
+## 2026-12-11: the lock the hosted clang job could not see
+
+- `serve/uploads.cpp`: `receive()` and `whole()` take the upload's lock in
+  plain sight. Inside the lambda given to `unless_stopped` clang's
+  thread-safety analysis could not see it; there was no race.
+- The hosted clang job had been red at least since `18811e9`, unnoticed, as
+  g++ has no such check. The clang step now runs beside the release build
+  before a push that changes code, and the hosted result is read once after
+  it (CONTRIBUTING.md, "Building and testing").
+- Gate: clang build and suite, Dannan 0.14.2 and Dagda 0.8.2, no diagnostics,
+  228 of 228 (neptune). The release build was not run again for it.
+
+## 2026-12-11: Dannan 0.14.2
+
+Handoff. What is left of Step 2 still waits on other projects' releases
+(ACTIVE.md, "Next, in order").
+
+- The pin is 0.14.2, which gives back the places of broken-off downloads.
+  `BrokenOffDownloadsDoNotUseUpTheServer`, which failed on 0.14.1, is on
+  `develop` and passes.
+- `tools/ci.sh stack` and the README name each library beside its `-dev`
+  package, at the same version.
+- Gate: fresh release build and suite, Dannan 0.14.2 from a private prefix
+  and Dagda 0.8.2 as installed, 228 of 228 (saturn). `aonbharrd` there
+  resolves to `libdannan.so.0.14.2`.
+- Not run: the changed `stack` step itself, `aonbharrd` serving on a node,
+  sanitizers.
+
+## 2026-12-11: what Aonbharr says on the node's Status
+
+Handoff. What is left of Step 2 waits on other projects' releases
+(ACTIVE.md, "Next, in order").
+
+- `node/status.{h,cpp}`: the tenants, their paths and the uploads, published
+  from the root's three observers at each change. A host two tenants claim is
+  named with both. The keys are fixed, and the text under each bounded.
+- 6 tests, which failed first against a body that published nothing. Gate:
+  release build and suite, Dannan 0.14.1 and Dagda 0.8.2, 227 of 227
+  (jupiter).
+- Not run: the root's calls, which no test reaches, on a node; sanitizers.
+
+## 2026-12-11: the drain's hold on a server, and the listeners tried
+
+Handoff. The listeners wait for Dannan 0.15.0 (ACTIVE.md, "Next, in order").
+
+- A drain left behind by a stop no longer holds the operations server, with
+  a test that failed first. Gate on `develop`: release build and suite,
+  Dannan 0.14.1 and Dagda 0.8.2, 221 of 221 (saturn).
+- The listeners and the whole root, on `feature/listeners`: 10 new tests
+  failed against first bodies, then 225 of 230 passed with the real ones. The
+  5 left need an ML-DSA-65 certificate, which needs Dannan 0.15.0.
+- `tools/ci.sh check` passed with nothing read, on a tree git could not list;
+  it now fails there. The IoC check's floor is 45 files of the 48 there are.
+  Run after the gate: the check step (89 sources) and the 4 `IocCheck` tests.
+- Not run: `aonbharrd` serving on a node, sanitizers.
+
 ## 2026-12-11: Dannan's in-flight leak, seen from here
 
 - `BrokenOffDownloadsDoNotUseUpTheServer`, on `feature/broken-off-downloads`:

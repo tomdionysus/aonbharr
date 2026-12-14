@@ -14,7 +14,9 @@
 // A body's whole length is taken from two bounds, its principal's and the overall one, before its
 // first byte is read, so no upload fails half way because another came. What it took goes back
 // once its file is closed. Every body takes at least `spool_charge_min_bytes`, so the bounds also
-// limit the files open and the principals remembered.
+// limit the files open and the principals remembered. A body whose length is known only at its end
+// (RFC 9112 7.1, sent in chunks) takes the most it may be, and gives back what it did not use when
+// it is finished.
 //
 // A body's file is made by its first append and its name removed at once, the file staying open: it
 // goes when the body does, however the process ends. A crash between the two leaves a name, so the
@@ -76,6 +78,9 @@ class Spool {
     full,            // everyone's do
   };
 
+  // Whether an admitted length is the body's own or only the most it may be.
+  enum class Length : std::uint8_t { exact, at_most };
+
   struct Ended {
     SpoolEnd end = SpoolEnd::failed;
     std::string why;  // empty when done
@@ -103,10 +108,12 @@ class Spool {
     Body(const Body&) = delete;
     Body& operator=(const Body&) = delete;
 
+    // The length admitted, and once finished what was appended.
     std::uint64_t length() const noexcept;
     // Writes `piece` at the end. Throws std::length_error past the length admitted.
     void append(std::string piece, boost::asio::any_io_executor executor, Done<Ended> done);
-    // The SHA-256 of the body, once, when all of its length has been appended. Waits on nothing.
+    // The SHA-256 of the body, once, when all of its length has been appended, or for a length
+    // admitted `at_most` whatever was; the charge then shrinks to what it holds. Waits on nothing.
     dannan::identity::Hash256 finish();
     // `size` bytes from `offset`, all of them or not `done`. Throws std::out_of_range past what has
     // been appended.
@@ -134,8 +141,9 @@ class Spool {
   // Makes the directory if it is absent and removes what a crash left. Called until it ends `done`,
   // then never again; a call while one runs or after that throws std::logic_error.
   void empty(boost::asio::any_io_executor executor, Done<Emptied> done);
-  // Takes `length` from the bounds, or says why not. Any thread; one lock, held for no wait.
-  Admission admit(const std::string& principal, std::uint64_t length);
+  // Takes `length` from the bounds, or says why not; `at_most`, the body may be shorter. Any
+  // thread; one lock, held for no wait.
+  Admission admit(const std::string& principal, std::uint64_t length, Length kind = Length::exact);
   // What the bodies admitted hold of the overall bound. Any thread.
   std::uint64_t used() const;
 

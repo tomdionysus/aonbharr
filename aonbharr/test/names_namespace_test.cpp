@@ -46,6 +46,7 @@ TEST(NamesNamespace, ReadsAnEntryOnlyWhenTheRegisterNamesExactlyItsObjects) {
   entry.content.length = 3;
   entry.media_type = "text/plain";
   entry.principal = "tester";
+  entry.upload.fill(0x66);
   entry.gzip = Representation{dannan::net::Bytes(32, 0x22), 2, {}};
   const auto content = id_of(entry.content);
   const auto gzip = id_of(*entry.gzip);
@@ -148,6 +149,60 @@ TEST(NamesNamespace, FollowsTheIndexRule) {
   EXPECT_EQ(found.entry, std::optional<Entry>(own));
 }
 
+// "A single-page app", "The fallback".
+TEST(NamesNamespace, FallsBackOnlyWhereNothingElseAnswers) {
+  Fixture fixture;
+  auto followed = std::make_shared<Tenants>(*tenants({{"acme", 10}}));
+  auto& record = followed->records.at("acme");
+  record.fallback = "/app.html";
+  record.fallback_except = {"/assets/"};
+  fixture.names->follow(followed);
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+
+  // The file it names is not there yet: the path is what is absent.
+  const auto before = fixture.lookup("acme", "/users/7");
+  EXPECT_EQ(before.outcome, LookupOutcome::absent);
+  EXPECT_EQ(before.key, "/users/7");
+
+  const auto app = fixture.entry("the app");
+  const auto index = fixture.entry("the index");
+  ASSERT_EQ(fixture.put("acme", "/app.html", app).outcome, WriteOutcome::committed);
+  ASSERT_EQ(fixture.put("acme", "/docs/index.html", index).outcome, WriteOutcome::committed);
+  for (const std::string path : {"/users/7", "/users/j.smith", "/", "/other/"}) {
+    const auto found = fixture.lookup("acme", path);
+    ASSERT_EQ(found.outcome, LookupOutcome::found) << path << ": " << found.why;
+    EXPECT_EQ(found.key, "/app.html") << path;
+    EXPECT_EQ(found.entry, std::optional<Entry>(app)) << path;
+  }
+  EXPECT_EQ(fixture.lookup("acme", "/assets/gone.js").outcome, LookupOutcome::absent);
+  EXPECT_EQ(fixture.lookup("acme", "/docs").outcome, LookupOutcome::redirect);
+  EXPECT_EQ(fixture.lookup("acme", "/docs/").entry, std::optional<Entry>(index));
+
+  // A record that changes is followed, the space already open.
+  auto changed = std::make_shared<Tenants>(*followed);
+  changed->records.at("acme").fallback.clear();
+  changed->records.at("acme").fallback_except.clear();
+  fixture.names->follow(changed);
+  EXPECT_TRUE(fixture.until([&] { return fixture.lookup("acme", "/users/7").outcome == LookupOutcome::absent; }));
+}
+
+// "No fallback is taken for a register that cannot be read": it would hide a fault behind a page.
+TEST(NamesNamespace, HidesNoFaultBehindTheFallback) {
+  Fixture fixture(2);
+  const auto space = fixture.open(1, "acme");
+  fixture.commit(1, space, {RegisterOp::put("/garbage", bytes("garbage")), RegisterOp::put("/bad/index.html", bytes("garbage"))});
+  auto followed = std::make_shared<Tenants>(*tenants({{"acme", 10}}));
+  followed->records.at("acme").fallback = "/app.html";
+  fixture.names->follow(followed);
+  ASSERT_TRUE(fixture.counts("acme", 2)) << fixture.describe("acme");
+  ASSERT_EQ(fixture.put("acme", "/app.html", fixture.entry("the app")).outcome, WriteOutcome::committed);
+  EXPECT_EQ(fixture.lookup("acme", "/garbage").outcome, LookupOutcome::refused);
+  EXPECT_EQ(fixture.lookup("acme", "/bad/").outcome, LookupOutcome::refused);
+
+  fixture.names->stop();
+  EXPECT_EQ(fixture.lookup("acme", "/users/7").outcome, LookupOutcome::unavailable);
+}
+
 TEST(NamesNamespace, ReadsAPeersWriteAndCountsIt) {
   Fixture fixture(2);
   const auto space = fixture.open(1, "acme");
@@ -215,7 +270,7 @@ TEST(NamesNamespace, RefusesANewPathPastTheTenantsBoundAndNoOther) {
   // Two at once for the last place, neither yet counted: one is admitted.
   std::vector<PathWrite> answers;
   for (const std::string path : {"/b", "/c"})
-    fixture.names->put("acme", path, entry, fixture.world.io.get_executor(), [&](PathWrite answer) { answers.push_back(std::move(answer)); });
+    fixture.names->put("acme", path, entry, std::nullopt, fixture.world.io.get_executor(), [&](PathWrite answer) { answers.push_back(std::move(answer)); });
   ASSERT_TRUE(fixture.until([&] { return answers.size() == 2; }));
   EXPECT_EQ(std::count_if(answers.begin(), answers.end(), [](const auto& answer) { return answer.outcome == WriteOutcome::committed; }), 1);
   EXPECT_EQ(std::count_if(answers.begin(), answers.end(), [](const auto& answer) { return answer.outcome == WriteOutcome::full; }), 1);
@@ -263,6 +318,132 @@ TEST(NamesNamespace, AnEntryWhoseObjectNoNodeHoldsIsNotCommitted) {
   EXPECT_EQ(fixture.put("acme", "/c", held).outcome, WriteOutcome::committed);
 }
 
+// "Writes": a put made again after a commit that did not finish is held to what the first was
+// conditioned on. Whether the first landed is told by the upload's id, never by equal content.
+TEST(NamesNamespace, APutMadeAgainFindsItsOwnRecordAndWritesNothing) {
+  Fixture fixture;
+  fixture.names->follow(tenants({{"acme", 1}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  const auto entry = fixture.entry("hello");
+  const auto first = fixture.put("acme", "/a", entry);
+  ASSERT_EQ(first.outcome, WriteOutcome::committed) << first.why;
+  ASSERT_TRUE(first.base);
+  EXPECT_FALSE(first.base->version);
+  EXPECT_FALSE(first.base->live);
+
+  // The first took the tenant's last place, and the second is not refused for it.
+  const auto again = fixture.put("acme", "/a", entry, first.base);
+  ASSERT_EQ(again.outcome, WriteOutcome::committed) << again.why;
+  EXPECT_EQ(again.version, first.version);
+  EXPECT_FALSE(again.replaced);
+  EXPECT_EQ(fixture.lookup("acme", "/a").version, first.version);
+
+  const auto next = fixture.entry("hello");
+  const auto over = fixture.put("acme", "/a", next);
+  ASSERT_EQ(over.outcome, WriteOutcome::committed) << over.why;
+  ASSERT_TRUE(over.base);
+  EXPECT_EQ(over.base->version, std::optional(first.version));
+  EXPECT_TRUE(over.base->live);
+  const auto over_again = fixture.put("acme", "/a", next, over.base);
+  ASSERT_EQ(over_again.outcome, WriteOutcome::committed) << over_again.why;
+  EXPECT_EQ(over_again.version, over.version);
+  EXPECT_TRUE(over_again.replaced);
+}
+
+TEST(NamesNamespace, APutMadeAgainDoesNotUndoAnothersWriteOfEqualContent) {
+  Fixture fixture;
+  fixture.names->follow(tenants({{"acme", 10}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  const auto entry = fixture.entry("hello");
+  const auto first = fixture.put("acme", "/a", entry);
+  ASSERT_EQ(first.outcome, WriteOutcome::committed) << first.why;
+  const auto others = fixture.entry("hello");
+  const auto between = fixture.put("acme", "/a", others);
+  ASSERT_EQ(between.outcome, WriteOutcome::committed) << between.why;
+
+  const auto again = fixture.put("acme", "/a", entry, first.base);
+  EXPECT_EQ(again.outcome, WriteOutcome::unavailable);
+  EXPECT_FALSE(again.why.empty());
+  const auto kept = fixture.lookup("acme", "/a");
+  EXPECT_EQ(kept.version, between.version);
+  EXPECT_EQ(kept.entry, std::optional<Entry>(others));
+}
+
+TEST(NamesNamespace, APutMadeAgainDoesNotUndoADelete) {
+  Fixture fixture;
+  fixture.names->follow(tenants({{"acme", 10}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  ASSERT_EQ(fixture.put("acme", "/there", fixture.entry("before")).outcome, WriteOutcome::committed);
+  for (const std::string path : {"/there", "/new"}) {
+    SCOPED_TRACE(path);
+    const auto entry = fixture.entry("hello");
+    const auto first = fixture.put("acme", path, entry);
+    ASSERT_EQ(first.outcome, WriteOutcome::committed) << first.why;
+    ASSERT_EQ(fixture.remove("acme", path).outcome, WriteOutcome::committed);
+    EXPECT_EQ(fixture.put("acme", path, entry, first.base).outcome, WriteOutcome::unavailable);
+    EXPECT_EQ(fixture.lookup("acme", path).outcome, LookupOutcome::absent);
+  }
+}
+
+TEST(NamesNamespace, APutMadeAgainIsMadeWhereItsPathIsAsItWas) {
+  Fixture fixture;
+  fixture.names->follow(tenants({{"acme", 10}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  const auto entry = fixture.entry("hello");
+  const auto fresh = fixture.put("acme", "/a", entry, PathBase{});
+  ASSERT_EQ(fresh.outcome, WriteOutcome::committed) << fresh.why;
+  EXPECT_FALSE(fresh.replaced);
+  const auto next = fixture.entry("next");
+  const auto over = fixture.put("acme", "/a", next, PathBase{fresh.version, true});
+  ASSERT_EQ(over.outcome, WriteOutcome::committed) << over.why;
+  EXPECT_TRUE(over.replaced);
+  EXPECT_EQ(fixture.lookup("acme", "/a").entry, std::optional<Entry>(next));
+}
+
+// What a put answers is what its commit did, not what its read found.
+TEST(NamesNamespace, ADeleteBetweenAPutsReadAndItsCommitIsSeen) {
+  Fixture fixture;
+  fixture.names->follow(tenants({{"acme", 10}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  ASSERT_EQ(fixture.put("acme", "/a", fixture.entry("before")).outcome, WriteOutcome::committed);
+  const auto space = fixture.space_of("acme");
+  const auto entry = fixture.entry("hello");
+  Fixture::Queued removed;
+  fixture.clock.tell([&](std::size_t reading) {
+    if (reading == commit_reading) removed = fixture.queue(space, {RegisterOp::remove("/a")});
+  });
+  const auto made = fixture.put("acme", "/a", entry);
+  fixture.clock.tell({});
+  ASSERT_TRUE(removed);
+  ASSERT_TRUE(fixture.was_made(removed));
+  ASSERT_EQ(made.outcome, WriteOutcome::committed) << made.why;
+  EXPECT_FALSE(made.replaced) << "the path held nothing when it was written";
+  ASSERT_TRUE(made.base);
+  EXPECT_FALSE(made.base->live);
+  EXPECT_EQ(fixture.lookup("acme", "/a").entry, std::optional<Entry>(entry));
+}
+
+TEST(NamesNamespace, APutGivesUpWhenOthersWriteItsPathAtEachOfItsTries) {
+  Fixture fixture;
+  fixture.names->follow(tenants({{"acme", 10}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  const auto space = fixture.space_of("acme");
+  std::vector<Entry> others;
+  for (int i = 0; i < 5; ++i) others.push_back(fixture.entry("another"));
+  const auto entry = fixture.entry("hello");
+  std::vector<Fixture::Queued> queued;
+  fixture.clock.tell([&](std::size_t reading) {
+    if (reading >= commit_reading && queued.size() < others.size()) queued.push_back(fixture.queue(space, {put_op("/a", others[queued.size()])}));
+  });
+  const auto made = fixture.put("acme", "/a", entry);
+  fixture.clock.tell({});
+  EXPECT_EQ(made.outcome, WriteOutcome::unavailable);
+  EXPECT_FALSE(made.why.empty());
+  ASSERT_EQ(queued.size(), 3u) << "one for each try";
+  for (const auto& other : queued) EXPECT_TRUE(fixture.was_made(other));
+  EXPECT_EQ(fixture.lookup("acme", "/a").entry, std::optional<Entry>(others[2]));
+}
+
 TEST(NamesNamespace, ThrowsForAnEntryThatCannotBeStored) {
   Fixture fixture;
   fixture.names->follow(tenants({{"acme", 10}}));
@@ -270,10 +451,10 @@ TEST(NamesNamespace, ThrowsForAnEntryThatCannotBeStored) {
   const auto ignore = [](PathWrite) { FAIL() << "a refused put answered"; };
   auto entry = fixture.entry("hello");
   entry.media_type = "";
-  EXPECT_THROW(fixture.names->put("acme", "/a", entry, fixture.world.io.get_executor(), ignore), BadEntry);
+  EXPECT_THROW(fixture.names->put("acme", "/a", entry, std::nullopt, fixture.world.io.get_executor(), ignore), BadEntry);
   entry = fixture.entry("hello");
   entry.content.id.assign(48, 0x11);
-  EXPECT_THROW(fixture.names->put("acme", "/a", entry, fixture.world.io.get_executor(), ignore), BadEntry);
+  EXPECT_THROW(fixture.names->put("acme", "/a", entry, std::nullopt, fixture.world.io.get_executor(), ignore), BadEntry);
 }
 
 TEST(NamesNamespace, ListsUnderAPrefixAPageAtATime) {
@@ -419,13 +600,13 @@ TEST(NamesNamespace, AnswersEveryCallOnceAfterStop) {
   // One in flight when it stops, the rest after.
   int answered = 0;
   const auto executor = fixture.world.io.get_executor();
-  fixture.names->put("acme", "/b", entry, executor, [&](PathWrite) { ++answered; });
+  fixture.names->put("acme", "/b", entry, std::nullopt, executor, [&](PathWrite) { ++answered; });
   fixture.names->stop();
   fixture.names->lookup("acme", "/a", executor, [&](Lookup got) {
     ++answered;
     EXPECT_EQ(got.outcome, LookupOutcome::unavailable);
   });
-  fixture.names->put("acme", "/c", entry, executor, [&](PathWrite got) {
+  fixture.names->put("acme", "/c", entry, std::nullopt, executor, [&](PathWrite got) {
     ++answered;
     EXPECT_EQ(got.outcome, WriteOutcome::unavailable);
   });

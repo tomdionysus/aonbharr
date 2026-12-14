@@ -25,7 +25,8 @@ option(AONBHARR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(AONBHARR_BUILD_FUZZING "Build each fuzz target as its own binary (libFuzzer, with clang)" OFF)
 # Every parser of untrusted bytes, aonbharr/fuzz/<format>_fuzz.cpp: smoked by aonbharr_tests, and
 # a libFuzzer binary each with AONBHARR_BUILD_FUZZING.
-set(AONBHARR_FUZZ_TARGETS authorization digest entry host listing media_type path tenant)
+set(AONBHARR_FUZZ_TARGETS authorization cache_control digest entry host listing media_type path tenant tenant_change
+  tenant_holding)
 
 # Boost comes only through dannan::dannan, at Dannan's exact pin: a Boost found here first would
 # define Boost::headers from another copy, and Dannan's own lookup would reuse it.
@@ -53,8 +54,8 @@ endif()
 # until sanitized packages exist). Pins move only at a minor release of theirs, or for a fix
 # Aonbharr needs. Dannan is found by minor, at least the pinned patch (its SameMinorVersion);
 # Dagda's package matches its release exactly, as no release promises another's ABI yet.
-set(AONBHARR_DANNAN_VERSION "0.14.1")
-set(AONBHARR_DAGDA_VERSION "0.8.2")
+set(AONBHARR_DANNAN_VERSION "0.14.2")
+set(AONBHARR_DAGDA_VERSION "0.8.5")
 find_package(dannan ${AONBHARR_DANNAN_VERSION} CONFIG REQUIRED)
 find_package(dagda ${AONBHARR_DAGDA_VERSION} EXACT CONFIG REQUIRED)
 

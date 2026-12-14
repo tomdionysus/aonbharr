@@ -15,7 +15,8 @@
 // time, the next asked for once the last is written. When it is whole and its digest agrees, the
 // object is written at the tenant's durability and one commit names it, and only then is the upload
 // answered, with the evidence of both. A commit that does not finish is written and committed again,
-// `tries_max` times in all; nothing else is tried again here, as a PUT is the client's to repeat.
+// `tries_max` times in all, each on condition that the path holds what the first found there, or that
+// upload's own record, told by the id its entry carries; nothing else is tried again here, as a PUT is the client's to repeat.
 //
 // Reading the body is the client's work (law 2). An object is in memory only while it is written, at
 // most `writing_max` of them at once (law 4); the uploads behind them wait in order, on disk and
@@ -35,6 +36,7 @@
 
 #include "aonbharr/names/namespace.h"
 #include "aonbharr/names/tenant_loader.h"
+#include "aonbharr/serve/field_text.h"
 #include "aonbharr/serve/spool.h"
 #include "dagda/context.h"
 #include "dannan/contract/time_source.h"
@@ -53,6 +55,9 @@ struct UploadsOptions {
   // connection. Far below the 5 minutes at which the store may collect an object not yet named.
   std::chrono::milliseconds write_deadline{45000};
   std::chrono::milliseconds idle{60000};  // the routes' idle bound; past `write_deadline`
+  // What an upload stores or keys of its head (its target, Content-Type, Cache-Control and digests),
+  // each within one line; at least 1.
+  std::size_t line_bytes = header_line_default_bytes;
 };
 
 class Uploads {
@@ -60,10 +65,14 @@ class Uploads {
   // The tenants in force, null before the first load. Called on any thread.
   using CurrentTenants = std::function<std::shared_ptr<const names::Tenants>()>;
 
+  // An id no other upload has, never all zeros. Called on any thread.
+  using NewUploadId = std::function<names::UploadId()>;
+
   // Everything handed in by reference, what `tenants` reads and the executor's context outlive the
   // uploads' stop(). Throws std::invalid_argument for options out of bounds.
   Uploads(dagda::Context& store, names::Namespace& names, Spool& spool, CurrentTenants tenants, boost::asio::any_io_executor executor,
-          const dannan::contract::TimeSource& time, const dannan::contract::WallClock& wall, dannan::status::ScopedLogger log, UploadsOptions options);
+          const dannan::contract::TimeSource& time, const dannan::contract::WallClock& wall, NewUploadId new_id, dannan::status::ScopedLogger log,
+          UploadsOptions options);
   // Stops it, if it was not.
   ~Uploads();
   Uploads(const Uploads&) = delete;

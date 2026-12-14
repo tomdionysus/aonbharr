@@ -9,7 +9,7 @@
 
 // A namespace entry, the value of the register a path names in a tenant's space: what the path
 // serves (a Dagda object, and a stored gzip representation of it when there is one), how, and who
-// put it there. Format 1, in Dannan's wire encoding, laid out in the design note
+// put it there. Format 2, in Dannan's wire encoding, laid out in the design note
 // TODO/2026-12-07-namespace-and-entries.md. The entry's version is the register's, never stored here.
 //
 // The bytes come back from the store, outside the process, so decode_entry() is a parser of untrusted
@@ -25,13 +25,15 @@
 #include <stdexcept>
 #include <string>
 
+#include "dagda/heads/register_map.h"
 #include "dannan/net/codec.h"
 
 namespace aonbharr::names {
 
-inline constexpr uint8_t entry_format = 1;
-inline constexpr std::size_t entry_max_bytes = 4096;
-inline constexpr std::size_t entry_text_max_bytes = 255;
+inline constexpr uint8_t entry_format = 2;
+// One value of Dagda's register map, its text fields (a media type, a principal) included: what an
+// upload may send of them is the operator's header line.
+inline constexpr std::size_t entry_max_bytes = dagda::heads::RegisterMap::value_max_bytes;
 // 9999-12-31T23:59:59Z, the last second an HTTP-date can carry (RFC 9110 5.6.7).
 inline constexpr int64_t entry_modified_max = 253402300799;
 
@@ -67,6 +69,9 @@ struct CachePolicy {
   bool operator==(const CachePolicy&) const = default;
 };
 
+// One upload's own, drawn at random: it tells an upload's record from another's of equal content.
+using UploadId = std::array<uint8_t, 16>;
+
 struct Entry {
   Representation content;
   std::string media_type;
@@ -75,13 +80,14 @@ struct Entry {
   CachePolicy cache;
   std::optional<Representation> gzip;  // its id the same width as the content's
   std::string principal;               // who uploaded it
+  UploadId upload{};                   // never all zeros
 
   bool operator==(const Entry&) const = default;
 };
 
-// Throws BadEntry for an entry format 1 cannot carry.
+// Throws BadEntry for an entry format 2 cannot carry.
 dannan::net::Bytes encode(const Entry& entry);
-// Throws BadEntry for anything but exactly one format 1 entry of at most entry_max_bytes.
+// Throws BadEntry for anything but exactly one format 2 entry of at most entry_max_bytes.
 Entry decode_entry(std::span<const uint8_t> bytes);
 
 // The cache policy's wire form, shared with the tenant record: flags, then max-age.

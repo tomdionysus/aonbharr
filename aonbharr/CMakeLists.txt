@@ -16,11 +16,16 @@ add_library(aonbharr STATIC
   names/paths_health.cpp
   names/route.cpp
   names/tenant.cpp
+  names/tenant_change.cpp
+  names/tenant_holding.cpp
   names/tenant_intake.cpp
   names/tenant_loader.cpp
+  names/tenant_witness.cpp
   node/listeners.cpp
   node/settings.cpp
+  node/status.cpp
   node/versions.cpp
+  serve/cache_control.cpp
   serve/digest.cpp
   serve/drain.cpp
   serve/files.cpp
