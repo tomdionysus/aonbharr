@@ -78,10 +78,19 @@ the fuzz smoke, `ci.sh check` 0; the tenant suites 101 of 105, the four
 failures being the known Dagda cases); (2) the intake's `request()`, done at `99cf280`
 (`NamesTenantIntakeRequest` 11 of 11; untested still, and owed a forced-order
 case: a request's file refused in the round, `refuse`, is removed and
-answered); (3) the routes POST and PUT, in progress: seven cases written in
-`test/serve_admin_api_test.cpp` (a fake intake, `send`, `settings_body`)
-and `admin_api.h` given `RequestWrite` and `body_bytes`, uncommitted and
-not yet seen red; next the root's binding, then red, then the routes. The design: `AdminApi` takes a
+answered); (3) the routes POST and PUT, in progress and uncommitted: seven cases in
+`test/serve_admin_api_test.cpp` (a fake intake, `send`, `settings_body`),
+`admin_api.h` given `RequestWrite` and `body_bytes`, the root binding the
+intake and its `request_deadline`, `admin.body_bytes` and
+`admin.write_deadline` in `node/settings` with
+`NodeSettings.TheAdminWritesBoundsAreTheOperators`, and the README. The
+routes are drafted, not applied, in `build/scratch/admin_write_routes.py`:
+build on jupiter once the pair frees the cores, see the seven red
+(`ServeAdminApi.*:NodeSettings.*`), apply the draft, see them green. Owed
+after it: the forced-order `refuse` case (hold the round's first look at
+`tenants.d/acme` with `files.before_open`, commit a different `acme`
+record directly as line 345 of the intake test does, open: duplicate,
+file removed, an info line). The design: `AdminApi` takes a
 `RequestWrite` function (`names::TenantIntake::request`'s shape; the root
 binds the intake, the test fakes it and answers each outcome), and
 `AdminOptions::body_bytes` (1 MiB, `admin.body_bytes`); the body is read
