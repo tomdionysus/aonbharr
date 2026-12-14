@@ -2,6 +2,34 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## The admin API's tenant reads (2026-12-14)
+
+On `feature/listeners`, `f446815`, as the note's "The tenant reads,
+decided" says. `serve/listing_query` gains `ListShape`:
+- `path_list()` keeps one directory in path order, other orders refused
+  naming G10;
+- `tenant_list()` sorts on id, durability, entries_max, upload_max,
+  cache, index and fallback, either way. A state sorts in its values'
+  order, a null comes last both ways, and the id breaks the last tie. It
+  filters on the same fields, and `q` also searches the hosts.
+
+A sorted list's cursor carries its order and the last item's sort values
+and id. A cursor is refused by the other list, under another sort or
+filter, or when its sorted id differs from its trailing one.
+`AdminApi` answers GET and HEAD `/api/v1/tenants` (sorted and filtered
+whole, then paged) and `/api/v1/tenants/{tenant}`. A tenant carries a
+strong ETag, the SHA-256 of `names::encode`. Its upload keys show only
+their id and scope, never the verifier. Before the first load, the
+tenant routes give 503 `busy`. The listing fuzz target now drives both
+shapes. No new limit: `admin.page_max` bounds a page of either list.
+
+The nine new cases (five ServeListingQuery, four ServeAdminApi) were red
+on stubs, with the other 23 passing. Then once on jupiter, after the
+change: ServeListingQuery 15, ServeAdminApi 17, FuzzSmoke 2 and IocCheck
+4, 38 of 38. `ci.sh check` passes. The whole suite is now 363 cases (354
+plus 9). The full suite has not run on this commit; it runs at the next
+step's gate.
+
 ## The admin API's listing, in the root; Dagda's pair (2026-12-14)
 
 On `feature/listeners`. `serve/admin_api.{h,cpp}` (`185c730`, pushed):
