@@ -20,6 +20,7 @@
 #include "aonbharr/serve/drain.h"
 #include "aonbharr/test/fixtures/uploading.h"
 #include "dannan/status/readiness.h"
+#include "dannan/test/fixtures/stepped_time.h"
 
 namespace {
 
@@ -30,7 +31,7 @@ using std::chrono::milliseconds;
 // The files server of `Uploading`, and an operations server beside it as the root has one.
 class Draining : public Uploading {
  public:
-  Draining() : operations_listener(cluster.world.io, operations_config(), &cluster.time) {
+  Draining() : readiness(&wall), operations_listener(cluster.world.io, operations_config(), &cluster.time) {
     dannan::http::ServerOptions bounds;
     bounds.time = &cluster.time;
     operations = std::make_shared<dannan::http::Server>(cluster.world.io.get_executor(), bounds, dannan::http::Router{}, &readiness,
@@ -61,6 +62,7 @@ class Draining : public Uploading {
     return exchange(client, "GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").value_or(Answer{});
   }
 
+  dannan::test::SteppedWall wall;
   dannan::status::Readiness readiness;
   dannan::listen::StreamListener operations_listener;
   std::shared_ptr<dannan::http::Server> operations;

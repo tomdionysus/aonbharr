@@ -57,7 +57,7 @@ class Uploading : public HttpServing {
     config.schedule = [this](std::chrono::milliseconds after, std::function<void()> task) {
       cluster.world.after(static_cast<uint64_t>(after.count()), std::move(task));
     };
-    pool = std::make_unique<dannan::sched::WorkerPool>(config, gates, nullptr, &time, [] { return 0.0; });
+    pool = std::make_unique<dannan::sched::WorkerPool>(config, gates, &time, nullptr, [] { return 0.0; });
     pool->start();
     SpoolOptions bounds;
     bounds.directory = "/var/spool/aonbharr";
@@ -121,7 +121,7 @@ class Uploading : public HttpServing {
   dannan::test::SteppedWall wall;
   names::UploadId drawn{};  // the last upload's id
   uint8_t draws = 0;
-  dannan::sched::ClassGates gates{{}, {}, &time, [] { return 0.0; }};
+  dannan::sched::ClassGates gates{&time, {}, {}, [] { return 0.0; }};
   std::unique_ptr<dannan::sched::WorkerPool> pool;
   std::unique_ptr<Spool> spool;
   std::unique_ptr<Files> files;

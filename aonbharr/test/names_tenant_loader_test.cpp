@@ -93,7 +93,7 @@ class Fixture {
     if (open)
       for (size_t i = 1; i < size; ++i) space = opened(i, Context::Registers::defaults());
     loader = std::make_unique<TenantLoader>(stores.api(0), world.io.get_executor(), time,
-                                            dannan::status::ScopedLogger(dannan::status::null_sink(), "aonbharr.tenants"), options,
+                                            dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "aonbharr.tenants"), options,
                                             [this](const LoaderState& state, std::shared_ptr<const Tenants> snapshot) {
                                               told.states.push_back(state);
                                               if (told.snapshots.empty() || told.snapshots.back() != snapshot) told.snapshots.push_back(std::move(snapshot));

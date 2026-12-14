@@ -14,8 +14,10 @@
 #include <utility>
 
 #include "aonbharr/names/path.h"
+#include "aonbharr/node/listeners.h"
 #include "aonbharr/serve/cache_control.h"
 #include "aonbharr/serve/field_text.h"
+#include "dannan/identity/cluster_key.h"
 
 namespace aonbharr::node {
 
@@ -137,6 +139,7 @@ void add_settings(config::Reader& reader) {
                              "free bytes the DATA directory's filesystem keeps"});
   dannan::supervise::add_listener_settings(reader, std::string(settings_prefix), "https", https_default_port);
   dannan::supervise::add_listener_settings(reader, std::string(settings_prefix), "operations", operations_default_port);
+  dannan::supervise::add_relaxation_setting(reader, std::string(settings_prefix), plain_loopback, plain_loopback_allows);
   reader.settings.push_back({"http.header_line_bytes", Kind::value, "--http-header-line-bytes", "AONBHARR_HTTP_HEADER_LINE_BYTES",
                              "the longest request line or header line stored or keyed (default 8192)"});
   reader.settings.push_back({"spool.path", Kind::value, "--spool-path", "AONBHARR_SPOOL_PATH", "the directory uploads wait in, the spool's alone"});
@@ -182,6 +185,7 @@ NodeSettings node_settings(const config::Settings& settings) {
   out.https = dannan::supervise::listener_settings(settings, "https", https_default_port);
   out.operations = dannan::supervise::listener_settings(settings, "operations", operations_default_port);
   if (out.operations.address.empty()) out.operations.address = operations_default_address;
+  out.plain_loopback = dannan::supervise::relaxation_setting(settings, plain_loopback, plain_loopback_allows);
   out.header_line_bytes = header_line_bytes(settings);
   return out;
 }
@@ -190,7 +194,6 @@ dagda::NodeOptions store_options(const config::Settings& settings, const dannan:
   require_node(settings, node);
   dagda::NodeOptions out;
   out.state = node.state_path / "dagda";
-  out.key = std::make_shared<const dagda::domain::StorageKey>(dagda::domain::StorageKey::derive_v1(node.key));
   out.heads = true;
   constexpr int64_t most = std::numeric_limits<int64_t>::max();
   const auto path = settings.path_of("storage.data.path");
@@ -200,6 +203,18 @@ dagda::NodeOptions store_options(const config::Settings& settings, const dannan:
   if (!limit) throw config::ConfigError("storage.data.limit is required with storage.data.path");
   out.pool.backends.push_back({*path, static_cast<uint64_t>(*limit), static_cast<uint64_t>(reserve.value_or(0))});
   return out;
+}
+
+std::shared_ptr<const dagda::domain::StorageKey> store_key(const config::Settings& settings, dannan::storage::FileSystem& files,
+                                                           const dannan::crypto::Hash& sha256, std::shared_ptr<const dannan::crypto::Kdf> hkdf_sha256) {
+  const auto path = settings.path_of("cluster.key");
+  if (!path) throw config::ConfigError("cluster.key is required: the store's key is derived from it");
+  try {
+    const auto v1 = dannan::identity::load_cluster_key(files, *path, sha256, std::move(hkdf_sha256), dannan::identity::cluster_key_v1);
+    return std::make_shared<const dagda::domain::StorageKey>(v1.derive(dagda::domain::storage_key_label_v1, 32));
+  } catch (const std::runtime_error& error) {
+    throw config::ConfigError("cluster.key cannot be used: " + std::string(error.what()));
+  }
 }
 
 serve::SpoolOptions spool_options(const config::Settings& settings, const dannan::NodeConfig& node, uint64_t extent_bytes) {

@@ -111,9 +111,9 @@ class PathsCluster {
   explicit PathsCluster(size_t size = 1, NamespaceOptions options = {}) : world(11), nodes(world, size, faults(), 0, 0, false), stores(nodes, with_data()) {
     nodes.start_all();
     EXPECT_TRUE(dagda::test::run_paced(world, [&] { return everyone_knows_everyone(nodes); }));
-    names =
-        std::make_unique<Namespace>(stores.api(0), world.io.get_executor(), clock, dannan::status::ScopedLogger(dannan::status::null_sink(), "aonbharr.names"),
-                                    options, [this](const std::map<std::string, SpaceState>& states) { told.push_back(states); });
+    names = std::make_unique<Namespace>(stores.api(0), world.io.get_executor(), clock,
+                                        dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "aonbharr.names"), options,
+                                        [this](const std::map<std::string, SpaceState>& states) { told.push_back(states); });
   }
   ~PathsCluster() { names->stop(); }
 

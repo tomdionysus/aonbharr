@@ -166,7 +166,7 @@ class NamesTenantIntake : public ::testing::Test {
     dannan::sched::WorkerPoolConfig config;
     config.threads = 3;
     config.schedule = [this](milliseconds after, std::function<void()> task) { world.after(static_cast<uint64_t>(after.count()), std::move(task)); };
-    pool = std::make_unique<dannan::sched::WorkerPool>(config, gates, nullptr, &clock, [] { return 0.0; });
+    pool = std::make_unique<dannan::sched::WorkerPool>(config, gates, &clock, nullptr, [] { return 0.0; });
     pool->start();
     const auto opened = call<dagda::SpaceOpened>(
         [&](auto executor, auto done) { stores.api(1).registers().open(tenants_space, dagda::Context::Registers::defaults(), deadline, executor, done); });
@@ -193,7 +193,7 @@ class NamesTenantIntake : public ::testing::Test {
   void hold_on_threads() {
     dannan::sched::WorkerPoolConfig config;
     config.threads = 3;
-    threaded = std::make_unique<dannan::sched::WorkerPool>(config, gates, nullptr, &clock, [] { return 0.0; });
+    threaded = std::make_unique<dannan::sched::WorkerPool>(config, gates, &clock, nullptr, [] { return 0.0; });
     threaded->start();
     intake->stop();
     intake = intake_on(0, directory, threaded.get());
@@ -355,7 +355,7 @@ class NamesTenantIntake : public ::testing::Test {
   uint64_t next_retry_ms = 0;
   double drawn = 0;  // what spreads the retries
   std::shared_ptr<dannan::test::RecordingSink> log = std::make_shared<dannan::test::RecordingSink>();
-  dannan::sched::ClassGates gates{{}, {}, &clock, [] { return 0.0; }};
+  dannan::sched::ClassGates gates{&clock, {}, {}, [] { return 0.0; }};
   std::unique_ptr<dannan::sched::WorkerPool> pool;
   std::unique_ptr<dannan::sched::WorkerPool> threaded;  // hold_on_threads()
   dagda::heads::SpaceId space{};

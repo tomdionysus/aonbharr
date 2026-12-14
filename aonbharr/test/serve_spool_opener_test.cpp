@@ -42,7 +42,7 @@ class ServeSpoolOpener : public ::testing::Test {
     config.schedule = [this](std::chrono::milliseconds after, std::function<void()> task) {
       world.after(static_cast<uint64_t>(after.count()), std::move(task));
     };
-    pool = std::make_unique<dannan::sched::WorkerPool>(config, gates, nullptr, &time, [] { return 0.0; });
+    pool = std::make_unique<dannan::sched::WorkerPool>(config, gates, &time, nullptr, [] { return 0.0; });
     pool->start();
     SpoolOptions bounds;
     bounds.directory = directory;
@@ -74,7 +74,7 @@ class ServeSpoolOpener : public ::testing::Test {
   sim::Disk disk{world.random};
   dannan::test::SteppedTime clock;  // the opener's, moved by hand
   std::shared_ptr<dannan::test::RecordingSink> log = std::make_shared<dannan::test::RecordingSink>();
-  dannan::sched::ClassGates gates{{}, {}, &time, [] { return 0.0; }};
+  dannan::sched::ClassGates gates{&time, {}, {}, [] { return 0.0; }};
   std::unique_ptr<dannan::sched::WorkerPool> pool;
   std::unique_ptr<Spool> spool;
   std::vector<Spool::Emptied> told;

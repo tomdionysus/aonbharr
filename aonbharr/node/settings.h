@@ -23,6 +23,9 @@
 //     operations.tls.key: the listener of /health and /api/v1/, apart from the tenants' files so
 //     that it takes no path from them.
 //   https.tls.ca, operations.tls.ca: the helper's, and refused when given (aonbharr/node/listeners.h).
+//   The relaxation loopback.plain's refusal, in the helper's section tls.relaxations (default no):
+//     whether a listener on a loopback address with no certificate is refused rather than serving
+//     plain HTTP behind a TLS front on the same host (aonbharr/node/listeners.h).
 //   http.header_line_bytes (default 8192, nginx's large_client_header_buffers line): the longest
 //     request target, Content-Type, Cache-Control and digest field taken, past it 414 or 400; the
 //     same bound reads tenant.cache. Never past Dagda's tree key bound, as a path is a key.
@@ -39,10 +42,11 @@
 //     may give a new one. The daemon itself reads no setting of a tenant.
 //
 // The Dagda store is the stack's (its state in "dagda" under the node's state directory, its key
-// derived from the cluster key, heads on). Every refusal is a dannan::config::ConfigError naming
+// domain v1's, derived from the cluster key file loaded as version 1, heads on). Every refusal is a dannan::config::ConfigError naming
 // the key, so a setting that cannot be used stops the start (exit 2).
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -52,9 +56,13 @@
 #include "aonbharr/serve/field_text.h"
 #include "aonbharr/serve/new_tenant.h"
 #include "aonbharr/serve/spool.h"
+#include "dagda/domain/storage_key.h"
 #include "dagda/node.h"
 #include "dannan/config/config.h"
+#include "dannan/crypto/ports.h"
+#include "dannan/crypto/relaxation.h"
 #include "dannan/node.h"
+#include "dannan/storage/file_system.h"
 #include "dannan/supervise/node_program.h"
 
 namespace aonbharr::node {
@@ -72,6 +80,8 @@ inline constexpr uint64_t spool_principal_default_bytes = uint64_t{256} << 20;
 struct NodeSettings {
   dannan::supervise::ListenerSettings https;
   dannan::supervise::ListenerSettings operations;
+  // Plain HTTP on a loopback listener with no certificate.
+  dannan::crypto::Relaxation plain_loopback;
   std::size_t header_line_bytes = serve::header_line_default_bytes;
 };
 
@@ -91,6 +101,13 @@ NodeSettings node_settings(const dannan::config::Settings& settings);
 
 // The node's Dagda store, as the header says.
 dagda::NodeOptions store_options(const dannan::config::Settings& settings, const dannan::NodeConfig& node);
+
+// The store's key: domain v1's, from the cluster key file (cluster.key) loaded as version 1, the
+// file read through `files`, `sha256` and `hkdf_sha256` its hash and KDF (the Dagda bridge, until
+// Dagda's v20 cut re-seals under the version 2 key). Throws ConfigError naming cluster.key when it
+// is not given or cannot be read. Waits on the state device.
+std::shared_ptr<const dagda::domain::StorageKey> store_key(const dannan::config::Settings& settings, dannan::storage::FileSystem& files,
+                                                           const dannan::crypto::Hash& sha256, std::shared_ptr<const dannan::crypto::Kdf> hkdf_sha256);
 
 // The spool uploads wait in, as the header says; `extent_bytes` is the store's, the largest upload.
 serve::SpoolOptions spool_options(const dannan::config::Settings& settings, const dannan::NodeConfig& node, uint64_t extent_bytes);

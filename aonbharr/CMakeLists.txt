@@ -47,6 +47,6 @@ target_include_directories(aonbharr
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
 )
 target_link_libraries(aonbharr
-  PUBLIC dannan::dannan dagda::dagda OpenSSL::SSL OpenSSL::Crypto Threads::Threads
+  PUBLIC dannan::dannan dagda::dagda Threads::Threads
   PRIVATE aonbharr_warnings
 )
