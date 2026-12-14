@@ -29,6 +29,11 @@
 //   http.header_line_bytes (default 8192, nginx's large_client_header_buffers line): the longest
 //     request target, Content-Type, Cache-Control and digest field taken, past it 414 or 400; the
 //     same bound reads tenant.cache. Never past Dagda's tree key bound, as a path is a key.
+//   http.header_bytes (default 32768, nginx's four such lines): the request head's bytes at most,
+//     past it 431; never under http.header_line_bytes. Ours only while Dannan's own default is under
+//     nginx's; it goes with the move to Dannan 0.16.0, whose default is past it.
+//   uploads.writing_max (default 4, at least 1): the uploads whose objects are in memory at once
+//     while written (law 4); the rest wait on disk in order, so it refuses none.
 //   spool.path (default "spool" under the node's state directory), spool.limit (default 1 GiB),
 //     spool.principal_limit (default 256 MiB, or the limit if that is less): where uploads wait, and
 //     the most they hold, in all and for one principal. Neither may be under one whole upload.
@@ -56,6 +61,7 @@
 #include "aonbharr/serve/field_text.h"
 #include "aonbharr/serve/new_tenant.h"
 #include "aonbharr/serve/spool.h"
+#include "aonbharr/serve/uploads.h"
 #include "dagda/domain/storage_key.h"
 #include "dagda/node.h"
 #include "dannan/config/config.h"
@@ -76,6 +82,8 @@ inline constexpr const char* operations_default_address = "127.0.0.1";
 inline constexpr uint16_t operations_default_port = 8443;
 inline constexpr uint64_t spool_default_bytes = uint64_t{1} << 30;
 inline constexpr uint64_t spool_principal_default_bytes = uint64_t{256} << 20;
+// nginx's large_client_header_buffers, 4 of 8 KiB.
+inline constexpr std::size_t header_default_bytes = 32 * 1024;
 
 struct NodeSettings {
   dannan::supervise::ListenerSettings https;
@@ -83,6 +91,8 @@ struct NodeSettings {
   // Plain HTTP on a loopback listener with no certificate.
   dannan::crypto::Relaxation plain_loopback;
   std::size_t header_line_bytes = serve::header_line_default_bytes;
+  std::size_t header_bytes = header_default_bytes;
+  std::size_t writing_max = serve::UploadsOptions{}.writing_max;
 };
 
 // Adds Aonbharr's own settings to the helper's reader.

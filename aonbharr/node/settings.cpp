@@ -142,6 +142,10 @@ void add_settings(config::Reader& reader) {
   dannan::supervise::add_relaxation_setting(reader, std::string(settings_prefix), plain_loopback, plain_loopback_allows);
   reader.settings.push_back({"http.header_line_bytes", Kind::value, "--http-header-line-bytes", "AONBHARR_HTTP_HEADER_LINE_BYTES",
                              "the longest request line or header line stored or keyed (default 8192)"});
+  reader.settings.push_back({"http.header_bytes", Kind::value, "--http-header-bytes", "AONBHARR_HTTP_HEADER_BYTES",
+                             "the request head's bytes at most, never under http.header_line_bytes (default 32768)"});
+  reader.settings.push_back({"uploads.writing_max", Kind::value, "--uploads-writing-max", "AONBHARR_UPLOADS_WRITING_MAX",
+                             "the uploads whose objects are in memory at once while written; the rest wait on disk (default 4)"});
   reader.settings.push_back({"spool.path", Kind::value, "--spool-path", "AONBHARR_SPOOL_PATH", "the directory uploads wait in, the spool's alone"});
   reader.settings.push_back({"spool.limit", Kind::value, "--spool-limit", "AONBHARR_SPOOL_LIMIT", "the most bytes uploads hold in the spool"});
   reader.settings.push_back({"spool.principal_limit", Kind::value, "--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT",
@@ -187,6 +191,16 @@ NodeSettings node_settings(const config::Settings& settings) {
   if (out.operations.address.empty()) out.operations.address = operations_default_address;
   out.plain_loopback = dannan::supervise::relaxation_setting(settings, plain_loopback, plain_loopback_allows);
   out.header_line_bytes = header_line_bytes(settings);
+  constexpr int64_t most = std::numeric_limits<int64_t>::max();
+  if (const auto head = settings.number("http.header_bytes", 1, most)) {
+    // A head that cannot hold one whole line would refuse what the line takes.
+    if (static_cast<uint64_t>(*head) < out.header_line_bytes)
+      throw config::ConfigError("http.header_bytes cannot be under http.header_line_bytes (" + std::to_string(out.header_line_bytes) + ")");
+    out.header_bytes = static_cast<std::size_t>(*head);
+  } else if (out.header_bytes < out.header_line_bytes) {
+    out.header_bytes = out.header_line_bytes;
+  }
+  if (const auto writing = settings.number("uploads.writing_max", 1, most)) out.writing_max = static_cast<std::size_t>(*writing);
   return out;
 }
 
