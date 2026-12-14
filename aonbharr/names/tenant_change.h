@@ -36,7 +36,7 @@
 
 namespace aonbharr::names {
 
-inline constexpr uint8_t tenant_change_format = 2;
+inline constexpr uint8_t tenant_change_format = 3;
 inline constexpr std::size_t tenant_change_max_bytes = dagda::heads::RegisterMap::value_max_bytes;
 // The end of a change's file name, after the tenant's id; no tenant id has a `.`.
 inline constexpr std::string_view tenant_change_suffix = ".change";
@@ -46,6 +46,11 @@ struct TenantChange {
   std::optional<std::string> fallback;                      // empty: none, nor its exceptions
   std::optional<std::vector<std::string>> fallback_except;  // in place of those there
   std::optional<CachePolicy> cache;
+  std::optional<std::vector<std::string>> hosts;  // in place of those there
+  std::optional<Durability> durability;
+  std::optional<uint64_t> entries_max;
+  std::optional<uint64_t> upload_max;
+  std::optional<std::string> index;   // empty: no index rule
   std::vector<TenantHeader> headers;  // ascending, no repeats; an empty value takes the header away
 
   std::optional<dagda::heads::RegisterVersion> base;  // the record it is being made to; the daemon's, never the command's
@@ -53,13 +58,17 @@ struct TenantChange {
   bool operator==(const TenantChange&) const = default;
 };
 
-// Throws BadTenant for a change of nothing, or one format 2 cannot carry.
+// Throws BadTenant for a change of nothing, or one format 3 cannot carry.
 dannan::net::Bytes encode(const TenantChange& change);
-// Throws BadTenant for anything but exactly one format 2 change of at most tenant_change_max_bytes.
+// Throws BadTenant for anything but exactly one format 3 change of at most tenant_change_max_bytes.
 TenantChange decode_tenant_change(std::span<const uint8_t> bytes);
 
 // The tenant with the change made; encode() judges whether a record can carry it.
 Tenant applied(const TenantChange& change, Tenant tenant);
+
+// The change that makes `held` hold the settings of `wanted`, given whole: every setting named, the
+// headers `held` has and `wanted` does not taken away, the keys left alone. No base: the caller's.
+TenantChange whole_settings(const Tenant& wanted, const Tenant& held);
 
 // The fields the change names, for a log: never their values.
 std::string changed_fields(const TenantChange& change);

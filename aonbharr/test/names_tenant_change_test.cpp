@@ -5,11 +5,13 @@
 // Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 //
 
-// The change `aonbharrd set-tenant` leaves, format 2: TODO/2026-12-07-namespace-and-entries.md, "A
-// single-page app", "Changing a tenant", with the headers field of "Response headers by name", byte
-// for byte; every value it does not define refused, format 1 among them; one encoding for each
-// change. Only what is named changes, an empty value clears it, and clearing the
-// fallback clears its exceptions.
+// The change `aonbharrd set-tenant` leaves, format 3: TODO/2026-12-07-namespace-and-entries.md, "A
+// single-page app", "Changing a tenant", with the headers field of "Response headers by name", and
+// the fields of hosts, durability, bounds and index of TODO/2026-12-14-admin-api.md ("The change,
+// format 3"), byte for byte; every value it does not define refused, formats 1 and 2 among them;
+// one encoding for each change. Only what is named changes, an empty value clears it, and clearing
+// the fallback clears its exceptions. Settings given whole (the admin API's PUT) are a change that
+// names every setting and leaves the keys alone.
 
 #include <gtest/gtest.h>
 
@@ -56,23 +58,39 @@ Tenant standing() {
   return tenant;
 }
 
-TEST(NamesTenantChange, LaysOutFormatTwoAsTheDesignNoteSays) {
+// Every field, the base included.
+TenantChange every_field() {
+  TenantChange change = sample();
+  change.hosts = {"a.org", "b.org"};
+  change.durability = Durability::replicated;
+  change.entries_max = 1000;
+  change.upload_max = 1 << 20;
+  change.index = "";
+  return change;
+}
+
+TEST(NamesTenantChange, LaysOutFormatThreeAsTheDesignNotesSay) {
   const std::vector<std::pair<std::string, Bytes>> fields = {
-      {"format", {0x02}},
+      {"format", {0x03}},
       {"left: i64 seconds", {0x00, 0x00, 0x00, 0x00, 0x69, 0x3A, 0x0E, 0x80}},
-      {"fields: u8 count", {0x05}},
+      {"fields: u8 count", {0x0A}},
       {"1, fallback", {0x01, 0x00, 0x00, 0x00, 0x0B, '/', 'i', 'n', 'd', 'e', 'x', '.', 'h', 't', 'm', 'l'}},
       {"2, its exceptions: u16 count, strings", {0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 0x08, '/', 'a', 's', 's', 'e', 't', 's', '/'}},
       {"3, cache: flags, u32 max-age", {0x03, 0x14, 0x00, 0x00, 0x00, 0x3C}},
       {"4, base: u64 stamp, the writer's id",
        {0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09}},
+      {"5, hosts: u16 count, strings", {0x05, 0x00, 0x02, 0x00, 0x00, 0x00, 0x05, 'a', '.', 'o', 'r', 'g', 0x00, 0x00, 0x00, 0x05, 'b', '.', 'o', 'r', 'g'}},
+      {"6, durability: u8, replicated", {0x06, 0x01}},
+      {"7, entries_max: u64", {0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0xE8}},
+      {"8, upload_max: u64", {0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00}},
+      {"9, index: string, none", {0x09, 0x00, 0x00, 0x00, 0x00}},
       {"16, headers: u16 count", {0x10, 0x00, 0x02}},
       {"a header: name, value", {0x00, 0x00, 0x00, 0x17, 'c', 'o', 'n', 't', 'e', 'n', 't',  '-',  's',  'e',  'c', 'u', 'r',
                                  'i',  't',  'y',  '-',  'p', 'o', 'l', 'i', 'c', 'y', 0x00, 0x00, 0x00, 0x03, 'a', ' ', 'b'}},
       {"a header taken away: name, no value",
        {0x00, 0x00, 0x00, 0x0F, 'r', 'e', 'f', 'e', 'r', 'r', 'e', 'r', '-', 'p', 'o', 'l', 'i', 'c', 'y', 0x00, 0x00, 0x00, 0x00}},
   };
-  const Bytes written = encode(sample());
+  const Bytes written = encode(every_field());
   std::size_t at = 0;
   for (const auto& [name, bytes] : fields) {
     ASSERT_LE(at + bytes.size(), written.size()) << name;
@@ -80,7 +98,7 @@ TEST(NamesTenantChange, LaysOutFormatTwoAsTheDesignNoteSays) {
     at += bytes.size();
   }
   EXPECT_EQ(at, written.size());
-  EXPECT_EQ(decode_tenant_change(written), sample());
+  EXPECT_EQ(decode_tenant_change(written), every_field());
 }
 
 TEST(NamesTenantChange, RoundTripsEachFieldAlone) {
@@ -95,6 +113,12 @@ TEST(NamesTenantChange, RoundTripsEachFieldAlone) {
       [](TenantChange& c) { c.headers = {{"content-security-policy", std::string(32768, 'a')}}; },
       [](TenantChange& c) { c.headers = {{"content-security-policy", ""}}; },
       [](TenantChange& c) { c.headers = {{"x-robots-tag", "noindex"}, {std::string(1024, 'x'), ""}}; },
+      [](TenantChange& c) { c.hosts.emplace(); },
+      [](TenantChange& c) { c.hosts = {"*.acme.org", "acme.org"}; },
+      [](TenantChange& c) { c.durability = Durability::durable; },
+      [](TenantChange& c) { c.entries_max = 0; },
+      [](TenantChange& c) { c.upload_max = UINT64_MAX; },
+      [](TenantChange& c) { c.index = "home.htm"; },
   };
   for (std::size_t i = 0; i < alone.size(); ++i) {
     TenantChange change;
@@ -104,7 +128,7 @@ TEST(NamesTenantChange, RoundTripsEachFieldAlone) {
 }
 
 struct RawChange {
-  uint8_t format = 2;
+  uint8_t format = 3;
   int64_t left = 5;
   uint8_t count = 1;
   std::function<void(dannan::net::Writer&)> fields = [](dannan::net::Writer& out) {
@@ -122,7 +146,7 @@ Bytes write(const RawChange& raw) {
   return out.take();
 }
 
-TEST(NamesTenantChange, RefusesWhatFormatTwoDoesNotDefine) {
+TEST(NamesTenantChange, RefusesWhatFormatThreeDoesNotDefine) {
   ASSERT_NO_THROW((void)decode_tenant_change(write(RawChange{})));
   const auto header = [](dannan::net::Writer& out, uint8_t field, const std::string& value) {
     out.u8(field);
@@ -141,7 +165,8 @@ TEST(NamesTenantChange, RefusesWhatFormatTwoDoesNotDefine) {
   const std::vector<std::pair<std::string, std::function<void(RawChange&)>>> refused = {
       {"format 0", [](RawChange& r) { r.format = 0; }},
       {"format 1", [](RawChange& r) { r.format = 1; }},
-      {"format 3", [](RawChange& r) { r.format = 3; }},
+      {"format 2", [](RawChange& r) { r.format = 2; }},
+      {"format 4", [](RawChange& r) { r.format = 4; }},
       {"left before the epoch", [](RawChange& r) { r.left = -1; }},
       {"a change of nothing",
        [](RawChange& r) {
@@ -166,7 +191,63 @@ TEST(NamesTenantChange, RefusesWhatFormatTwoDoesNotDefine) {
            out.fixed(dannan::identity::NodeId{}.bytes);
          };
        }},
-      {"field 5", [&](RawChange& r) { r.fields = [=](Writer& out) { header(out, 5, "a"); }; }},
+      {"field 10", [&](RawChange& r) { r.fields = [=](Writer& out) { header(out, 10, "a"); }; }},
+      {"hosts out of order",
+       [](RawChange& r) {
+         r.fields = [](Writer& out) {
+           out.u8(5);
+           out.u16(2);
+           out.string("b.org");
+           out.string("a.org");
+         };
+       }},
+      {"a host twice",
+       [](RawChange& r) {
+         r.fields = [](Writer& out) {
+           out.u8(5);
+           out.u16(2);
+           out.string("a.org");
+           out.string("a.org");
+         };
+       }},
+      {"a host outside the grammar",
+       [](RawChange& r) {
+         r.fields = [](Writer& out) {
+           out.u8(5);
+           out.u16(1);
+           out.string("A.org");
+         };
+       }},
+      {"more hosts than bytes",
+       [](RawChange& r) {
+         r.fields = [](Writer& out) {
+           out.u8(5);
+           out.u16(UINT16_MAX);
+         };
+       }},
+      {"durability 0",
+       [](RawChange& r) {
+         r.fields = [](Writer& out) {
+           out.u8(6);
+           out.u8(0);
+         };
+       }},
+      {"durability 3",
+       [](RawChange& r) {
+         r.fields = [](Writer& out) {
+           out.u8(6);
+           out.u8(3);
+         };
+       }},
+      {"an entries bound cut short",
+       [](RawChange& r) {
+         r.fields = [](Writer& out) {
+           out.u8(7);
+           out.u32(1);
+         };
+       }},
+      {"an index of two segments", [&](RawChange& r) { r.fields = [=](Writer& out) { header(out, 9, "a/b.html"); }; }},
+      {"an index of ..", [&](RawChange& r) { r.fields = [=](Writer& out) { header(out, 9, ".."); }; }},
       {"field 17, format 1's first header", [&](RawChange& r) { r.fields = [=](Writer& out) { header(out, 17, "a"); }; }},
       {"field 17 taken away", [&](RawChange& r) { r.fields = [=](Writer& out) { header(out, 17, ""); }; }},
       {"no headers", [&](RawChange& r) { r.fields = [=](Writer& out) { headers(out, {}); }; }},
@@ -322,6 +403,8 @@ TEST(NamesTenantChange, AnEmptyValueClears) {
 TEST(NamesTenantChange, NamesItsFieldsAndNotTheirValues) {
   EXPECT_EQ(changed_fields(sample()), "fallback, fallback_except, cache, content-security-policy, referrer-policy");
   EXPECT_EQ(changed_fields(TenantChange{}), "");
+  EXPECT_EQ(changed_fields(every_field()),
+            "fallback, fallback_except, cache, hosts, durability, entries_max, upload_max, index, content-security-policy, referrer-policy");
 }
 
 // "A rerun that finds neither that version nor the wanted record refuses and shows the difference."
@@ -334,6 +417,51 @@ TEST(NamesTenantChange, NamesTheFieldsARecordDoesNotHold) {
   EXPECT_EQ(unmet_fields(sample(), tenant), "content-security-policy");
   tenant.headers = {{"content-security-policy", "a b"}, {"referrer-policy", "no-referrer"}};
   EXPECT_EQ(unmet_fields(sample(), tenant), "referrer-policy") << "to be taken away, and there";
+}
+
+TEST(NamesTenantChange, ChangesHostsDurabilityBoundsAndIndex) {
+  TenantChange change;
+  change.hosts = {"*.acme.org", "acme.net"};
+  change.durability = Durability::replicated;
+  change.entries_max = 7;
+  change.upload_max = 9;
+  change.index = "";
+  Tenant expected = standing();
+  expected.hosts = {"*.acme.org", "acme.net"};
+  expected.durability = Durability::replicated;
+  expected.entries_max = 7;
+  expected.upload_max = 9;
+  expected.index = "";
+  EXPECT_EQ(applied(change, standing()), expected);
+  EXPECT_EQ(unmet_fields(change, standing()), "hosts, durability, entries_max, upload_max, index");
+  EXPECT_EQ(unmet_fields(change, expected), "");
+}
+
+// The admin API's PUT: "Change a tenant's settings, given whole; its id and keys are not changed here."
+TEST(NamesTenantChange, SettingsGivenWholeNameEverySettingAndKeepTheKeys) {
+  Tenant wanted;
+  wanted.hosts = {"acme.net"};
+  wanted.durability = Durability::replicated;
+  wanted.entries_max = 5;
+  wanted.upload_max = 6;
+  wanted.cache = CachePolicy{.no_store = true};
+  wanted.index = "home.html";
+  wanted.headers = {{"x-frame-options", "SAMEORIGIN"}, {"x-robots-tag", "noindex"}};
+  wanted.upload_keys = {UploadKey{"other", {}, "/x/"}};  // not the API's to change: ignored
+  const auto change = whole_settings(wanted, standing());
+  EXPECT_EQ(changed_fields(change),
+            "fallback, fallback_except, cache, hosts, durability, entries_max, upload_max, index, referrer-policy, x-frame-options, x-robots-tag");
+  Tenant expected = wanted;
+  expected.upload_keys = standing().upload_keys;
+  EXPECT_EQ(applied(change, standing()), expected) << "a header not given is taken away";
+  EXPECT_EQ(decode_tenant_change(encode(change)), change);
+  EXPECT_EQ(unmet_fields(change, expected), "");
+
+  // The same settings again change nothing, and still name every one.
+  const auto again = whole_settings(expected, expected);
+  EXPECT_EQ(applied(again, expected), expected);
+  EXPECT_EQ(unmet_fields(again, expected), "");
+  EXPECT_NO_THROW((void)encode(again));
 }
 
 // "`tenants.d/<id>.change`, a name no tenant id can have."
