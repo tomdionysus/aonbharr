@@ -15,19 +15,49 @@ dashboard, the tenant change and add, the 0.8.5 repin, response headers by
 name, the path put (entry format 2), capability fixes 11 to 13, the witness,
 and `http.header_line_bytes`.
 
+Uploads write content at the tenant's durability, `durable` by default and
+never below `replicated`, which answers the coordinator's ask (2026-12-14);
+only the names registers wait for Dagda 0.9.0's majority.
+
 **Now (2026-12-14), on `feature/listeners`:** `feature/single-page-app` is
-merged into it (`a771eac`, local). The repin to Dannan 0.15.0, the suite's
-`TlsTuning` and loopback plain HTTP are written and uncommitted (see "The
-listeners" below). A build is running on jupiter (background job; claim
-"main", 2 cores, to 05:02Z), against the dev prefix
-`/home/tom/aonbharr/build-dev/prefix/usr` (Dannan 0.15.0 debs, and Dagda
-develop 021e87b3 built from `git archive`, still 0.8.5), into
-`/home/tom/aonbharr/aonbharr/build-dev/release`, logs in
-`build-dev-{configure,build}.log` there. Next: fix the compile errors 0.15.0
-brings, run `build-dev/release/aonbharr_tests` once, read the relaxation's
-key from `aonbharrd --help` into `settings.h`, commit (code and records
-apart), push; then the four intake cases once on the dev Dagda, results to
-Dagda; then the rest of the listeners list.
+merged into it (`a771eac`, local). Written and uncommitted: the repin to
+Dannan 0.15.0 against the dev prefix `/home/tom/aonbharr/build-dev/prefix/usr`
+(Dannan 0.15.0 debs, Dagda develop 021e87b3 from `git archive`), the
+suite's `TlsTuning`, loopback plain HTTP, Dagda develop's node constructor
+(`node::store_key` from the cluster key file loaded as version 1, the
+root's `WrapSuite`, a WARN naming the v1 bridge, upload ids from the
+suite's entropy), and every test moved to Dannan 0.15's test API. It
+builds clean on jupiter (`build-dev/release`). The suite once: 337 passed,
+7 failed:
+- the four intake cases, Dagda's (as on 0.8.5);
+- `NamesTenantWitness.ANodeCutOffNamesThePeersItDidNotHear`, new on
+  develop: a node cut off answers a fresh `caught_up` as caught up with
+  nobody unheard. Sent to dagda-ee as a develop finding;
+- `NodeListeners.AnEcdsaCertificateServesNoClient` and
+  `Aonbharrd.AListenerWithoutItsCertificateIsRefusedAsASetting`, ours: the
+  requirements moved (Dannan 0.15 refuses a classical certificate when the
+  listener is set up; the operations listener's default loopback address now
+  serves plain HTTP). Both tests are restated, formatted and checked, not
+  yet rebuilt.
+
+**Dagda's intake fault (dagda-ee, for the coordinator):** the pair on
+Dannan 0.14.2 (plain 0.8.5 fails all four cases; Dagda's candidate
+`788fb8d0` passes `AChangeIsMadeToWhatThePeersHold` only) and a first probe
+(after the heal, node 1's witness reports it lags node 0 through the whole
+retry loop; a converged read and a fresh `caught_up` from node 0 mend it at
+once) are sent. Probe 2 (each false `caught_up` in node 1's witness with
+node 0's local head, and Dagda's log lines after the heal) is patched into
+the candidate copy `/home/tom/aonbharr/build-086/aonbharr-src` only (the
+originals are saved beside it as `*.orig`) and runs once on jupiter as
+background job; results go to dagda-ee. Told them our retries step the
+intake's clock 60 s every 100 ms, so node 0 takes and gives back the lease
+each round. Dagda's to find; we run what they ask, once.
+
+Next, in order: probe 2's result to dagda-ee; rebuild and run the two
+restated tests once; read the relaxation's key from `aonbharrd --help` into
+`settings.h`; commit (code and records apart); held-word scan; push
+`feature/listeners` and the pending `feature/single-page-app` records
+commit; then the rest of the listeners list.
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
 last points (2026-12-14): a read past its deadline before the head is 503
@@ -236,6 +266,16 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
 
 ## Decisions
 
+- **The store's key comes from the cluster key file loaded as version 1**
+  (2026-12-14): Dagda develop takes the key from the root, and the v1
+  derivation (SHA-256, HKDF-SHA256, Macha's `macha/storage/v1` label) is
+  what Dagda's `dagda_migrate` and Macha use, so a node's data stays
+  readable. It is Dagda's bridge until its data is re-sealed; the root logs
+  a WARN at start, as Dannan's v1 rule asks. A missing or unreadable
+  `cluster.key` is refused by its setting.
+- **Uploads keep the tenant's durability** (2026-12-14, the coordinator's
+  ask): `durable` by default, never below `replicated`; only the names
+  registers wait for Dagda's majority.
 - **A directory is sorted on another field by an index of Dagda's** (Tom,
   2026-12-14): not a scan of the whole directory per page, and not path
   order only. Asked of Dagda as G10; until it lands, a sort on any field
