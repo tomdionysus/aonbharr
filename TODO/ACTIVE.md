@@ -54,14 +54,22 @@ decided") says: `ListShape` in `serve/listing_query` (the paths and the
 tenants), GET and HEAD `/api/v1/tenants` and `/api/v1/tenants/{tenant}`,
 and the listing fuzz target driving both shapes. Nine new cases (five
 ServeListingQuery, four ServeAdminApi) were seen red on stubs, then
-green with the other 23 (`COMPLETED.md`). The full suite has not run
-since; it is owed before the next push, with the coordinator's answer on
-the held record `964cefe`. Next: the tenant writes (POST and PUT with
+green with the other 23 (`COMPLETED.md`). `964cefe` is pushed (both
+remotes, 2026-12-14) under the maintainer's standing ruling: a liveness
+fault of a released sibling may be named publicly; one that exposes data,
+forges or loses a write goes to the coordinator first. `b9b49f2` onward
+waits for one full suite run before it is pushed. Next: the tenant writes (POST and PUT with
 If-Match), through a new request entry on `names::TenantIntake`
 (Decisions, 2026-12-14). Its design is in the note ("The tenant writes,
 decided": a request is a file, its completion follows the file, one
-waiting write a tenant, `admin.write_deadline`). Now: its tests red, then
-the code; then the rest of the listeners list (below).
+waiting write a tenant, `admin.write_deadline`; a PUT is the change
+format 3 naming every setting, made to the version If-Match matched). Now,
+in order: (1) change format 3, its tests written in
+`test/names_tenant_change_test.cpp`, uncommitted, not yet run: stub
+`whole_settings` and the five fields, see them red on jupiter, then the
+code and the namespace note's layout; (2) the intake's `request()`, tests
+red then code; (3) the routes POST and PUT; (4) one full suite run, then
+push; then the rest of the listeners list (below).
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
 last points (2026-12-14): a read past its deadline before the head is 503
