@@ -288,13 +288,17 @@ describe("Lists", () => {
 		expect(code(call(standin, "GET", `/api/v1/tenants?limit=2&cursor=${cursor}`, { token: "reader" }))).toBe("invalid");
 	});
 
-	it("answers the cluster, bounded by design, whole, still sorting and filtering it", () => {
+	it("answers the cluster, bounded by design, in pages like any list, sorting and filtering the whole roster", () => {
 		const standin = fresh();
 		const cluster = call(standin, "GET", "/api/v1/cluster?sort=-state", { token: "reader" });
 		expect(next(cluster)).toBeNull();
 		expect(items(cluster).map(each => each.id)).toEqual(["n3", "n1", "n2"]);
 		expect(items(call(standin, "GET", "/api/v1/cluster?filter[state]=down", { token: "reader" })).map(each => each.id)).toEqual(["n3"]);
-		expect(code(call(standin, "GET", "/api/v1/cluster?limit=1", { token: "reader" }))).toBe("invalid");
+		const first = call(standin, "GET", "/api/v1/cluster?sort=-state&limit=1", { token: "reader" });
+		expect(items(first).map(each => each.id)).toEqual(["n3"]);
+		const rest = call(standin, "GET", `/api/v1/cluster?sort=-state&limit=5&cursor=${encodeURIComponent(next(first)!)}`, { token: "reader" });
+		expect(items(rest).map(each => each.id)).toEqual(["n1", "n2"]);
+		expect(next(rest)).toBeNull();
 	});
 
 	it("lists a tenant's paths one directory at a time, and refuses an under that is not a directory", () => {
