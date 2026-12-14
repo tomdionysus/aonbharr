@@ -66,16 +66,10 @@ waiting write a tenant, `admin.write_deadline`; a PUT is the change
 format 3 naming every setting, made to the version If-Match matched). Now,
 in order: (1) change format 3 is done (12 of 12 change cases, 14 with
 the fuzz smoke, `ci.sh check` 0; the tenant suites 101 of 105, the four
-failures being the known Dagda cases); (2) the intake's `request()`: interface in
-`names/tenant_intake.h` and 11 cases (`NamesTenantIntakeRequest`) written,
-uncommitted, seen red on a stub (11 of 11); the code is written in
-`tenant_intake.cpp` (precheck by the witness, exclusive file, `pending`
-under the mutex, the round's `remove`/`refuse` answer it, a TimeWait
-deadline, stop answers unknown), uncommitted and NOT yet built: a
-`claim-board wait` for jupiter runs in the background. Next: build, run
-`NamesTenantIntake*` (the known four Dagda cases may fail), fix, commit
-code then record. Untested still: a request's file refused in the round
-(`refuse`) is removed and answered; (3) the routes POST and PUT; (4) one full suite run, then
+failures being the known Dagda cases); (2) the intake's `request()`, done at `99cf280`
+(`NamesTenantIntakeRequest` 11 of 11; untested still, and owed a forced-order
+case: a request's file refused in the round, `refuse`, is removed and
+answered); (3) the routes POST and PUT; (4) one full suite run, then
 push; then the rest of the listeners list (below).
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
