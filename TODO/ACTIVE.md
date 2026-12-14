@@ -1,16 +1,18 @@
 # Aonbharr - Active Work
 
-Last updated: 2026-12-14. `COMPLETED.md` is the record. The specification
+Last updated: 2026-12-14. `COMPLETED.md` is the record. The history was
+rewritten on 2026-12-14 to Tom's address (`COMPLETED.md`); commit ids here
+are the new ones, and `build/before-author-fix.bundle` keeps the old. The specification
 is [`2026-12-06-spec.md`](2026-12-06-spec.md); the asks of the other
 projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
 Tom, directly (2026-12-13): carry on autonomously, commit and push as
-required, ask interactively. `develop` (`134c430`) waits for Dagda's mend
-before the merge. `feature/single-page-app` (`0a016b5`) is pushed to both
-remotes; `feature/listeners` is pushed to `964cefe`, and `b9b49f2` to
-`f3998b0` are local.
+required, ask interactively. `develop` (`4ebaf0b`) waits for Dagda's mend
+before the merge. `feature/single-page-app` (`e876408`) is pushed to both
+remotes; `feature/listeners` is pushed to `ee7daee`, and `5c04ee5` to
+`a2d921a` are local.
 
 Uploads write content at the tenant's durability, `durable` by default and
 never below `replicated`; only the names registers wait for Dagda 0.9.0's
@@ -18,21 +20,21 @@ majority.
 
 **Now, on `feature/listeners`.** It builds only against the dev prefix
 `/home/tom/aonbharr/build-dev/prefix/usr` on jupiter (Dannan 0.15.0, Dagda
-develop `021e87b3`), in `/home/tom/aonbharr/aonbharr/build-dev/release`. The
+develop `021e87b3`, whose id moves when Dagda's history is rewritten), in `/home/tom/aonbharr/aonbharr/build-dev/release`. The
 admin API answers on the operations listener with a check that resolves no
 credential (everyone gets 401 until Dannan 0.16.0's admin kit): the paths and
 tenants listings, the tenant reads, and now the tenant writes
 ([`2026-12-14-admin-api.md`](2026-12-14-admin-api.md), "The tenant writes,
 decided"): POST `/api/v1/tenants` and PUT `/api/v1/tenants/{tenant}` with
-If-Match, through `names::TenantIntake::request` (`2f2ea39`), and the
-forced-order case of a request overtaken before its round (`f3998b0`).
+If-Match, through `names::TenantIntake::request` (`b65cf62`), and the
+forced-order case of a request overtaken before its round (`a2d921a`).
 `ServeAdminApi`, `NodeSettings` and `NamesTenantIntakeRequest`: 63 of 63, the
 seven route cases seen red first.
 
 Next, in order:
 
-1. the full suite once at `f3998b0` (running), `ci.sh check`, the held-word
-   scan, then push `b9b49f2..f3998b0` to both remotes;
+1. the full suite once at `a2d921a` (running), `ci.sh check`, the held-word
+   scan, then push `5c04ee5..a2d921a` to both remotes;
 2. the rest of the listeners list (below): `stand_down`,
    `build/try-node.sh`, the README and `LLMS.yaml` corrections, the classical
    certificate settings when Dannan carries `aa420c14`;
@@ -123,7 +125,7 @@ handshake tests (the group and ML-DSA-65 served; X25519, P-256, MLKEM768
 alone, TLS 1.2, no ML-DSA and an ECDSA certificate not), with the root's
 test of a missing operations certificate; `http.header_bytes` and
 `uploads.writing_max` as settings, with the root handing
-`http.header_line_bytes` to `Files` and `Uploads` (`af57ba9`). Left, in
+`http.header_line_bytes` to `Files` and `Uploads` (`1aa1de0`). Left, in
 order:
 
 - `stand_down`, the operator's

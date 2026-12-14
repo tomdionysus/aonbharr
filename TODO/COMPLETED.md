@@ -2,9 +2,24 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-14: the history carries Tom's address
+
+Tom's ruling: every commit moves to Tom Cully <mail@tomcully.com>. All 238
+of his commits on every branch were rewritten, author and committer;
+dependabot's two keep their authors. Each branch's tree is the same before
+and after. Pushed with leases to both remotes: `develop`,
+`feature/one-client-bound`, `feature/single-page-app`, `feature/listeners`
+and the dependabot branch, and `github-pull/2` to the forge only. There are
+no tags. The commit hashes in these records were moved to the new ones
+(57 of them). The old ids are kept in `build/before-author-fix.bundle`, and
+the map from old to new is `build/author-rewrite-commit-map.txt`. The repo's
+`user.email` is now that address. We pin no sibling by commit hash in-tree;
+the dev prefix on jupiter is built from a Dagda develop commit, named in
+`ACTIVE.md`, whose id moves with Dagda's own map.
+
 ## 2026-12-14: the admin API adds and changes a tenant
 
-POST `/api/v1/tenants` and PUT `/api/v1/tenants/{tenant}` (`2f2ea39`), as
+POST `/api/v1/tenants` and PUT `/api/v1/tenants/{tenant}` (`b65cf62`), as
 `2026-12-14-admin-api.md` ("The tenant writes, decided") says. `AdminApi`
 takes a `RequestWrite` function that the root binds to
 `TenantIntake::request`, with the intake's `request_deadline` from
@@ -14,19 +29,19 @@ takes a `RequestWrite` function that the root binds to
 matches and `*` matches any record (RFC 9110 13.1.1). Outcomes: made gives 201 or 200
 with the strong ETag, duplicate gives 409, absent 404, changed 412, refused or a bad body 400,
 and busy or unavailable 503 with Retry-After. The README documents both settings.
-`f3998b0` adds the intake's forced-order case owed since `99cf280`: a
+`a2d921a` adds the intake's forced-order case owed since `082b828`: a
 request overtaken by another write before its round is answered duplicate
 and its file removed.
 
 Gate, jupiter, dev prefix (Dannan 0.15.0, Dagda develop `021e87b3`):
 the seven route cases red on the unapplied routes (56 others passed), then
 `ServeAdminApi.*:NodeSettings.*:NamesTenantIntakeRequest.*` 63 of 63. The
-full suite once at `f3998b0`: 385 cases (354 at `3808bdf`), 381 passed, 4
+full suite once at `a2d921a`: 385 cases (354 at `953e73a`), 381 passed, 4
 failed, all Dagda's known cut-off cases (`ATenantIsNotAddedWhileItsNodeIsCutOff`,
 `AnIdRetiredWhileItsMemberWasDownIsNotAddedAgain`,
 `AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`,
 `NamesTenantWitness.ANodeCutOffNamesThePeersItDidNotHear`).
-`AChangeIsMadeToWhatThePeersHold`, red at `3808bdf`, passed in this run; it
+`AChangeIsMadeToWhatThePeersHold`, red at `953e73a`, passed in this run; it
 waits on the same mend and is not counted as fixed. `ci.sh check` 0, 113
 sources.
 
@@ -36,12 +51,12 @@ candidate 5 of 5; maintenance on, 0.8.5 4 of 5 (`AChangeIsMadeToWhatThePeersHold
 at its deadline) and the candidate 5 of 5. Sent to dagda-ee, who keeps
 `build-086` until their release is settled.
 
-Handoff: push `b9b49f2..` to both remotes after the held-word scan; then
+Handoff: push `5c04ee5..` to both remotes after the held-word scan; then
 the listeners list in `ACTIVE.md`.
 
 ## 2026-12-14: the intake answers a tenant write
 
-`TenantIntake::request()` (`99cf280`), for the admin API's POST and PUT.
+`TenantIntake::request()` (`082b828`), for the admin API's POST and PUT.
 The members are asked first, the tenants space opened as a round opens it,
 so a duplicate, a missing tenant or a record not the one read is refused
 with nothing written; otherwise the request's file is left with
@@ -67,7 +82,7 @@ namespace note and `2026-12-14-admin-api.md`; there is a new fuzz seed.
 
 ## The admin API's tenant reads (2026-12-14)
 
-On `feature/listeners`, `f446815`, as the note's "The tenant reads,
+On `feature/listeners`, `e976f6a`, as the note's "The tenant reads,
 decided" says. `serve/listing_query` gains `ListShape`:
 - `path_list()` keeps one directory in path order, other orders refused
   naming G10;
@@ -95,22 +110,22 @@ step's gate.
 
 ## The admin API's listing, in the root; Dagda's pair (2026-12-14)
 
-On `feature/listeners`. `serve/admin_api.{h,cpp}` (`185c730`, pushed):
+On `feature/listeners`. `serve/admin_api.{h,cpp}` (`2deb6ff`, pushed):
 `GET`/`HEAD /api/v1/tenants/{tenant}/paths` lists one directory a page,
 each subdirectory once, with `cursor`, `limit`, `sort` (path only; the rest
 refused, naming G10), `filter` and `q`, and `/api/v1/openapi.json` gives
 the document compiled in from `aonbharr/admin/openapi.json`. Every error is
 the contract's envelope, no-store. `ServeAdminApi`, 13 cases, restates
-ServePathsApi's 11: red against a stub, then 13 of 13 once. `5d0b4f6`: the
+ServePathsApi's 11: red against a stub, then 13 of 13 once. `67adae9`: the
 root answers it on the operations listener, with `NoCaller` resolving no
 credential (401 to every request until the identity provider) and the
 operations server's own refusals in the envelope. `admin.page_max`
 (default 1000) and `admin.listing_visits` (default 100000) are settings,
 with `TheAdminListingsBoundsAreTheOperators`. Once on jupiter: NodeSettings,
 ServeAdminApi and the IoC check, 43 of 43. `ci.sh check` passes.
-`3808bdf` removes PathsApi and its 11 cases, all restated in ServeAdminApi.
+`953e73a` removes PathsApi and its 11 cases, all restated in ServeAdminApi.
 The suite went from 365 cases to 354, the drop being exactly those 11. The
-suite once at `3808bdf` on jupiter: 349 passed, 5 failed, all Dagda's (the
+suite once at `953e73a` on jupiter: 349 passed, 5 failed, all Dagda's (the
 four intake cases and the cut-off witness). Since the last full run (346):
 the 11 removed; ServeAdminApi's 13, ServeListingQuery's 5 and the settings
 case added.
@@ -145,7 +160,7 @@ cut-off witness), 346 in all (344 before, plus the two).
 
 ## The repin to Dannan 0.15.0 and Dagda develop's node (2026-12-14)
 
-`bac6622` on `feature/listeners`, pushed to GitHub and the forge with
+`506d205` on `feature/listeners`, pushed to GitHub and the forge with
 `feature/single-page-app`'s last records commit. Dannan 0.15.0 (OpenSSL
 only through Dannan; the tests link it for their certificate fixture), the
 suite's TLS tuning on each listener, plain HTTP on a loopback listener with
@@ -171,7 +186,7 @@ originals as `*.orig` beside it).
 
 ## The dashboard tested against a stand-in held to the contract (2026-12-13)
 
-`17f1152`. The stand-in (`dashboard/standin/standin.ts`) is a pure handler,
+`da93b85`. The stand-in (`dashboard/standin/standin.ts`) is a pure handler,
 request in and answer out, with its state, `uptime` and bearer tokens handed
 in and no Node types; `dashboard/standin/plugin.ts` adapts Vite's requests to
 it for `npm run dev`, where a request without a credential is the page's
@@ -256,15 +271,15 @@ the capability principle (nginx, by RFC 9110 and 9111, the reference). The
 design note's "The bounds, by the capability principle" lists each bound
 beside nginx's.
 
-- 11, the record bounds (`b740479`): a tenant's record, a change and an
+- 11, the record bounds (`a211aaf`): a tenant's record, a change and an
   entry are bounded by Dagda's register value bound; the response headers
   only by the record; paths, the index and scopes by 8192 bytes, Dagda's
   tree key bound; an entry's text fields, Cache-Control and the digest
   fields by 8192 bytes. Host and label bounds stay (DNS's own).
-- 12, the tenants' set (`96bbc58`): the count of 1000 became `tenants.bytes`
+- 12, the tenants' set (`4046091`): the count of 1000 became `tenants.bytes`
   (`--tenants-bytes`, `AONBHARR_TENANTS_BYTES`), 256 MiB of keys and records
   by default, never under one record.
-- 13, chunked uploads (`b94816a`): a chunked body is admitted to the spool at
+- 13, chunked uploads (`8815022`): a chunked body is admitted to the spool at
   `min(upload_max, extent_bytes)` (`Spool::Length::at_most`), and what it did
   not use is given back at the end; past the bound, 413; another coding,
   501; both headers, 400 (Dannan's parser already refused that); neither,
@@ -345,7 +360,7 @@ Handoff: next is the free header names, tests first.
 - `serve/uploads.cpp`: `receive()` and `whole()` take the upload's lock in
   plain sight. Inside the lambda given to `unless_stopped` clang's
   thread-safety analysis could not see it; there was no race.
-- The hosted clang job had been red at least since `18811e9`, unnoticed, as
+- The hosted clang job had been red at least since `3ffdff2`, unnoticed, as
   g++ has no such check. The clang step now runs beside the release build
   before a push that changes code, and the hosted result is read once after
   it (CONTRIBUTING.md, "Building and testing").
@@ -431,15 +446,15 @@ Handoff. Next is the root whole, on Dannan 0.15.0 (ACTIVE.md, "In hand").
 
 Handoff. Next is the root whole (ACTIVE.md, "In hand").
 
-- `serve/drain` (8a4d19c): the files server, the uploads and the operations
+- `serve/drain` (c544c2a): the files server, the uploads and the operations
   server stopped in the note's order. Nothing in `aonbharrd` calls it yet.
 - Its test found a fault in the uploads: stopping them did not answer one
   whose client had still to send the rest of its body, which held the files
   server open to the route's idle bound. It is now answered 503 at once.
 - The same failure ended the whole test run, by a double free and then a
   hang, both in the test fixtures' order of destruction and neither in
-  Aonbharr or Dannan (1886d99). The uploads' fixture moved to a header of
-  its own (1792fde).
+  Aonbharr or Dannan (bb70b0c). The uploads' fixture moved to a header of
+  its own (8f6d37c).
 - Gate: release build and suite, Dannan 0.14.1 and Dagda 0.8.2, 219 of 219
   (neptune), on the last commit's tree and not on each of the three. The
   download and the upload tests were seen to fail first; the third, a drain
@@ -472,7 +487,7 @@ Handoff. Next is the root whole (ACTIVE.md, "In hand").
 Handoff. Next is the root whole (ACTIVE.md, "In hand").
 
 - `aonbharrd add-tenant` and the intake that writes what it leaves
-  (5da60aa), both in the root, with the README's section and the manifest's
+  (f2b3f21), both in the root, with the README's section and the manifest's
   entry.
 - Gate: release build and suite, Dannan 0.14.1 and Dagda 0.8.2. On stubs the
   20 new tests and the extended settings test failed and 192 passed
@@ -484,7 +499,7 @@ Handoff. Next is the root whole (ACTIVE.md, "In hand").
 - No test has the store fail or refuse a write of the intake's: the
   simulated store was found to have no way to do the first.
 - That second finding is Dagda's gap for us (requests, G9): P3.3 waits on it.
-- `LLMS.yaml` on GitHub's default branch (d80ca19), alone in its commit, as
+- `LLMS.yaml` on GitHub's default branch (494a97a), alone in its commit, as
   Tom asked of every repository (relayed by the coordinator). It passes the
   format's checker.
 
@@ -492,10 +507,10 @@ Handoff. Next is the root whole (ACTIVE.md, "In hand").
 
 Handoff. Next is the root whole (ACTIVE.md, "In hand").
 
-- The check `aonbharr.paths` (1447f8b), in the root; the listing of a
-  tenant's paths with its OpenAPI document (773d2c4), the spool's opener
-  (edcf524) and the operations and spool settings (f081ead), which nothing
-  in `aonbharrd` uses yet. The key's answer moved to a shared file (04d47e4).
+- The check `aonbharr.paths` (02709be), in the root; the listing of a
+  tenant's paths with its OpenAPI document (c919e97), the spool's opener
+  (fdf6c97) and the operations and spool settings (5fe32ab), which nothing
+  in `aonbharrd` uses yet. The key's answer moved to a shared file (1cdb859).
 - Gate: release build and suite on venus. Against stubs 30 tests failed and
   163 passed. The four of the spool's opener had failed for a fault of their
   fixture (a pool whose reserves held back every thread); with it put right,
@@ -510,10 +525,10 @@ Handoff. Next is the root whole (ACTIVE.md, "In hand").
 
 Handoff. Next is the operating parts (ACTIVE.md, "In hand").
 
-- Uploads and deletes over HTTP (219a182): upload keys (729f9b3), a put that
-  says whether it replaced (915193b), the media type's grammar (d7195fc),
-  the request reader and the test server shared with GET (075128f), and the
-  realm a 401 must name (05fd078). Nothing constructs them in `aonbharrd`.
+- Uploads and deletes over HTTP (2a113a7): upload keys (0047022), a put that
+  says whether it replaced (ca58578), the media type's grammar (9b42c99),
+  the request reader and the test server shared with GET (4e3d87c), and the
+  realm a 401 must name (dff0aeb). Nothing constructs them in `aonbharrd`.
 - Gate: release build and suite on jupiter. Against stubs the 9 key tests,
   then the 21 upload tests and the one for a replaced path failed, with the
   141 others passing. The first run of the code aborted: the upload took a
@@ -528,7 +543,7 @@ Handoff. Next is the operating parts (ACTIVE.md, "In hand").
 Handoff. Next is the upload keys' green run (ACTIVE.md, "In hand: the
 upload API").
 
-- `serve::Spool` (3b8967d) holds an upload's body on disk: the whole length
+- `serve::Spool` (77ad5cc) holds an upload's body on disk: the whole length
   taken from the principal's bound and the overall one at admission, and
   given back with the body (the namespace note's "The spool"). Nothing
   calls it yet: the PUT will.
@@ -538,8 +553,8 @@ upload API").
   their stub and the 401 that must name a realm. Not run: the sanitizers
   (hosted CI's).
 - Hosted CI failed only at the upload to Codecov, which had no token. With
-  the upload gone (dbb1a1d) the run passed, all six jobs. It runs for
-  `develop` and `main` only (e406a1f), on standard runners.
+  the upload gone (73ada30) the run passed, all six jobs. It runs for
+  `develop` and `main` only (21e8e05), on standard runners.
 
 ## 2026-12-10: the digest sent with an upload
 
@@ -567,7 +582,7 @@ Handoff. Next is the upload API (ACTIVE.md, "Next, in order").
   tenant, path to entry, the object whole in pieces of 256 KiB (the
   namespace note's "Serving an entry"). The root does not construct it yet.
 - The namespace test's simulated cluster moved to
-  `test/fixtures/paths_cluster.h` (cf76303; 80 of 80 on saturn).
+  `test/fixtures/paths_cluster.h` (44bba72; 80 of 80 on saturn).
 - Two RFC 9112 gaps found by reading Dannan's server core, Host unchecked
   and absolute-form targets refused: asked as D12, agreed by Dannan.
 - Gate: release build and suite on jupiter. Against a stub the 15 new tests
@@ -602,14 +617,14 @@ Handoff. Next is GET and HEAD (ACTIVE.md, "Next, in order").
 
 ## 2026-12-07: Dannan and Dagda linked as packages; arm64; the dependency audit
 
-- 8e25bf8: the Dannan under Dagda need only share the running Dannan's
+- d775ca3: the Dannan under Dagda need only share the running Dannan's
   minor (Tom's answer). Packaged Dagda 0.7.1 was built on Dannan 0.14.0;
   the exact check failed 6 tests against the nodes' 0.14.1. The new case
   was watched failing on its stub (7 failed), then passing.
-- f8bca5e: FetchContent removed; `find_package` of the installed
+- f030ff0: FetchContent removed; `find_package` of the installed
   `libdannan-dev` 0.14.1 and `libdagda-dev` 0.7.1. Gate: cold release build
   and suite on venus, 63 of 63, no Boost paths under `/usr/include`.
-- 805193c: hosted CI on arm64 only (Tom: drop amd64, keep hosted CI);
+- b9640a9: hosted CI on arm64 only (Tom: drop amd64, keep hosted CI);
   minor and patch releases tag on their gate (Tom confirmed the relayed
   ruling; `CLAUDE.md` updated locally, it is not tracked).
 - Answered the coordinator: the packages to sign (none staged; 0.2.0's
@@ -641,7 +656,7 @@ dependencies, never copy in their sources.
 
 ## 2026-12-07: Step 2, the tenant loader
 
-Handoff. 62c7fe0, 62 of 62 tests (release, the build cluster, `-j2`);
+Handoff. 9b6a048, 62 of 62 tests (release, the build cluster, `-j2`);
 the 9 loader tests watched failing first against a stub.
 
 - `aonbharr/names/tenant_loader.{h,cpp}`: `TenantLoader` as the
@@ -796,7 +811,7 @@ asked for both repositories public.
   repository-local helper (never in a URL or the config).
 - github.com/tomdionysus/aonbharr created public, default branch
   `develop`; remote `origin`.
-- `develop` pushed to both at aadfccc. No tags. Hosted CI starts on the
+- `develop` pushed to both at e599904. No tags. Hosted CI starts on the
   push; no session watches it.
 
 ## 2026-12-06: first commit, Tom's answers, Step 0 through its gate
@@ -805,14 +820,14 @@ Handoff. Tom answered by interactive questions (2026-12-06): commit now;
 start Step 0; he tells Dannan himself about nghttp2 (D8); set up the
 git.tomcully.com mirror, the token through Ilmarinen.
 
-- First commit 0e5de04 on `develop`, "Set up the repository, specification
+- First commit d579f45 on `develop`, "Set up the repository, specification
   and plan". Nothing pushed.
 - Every sibling's answer recorded in `ACTIVE.md`, "Waiting on other
   sessions".
 - Ilmarinen asked for the mirror token: it mints only on Tom's word in its
   own session; the request is queued there.
 - Step 0 written, through its gate and committed on Tom's word (two
-  commits: the skeleton 522a96d, then CI and documents): the CMake files
+  commits: the skeleton 3343a9d, then CI and documents): the CMake files
   (Dannan 0.14.1 and Dagda 0.7.1 fetched at their tags or found installed),
   the version header, `aonbharr/node/settings` and `versions` (a node
   refuses to start on a linked library that is not its headers' version),
