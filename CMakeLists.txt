@@ -54,7 +54,7 @@ endif()
 # Aonbharr needs. Dannan is found by minor, at least the pinned patch (its SameMinorVersion);
 # Dagda's package matches its release exactly, as no release promises another's ABI yet.
 set(AONBHARR_DANNAN_VERSION "0.15.0")
-set(AONBHARR_DAGDA_VERSION "0.8.5")
+set(AONBHARR_DAGDA_VERSION "0.8.6")
 find_package(dannan ${AONBHARR_DANNAN_VERSION} CONFIG REQUIRED)
 find_package(dagda ${AONBHARR_DAGDA_VERSION} EXACT CONFIG REQUIRED)
 
