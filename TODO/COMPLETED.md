@@ -2,6 +2,18 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-14: change format 3, for the admin API's PUT
+
+`TenantChange` format 3 adds hosts (5), durability (6), `entries_max` (7),
+`upload_max` (8) and index (9); format 2 is refused. `whole_settings(wanted,
+held)` builds the PUT's change: every setting named, headers given whole,
+keys untouched. The tests were seen red on stubs first (6 of 12), then
+green: `NamesTenantChange` 12 of 12, with the fuzz smoke 14 of 14,
+`ci.sh check` 0. The tenant suites ran 101 of 105; the four failures are the
+known Dagda cut-off cases (`AChangeIsMadeToWhatThePeersHold` passed this
+run). The full suite is still owed before the push. The layout is in the
+namespace note and `2026-12-14-admin-api.md`; there is a new fuzz seed.
+
 ## The admin API's tenant reads (2026-12-14)
 
 On `feature/listeners`, `f446815`, as the note's "The tenant reads,
