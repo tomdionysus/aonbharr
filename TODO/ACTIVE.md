@@ -11,8 +11,9 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 Tom, directly (2026-12-13): carry on autonomously, commit and push as
 required, ask interactively. `develop` (`4ebaf0b`) waits for Dagda's mend
 before the merge. `feature/single-page-app` (`e876408`) is pushed to both
-remotes; `feature/listeners` is pushed to `ee7daee`, and `5c04ee5` to
-`a2d921a` are local.
+remotes; `feature/listeners` is pushed to `0ff3d04` and carries
+record commits since. The history was moved to Tom's address on
+2026-12-14 (`COMPLETED.md`).
 
 Uploads write content at the tenant's durability, `durable` by default and
 never below `replicated`; only the names registers wait for Dagda 0.9.0's
@@ -20,7 +21,7 @@ majority.
 
 **Now, on `feature/listeners`.** It builds only against the dev prefix
 `/home/tom/aonbharr/build-dev/prefix/usr` on jupiter (Dannan 0.15.0, Dagda
-develop `d1e9352e`, its id after Dagda's rewrite), in `/home/tom/aonbharr/aonbharr/build-dev/release`. The
+develop `37e5d90f` once rebuilt, before it `d1e9352e`), in `/home/tom/aonbharr/aonbharr/build-dev/release`. The
 admin API answers on the operations listener with a check that resolves no
 credential (everyone gets 401 until Dannan 0.16.0's admin kit): the paths and
 tenants listings, the tenant reads, and now the tenant writes
@@ -33,22 +34,35 @@ seven route cases seen red first.
 
 Next, in order:
 
-1. the full suite once at `a2d921a` (running), `ci.sh check`, the held-word
-   scan, then push `5c04ee5..a2d921a` to both remotes;
-2. the rest of the listeners list (below): `stand_down`,
+1. **In flight:** the dev prefix is being rebuilt on jupiter from Dagda
+   develop `37e5d90f`, which carries the three cut-off mends (`9d36ab75`
+   caught-up holders from the agreed roster, `7f36c8aa` fetching the head
+   the signal learns, `6d66aac2` a release short of its majority no longer
+   hiding). Its code is identical to `13676b8a`, still on Dannan 0.15.0.
+   Dagda is installed with `CMAKE_INSTALL_LIBDIR=lib/aarch64-linux-gnu`.
+   Aonbharr is configured fresh with `dannan_DIR` and `dagda_DIR` naming the
+   prefix, because a reconfigure without them fell back to the system
+   0.8.5 and 0.14.2. The old prefix's Dagda is in
+   `build-dev/dagda-d1e9352e-prefix.tar` and `dagda-src.d1e9352e`. Then: the
+   four intake cases and the cut-off witness case once, then the full suite
+   once. Expect from Dagda since `d1e9352e`: acquire and take_over may
+   answer `failed` with no majority view reachable, and a commit on a head
+   stamped past `max_ahead` throws `RegisterStampAhead`. Any of the five
+   still red go to dagda-ee with names and output.
+2. push the records (`feature/listeners` is ahead of both remotes by one
+   record commit), after the held-word scan;
+3. the rest of the listeners list (below): `stand_down`,
    `build/try-node.sh`, the README and `LLMS.yaml` corrections, the classical
    certificate settings when Dannan carries `aa420c14`;
-3. later on the admin API: the real credential check (Dannan 0.16.0), the
+4. later on the admin API: the real credential check (Dannan 0.16.0), the
    dashboard's `PathItem.version`, `set-tenant` gaining hosts, bounds,
    durability and index.
 
-**Dagda's faults, all with dagda-ee.** Its candidate `0783e73d` mended
-them: the pair (2026-12-14, one run each) was 5 of 5 on the candidate with
-maintenance off and on, against 1 of 5 (off) and 4 of 5 (on) on 0.8.5
-(`COMPLETED.md`). Dagda's patch release carrying the mend is tagged
-(2026-12-14); the pair's tree on jupiter is removed. Open: when Dagda
-develop on Dannan 0.15.0 carries it, so the four intake cases and the
-cut-off witness case can run once on our dev prefix (asked of dagda-ee).
+**Dagda's faults.** Its candidate `0783e73d` mended them: the pair
+(2026-12-14, one run each) was 5 of 5 on the candidate with maintenance off
+and on, against 1 of 5 (off) and 4 of 5 (on) on 0.8.5 (`COMPLETED.md`).
+Dagda's patch release carrying the mend is tagged (2026-12-14); the pair's
+tree on jupiter is removed.
 
 In progress, in order:
 
