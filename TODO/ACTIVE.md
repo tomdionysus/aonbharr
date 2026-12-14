@@ -48,12 +48,14 @@ API on the operations listener with a check that resolves no credential,
 gone, its 11 cases restated in ServeAdminApi. The suite once at `3808bdf`:
 354 cases, 349 passed, 5 failed, all Dagda's.
 
-In progress: the admin API's tenant reads, as
+The admin API's tenant reads are written, as
 [`2026-12-14-admin-api.md`](2026-12-14-admin-api.md) ("The tenant reads,
-decided") says. ServeListingQuery's five tenant-list cases are written,
-not yet built; next come ServeAdminApi's tenant cases, both seen red, then
-the code (`ListShape` in `serve/listing_query`, the two routes in
-`AdminApi`). Then the writes; then the rest of
+decided") says: `ListShape` in `serve/listing_query` (the paths and the
+tenants), GET and HEAD `/api/v1/tenants` and `/api/v1/tenants/{tenant}`,
+and the listing fuzz target driving both shapes. Nine new cases (five
+ServeListingQuery, four ServeAdminApi) were seen red on stubs, then
+green with the other 23 (`COMPLETED.md`). Next: the tenant writes (POST
+and PUT with If-Match, through `names::TenantIntake`); then the rest of
 the listeners list (below).
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
