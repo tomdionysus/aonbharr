@@ -42,13 +42,13 @@ Next, in order:
    dashboard's `PathItem.version`, `set-tenant` gaining hosts, bounds,
    durability and index.
 
-**Dagda's faults, all with dagda-ee.** Its candidate `0783e73d` mends them:
-the pair (2026-12-14, one run each, jupiter `build-086/pair-0c8.log`) is 5 of
-5 on the candidate with maintenance off and on, against 1 of 5 (off) and 4 of
-5 (on) on 0.8.5. Sent to dagda-ee. The four intake cases and the cut-off
-witness case stay red on our dev prefix until Dagda releases the mend; then
-they run once. `build-086` on jupiter is the pair's tree, kept until dagda-ee
-says otherwise.
+**Dagda's faults, all with dagda-ee.** Its candidate `0783e73d` mended
+them: the pair (2026-12-14, one run each) was 5 of 5 on the candidate with
+maintenance off and on, against 1 of 5 (off) and 4 of 5 (on) on 0.8.5
+(`COMPLETED.md`). Dagda's patch release carrying the mend is tagged
+(2026-12-14); the pair's tree on jupiter is removed. Open: when Dagda
+develop on Dannan 0.15.0 carries it, so the four intake cases and the
+cut-off witness case can run once on our dev prefix (asked of dagda-ee).
 
 In progress, in order:
 
