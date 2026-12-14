@@ -19,11 +19,18 @@ constexpr uint8_t field_fallback = 1;
 constexpr uint8_t field_fallback_except = 2;
 constexpr uint8_t field_cache = 3;
 constexpr uint8_t field_base = 4;
+constexpr uint8_t field_hosts = 5;
+constexpr uint8_t field_durability = 6;
+constexpr uint8_t field_entries_max = 7;
+constexpr uint8_t field_upload_max = 8;
+constexpr uint8_t field_index = 9;
 constexpr uint8_t field_headers = 16;
 
 // Of what the change asks: its base asks nothing.
 std::size_t field_count(const TenantChange& change) {
-  return (change.fallback ? 1u : 0u) + (change.fallback_except ? 1u : 0u) + (change.cache ? 1u : 0u) + (change.headers.empty() ? 0u : 1u);
+  return (change.fallback ? 1u : 0u) + (change.fallback_except ? 1u : 0u) + (change.cache ? 1u : 0u) + (change.hosts ? 1u : 0u) +
+         (change.durability ? 1u : 0u) + (change.entries_max ? 1u : 0u) + (change.upload_max ? 1u : 0u) + (change.index ? 1u : 0u) +
+         (change.headers.empty() ? 0u : 1u);
 }
 
 std::string held_value(const Tenant& tenant, const std::string& name) {
@@ -43,6 +50,11 @@ std::string field_names(const TenantChange& change, Is is) {
   if (change.fallback) add("fallback", [](const Tenant& tenant) { return tenant.fallback; });
   if (change.fallback_except) add("fallback_except", [](const Tenant& tenant) { return tenant.fallback_except; });
   if (change.cache) add("cache", [](const Tenant& tenant) { return tenant.cache; });
+  if (change.hosts) add("hosts", [](const Tenant& tenant) { return tenant.hosts; });
+  if (change.durability) add("durability", [](const Tenant& tenant) { return tenant.durability; });
+  if (change.entries_max) add("entries_max", [](const Tenant& tenant) { return tenant.entries_max; });
+  if (change.upload_max) add("upload_max", [](const Tenant& tenant) { return tenant.upload_max; });
+  if (change.index) add("index", [](const Tenant& tenant) { return tenant.index; });
   for (const auto& header : change.headers) {
     add(header.name, [name = header.name](const Tenant& tenant) { return held_value(tenant, name); });
   }
@@ -76,6 +88,23 @@ void read_field(dannan::net::Reader& in, uint8_t field, TenantChange& change) {
     auto& base = change.base.emplace();
     base.stamp = in.u64();
     base.node.bytes = in.fixed<16>();
+  } else if (field == field_hosts) {
+    const uint16_t hosts = in.u16();
+    // Each host takes at least its length.
+    if (hosts > in.remaining() / 4) throw BadTenant("tenant change: more hosts than bytes");
+    auto& held = change.hosts.emplace();
+    for (uint16_t i = 0; i < hosts; ++i) held.push_back(in.string(host_max_bytes));
+  } else if (field == field_durability) {
+    const uint8_t durability = in.u8();
+    if (durability != static_cast<uint8_t>(Durability::replicated) && durability != static_cast<uint8_t>(Durability::durable))
+      throw BadTenant("tenant change: an unknown durability");
+    change.durability = static_cast<Durability>(durability);
+  } else if (field == field_entries_max) {
+    change.entries_max = in.u64();
+  } else if (field == field_upload_max) {
+    change.upload_max = in.u64();
+  } else if (field == field_index) {
+    change.index = in.string(path_max_bytes);
   } else if (field == field_headers) {
     const uint16_t headers = in.u16();
     if (headers == 0) throw BadTenant("tenant change: a headers field of none");
@@ -117,6 +146,28 @@ dannan::net::Bytes encode(const TenantChange& change) {
     out.u8(field_base);
     out.u64(change.base->stamp);
     out.fixed(change.base->node.bytes);
+  }
+  if (change.hosts) {
+    if (change.hosts->size() > UINT16_MAX) throw BadTenant("tenant change: past the bound");
+    out.u8(field_hosts);
+    out.u16(static_cast<uint16_t>(change.hosts->size()));
+    for (const auto& host : *change.hosts) out.string(host);
+  }
+  if (change.durability) {
+    out.u8(field_durability);
+    out.u8(static_cast<uint8_t>(*change.durability));
+  }
+  if (change.entries_max) {
+    out.u8(field_entries_max);
+    out.u64(*change.entries_max);
+  }
+  if (change.upload_max) {
+    out.u8(field_upload_max);
+    out.u64(*change.upload_max);
+  }
+  if (change.index) {
+    out.u8(field_index);
+    out.string(*change.index);
   }
   if (!change.headers.empty()) {
     if (change.headers.size() > UINT16_MAX) throw BadTenant("tenant change: past the bound");
@@ -161,6 +212,11 @@ Tenant applied(const TenantChange& change, Tenant tenant) {
   }
   if (change.fallback_except) tenant.fallback_except = *change.fallback_except;
   if (change.cache) tenant.cache = *change.cache;
+  if (change.hosts) tenant.hosts = *change.hosts;
+  if (change.durability) tenant.durability = *change.durability;
+  if (change.entries_max) tenant.entries_max = *change.entries_max;
+  if (change.upload_max) tenant.upload_max = *change.upload_max;
+  if (change.index) tenant.index = *change.index;
   for (const auto& header : change.headers) {
     const auto at = std::lower_bound(tenant.headers.begin(), tenant.headers.end(), header.name,
                                      [](const TenantHeader& held, const std::string& name) { return held.name < name; });
@@ -174,6 +230,25 @@ Tenant applied(const TenantChange& change, Tenant tenant) {
     }
   }
   return tenant;
+}
+
+TenantChange whole_settings(const Tenant& wanted, const Tenant& held) {
+  TenantChange change;
+  change.fallback = wanted.fallback;
+  change.fallback_except = wanted.fallback_except;
+  change.cache = wanted.cache;
+  change.hosts = wanted.hosts;
+  change.durability = wanted.durability;
+  change.entries_max = wanted.entries_max;
+  change.upload_max = wanted.upload_max;
+  change.index = wanted.index;
+  change.headers = wanted.headers;
+  for (const auto& header : held.headers) {
+    const bool given = std::any_of(wanted.headers.begin(), wanted.headers.end(), [&](const TenantHeader& one) { return one.name == header.name; });
+    if (!given) change.headers.push_back(TenantHeader{header.name, ""});
+  }
+  std::sort(change.headers.begin(), change.headers.end(), [](const TenantHeader& a, const TenantHeader& b) { return a.name < b.name; });
+  return change;
 }
 
 std::string changed_fields(const TenantChange& change) {

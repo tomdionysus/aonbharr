@@ -52,7 +52,19 @@ std::vector<dannan::net::Bytes> seeds() {
   sets.headers = {{"content-security-policy", "default-src 'self'"}, {"link", "</a.css>; rel=preload"}, {"x-content-type-options", "nosniff"}};
   TenantChange begun = sets;
   begun.base.emplace().stamp = 1765411200;
-  return {encode(clears), encode(sets), encode(begun)};
+  // The admin API's PUT: every setting named.
+  Tenant wanted;
+  wanted.hosts = {"*.acme.org", "acme.org"};
+  wanted.durability = Durability::replicated;
+  wanted.entries_max = 1000;
+  wanted.upload_max = 1 << 20;
+  wanted.index = "";
+  wanted.headers = {{"x-frame-options", "DENY"}};
+  Tenant held;
+  held.headers = {{"referrer-policy", "no-referrer"}};
+  TenantChange whole = whole_settings(wanted, held);
+  whole.base = begun.base;
+  return {encode(clears), encode(sets), encode(begun), encode(whole)};
 }
 
 const dannan::fuzz::Registration registration("tenant_change", check, seeds);
