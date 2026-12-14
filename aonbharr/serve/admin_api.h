@@ -13,7 +13,14 @@
 // the verifier) is Dannan's kit, and is not written here.
 //
 //   GET /api/v1/openapi.json                   aonbharr:read
+//   GET /api/v1/tenants                        aonbharr:read
+//   GET /api/v1/tenants/{tenant}               aonbharr:read
 //   GET /api/v1/tenants/{tenant}/paths         aonbharr:read
+//
+// The tenants are those in force, as the loader last read them; before its first load a tenant
+// route is 503 `busy`. They are held whole, so their list is sorted and filtered whole on every
+// field the shape names (listing_query.h), then paged. A tenant answers with a strong ETag, the
+// SHA-256 of its record's encoding; its upload keys show their id and scope, never the verifier.
 //
 // Every request is checked by an AdminCheck: no credential, or one that does not resolve, is 401
 // `unauthorized` with the Bearer challenge; one without the route's scope is 403 `forbidden`. Every

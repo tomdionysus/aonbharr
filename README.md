@@ -99,8 +99,9 @@ the operations listener, on 127.0.0.1 by default, needs a certificate only
 when it is moved off loopback. The API asks for a bearer credential holding
 `aonbharr:read` (and `aonbharr:admin` to change anything); until the node is
 given its identity provider it resolves none, so every API request is
-answered 401. `admin.page_max` (default 1000) and `admin.listing_visits`
-(default 100000) bound one page of a listing. The cluster's key also gives the store's key,
+answered 401. `admin.page_max` (default 1000) is the most items a page of
+any list holds, and `admin.listing_visits` (default 100000) the most keys one
+page of a tenant's paths visits. The cluster's key also gives the store's key,
 so every member's file has to be the same. OpenSSL 3.5 makes a certificate:
 
 ```sh

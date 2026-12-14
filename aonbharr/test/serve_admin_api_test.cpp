@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <string>
@@ -22,6 +23,7 @@
 
 #include "aonbharr/names/path.h"
 #include "aonbharr/serve/admin_api.h"
+#include "aonbharr/serve/cache_control.h"
 #include "aonbharr/serve/listing_query.h"
 #include "aonbharr/test/fixtures/keys.h"
 #include "aonbharr/test/fixtures/serving.h"
@@ -399,4 +401,149 @@ TEST(ServeAdminApi, TheDocumentDescribesWhatIsAnswered) {
   const auto error = object_of(serving.ask_as(acme, nobody));
   fits(error, schemas.at("Error").as_object(), "an error");
   fits(error.at("error").as_object(), schemas.at("Error").at("properties").at("error").as_object(), "an error's detail");
+}
+
+namespace {
+
+const std::string tenants_route = "/api/v1/tenants";
+
+std::vector<std::string> ids_of(const Answer& answer) {
+  std::vector<std::string> out;
+  const auto got = object_of(answer);
+  const auto* items = got.if_contains("items");
+  EXPECT_TRUE(items && items->is_array()) << answer.body();
+  if (items && items->is_array())
+    for (const auto& item : items->as_array()) out.push_back(text_at(item.as_object(), "id"));
+  return out;
+}
+
+// Every page of the tenants, followed by `next` until it is null.
+std::vector<std::string> every_tenant(Administering& serving, const std::string& query, std::size_t most) {
+  std::vector<std::string> all;
+  std::string cursor;
+  for (int page = 0; page < 10; ++page) {
+    const auto got = serving.ask_as(tenants_route + "?" + query + cursor);
+    EXPECT_EQ(got.result_int(), 200u) << got.body();
+    const auto some = ids_of(got);
+    EXPECT_LE(some.size(), most);
+    all.insert(all.end(), some.begin(), some.end());
+    const auto whole = object_of(got);
+    if (!whole.contains("next") || whole.at("next").is_null()) return all;
+    cursor = "&cursor=" + text_at(whole, "next");
+  }
+  ADD_FAILURE() << "no last page in 10";
+  return all;
+}
+
+bool by_text(const json::value& a, const json::value& b) { return a.as_string() < b.as_string(); }
+
+}  // namespace
+
+// openapi.json, `/tenants` (GET) and the Tenant and UploadKey schemas; "Lists" (the default order).
+TEST(ServeAdminApi, ListsTheTenantsInIdOrderWithTheirSettings) {
+  Administering serving(keyed({{"other", 7}, {"acme", 100}}, [](Tenant& tenant) {
+    tenant.durability = Durability::replicated;
+    tenant.cache = CachePolicy{.immutable = true, .max_age = 60};
+    tenant.fallback = "/index.html";
+    tenant.fallback_except = {"/api"};
+    tenant.headers = {{"x-frame-options", "DENY"}};
+  }));
+  const auto got = serving.ask_as(tenants_route);
+  ASSERT_EQ(got.result_int(), 200u) << got.body();
+  EXPECT_EQ(field(got, Field::cache_control), "no-store");
+  EXPECT_EQ(field(got, Field::content_type), "application/json");
+  EXPECT_EQ(ids_of(got), (std::vector<std::string>{"acme", "other"}));
+  const auto whole = object_of(got);
+  EXPECT_EQ(whole.size(), 2u);
+  EXPECT_TRUE(whole.at("next").is_null());
+
+  const auto& acme_item = whole.at("items").as_array().at(0).as_object();
+  const auto schemas = admin_document().at("components").at("schemas").as_object();
+  json::array names;
+  for (const auto& [name, unused] : acme_item) names.emplace_back(name);
+  std::sort(names.begin(), names.end(), by_text);
+  auto required = schemas.at("Tenant").at("required").as_array();
+  std::sort(required.begin(), required.end(), by_text);
+  EXPECT_EQ(names, required) << "exactly the Tenant's fields";
+  EXPECT_EQ(text_at(acme_item, "id"), "acme");
+  EXPECT_EQ(acme_item.at("hosts").as_array(), (json::array{"acme.org"}));
+  EXPECT_EQ(text_at(acme_item, "durability"), "replicated");
+  EXPECT_EQ(acme_item.at("entries_max").to_number<uint64_t>(), 100u);
+  EXPECT_EQ(acme_item.at("upload_max").to_number<uint64_t>(), 1u << 20);
+  EXPECT_EQ(text_at(acme_item, "cache"), cache_control(CachePolicy{.immutable = true, .max_age = 60}));
+  EXPECT_EQ(text_at(acme_item, "index"), "index.html");
+  EXPECT_EQ(text_at(acme_item, "fallback"), "/index.html");
+  EXPECT_EQ(acme_item.at("fallback_except").as_array(), (json::array{"/api"}));
+  EXPECT_EQ(acme_item.at("headers").as_object(), (json::object{{"x-frame-options", "DENY"}}));
+  EXPECT_EQ(acme_item.at("upload_keys").as_array(),
+            (json::array{json::object{{"id", "ci"}, {"scope", "/builds"}}, json::object{{"id", "root"}, {"scope", "/"}}}))
+      << "a key's id and scope, never its verifier";
+}
+
+// openapi.json, `/tenants/{tenant}` (GET); the contract: "A read of anything that can change carries a
+// strong ETag"; RFC 9110 8.8.1 and 8.8.3 (a strong validator changes with the representation's data).
+TEST(ServeAdminApi, OneTenantCarriesAStrongETagOfItsRecord) {
+  Administering serving;
+  const auto got = serving.ask_as(tenants_route + "/acme");
+  ASSERT_EQ(got.result_int(), 200u) << got.body();
+  EXPECT_EQ(field(got, Field::cache_control), "no-store");
+  const auto etag = std::string(field(got, Field::etag));
+  ASSERT_GE(etag.size(), 3u);
+  EXPECT_EQ(etag.front(), '"') << "strong: no W/";
+  EXPECT_EQ(etag.back(), '"');
+  const auto listed = object_of(serving.ask_as(tenants_route)).at("items").as_array().at(0).as_object();
+  EXPECT_EQ(object_of(got), listed) << "the same tenant as the list gives";
+
+  EXPECT_EQ(std::string(field(serving.ask_as(tenants_route + "/acme"), Field::etag)), etag) << "the same record, the same tag";
+  const auto head = serving.ask_as(tenants_route + "/acme", reader, "HEAD");
+  EXPECT_EQ(head.result_int(), 200u);
+  EXPECT_EQ(std::string(field(head, Field::etag)), etag);
+
+  serving.current = keyed({{"acme", 100}, {"other", 100}}, [](Tenant& tenant) { tenant.upload_max = 7; });
+  EXPECT_NE(std::string(field(serving.ask_as(tenants_route + "/acme"), Field::etag)), etag) << "a changed record, a changed tag";
+  serving.current = keyed({{"acme", 100}, {"other", 100}});
+  EXPECT_EQ(std::string(field(serving.ask_as(tenants_route + "/acme"), Field::etag)), etag) << "the tag is the record's, not the load's";
+
+  expect_error(serving.ask_as(tenants_route + "/nobody"), 404, "not_found", "a tenant not in force");
+  expect_error(serving.ask_as(tenants_route + "/ACME"), 404, "not_found", "not a tenant's id");
+}
+
+// "Lists": sorted and filtered whole by the service, never a page at a time; the last tie broken by
+// the id; a cursor carries its sort and filter; another field is 400 invalid.
+TEST(ServeAdminApi, TheTenantsAreSortedFilteredAndPagedWhole) {
+  Administering serving(keyed({{"a", 30}, {"b", 10}, {"c", 30}, {"d", 20}, {"e", 10}}, [](Tenant& tenant) {
+    if (tenant.hosts.front() == "c.org") tenant.hosts = {"c.org", "www.example.net"};
+  }));
+  EXPECT_EQ(every_tenant(serving, "limit=2", 2), (std::vector<std::string>{"a", "b", "c", "d", "e"}));
+  EXPECT_EQ(every_tenant(serving, "sort=-entries_max&limit=2", 2), (std::vector<std::string>{"a", "c", "d", "b", "e"}));
+  EXPECT_EQ(every_tenant(serving, "sort=entries_max,-id&limit=1", 1), (std::vector<std::string>{"e", "b", "d", "c", "a"}));
+  EXPECT_EQ(every_tenant(serving, "filter[entries_max][gte]=20&limit=2", 2), (std::vector<std::string>{"a", "c", "d"}));
+  EXPECT_EQ(every_tenant(serving, "q=EXAMPLE", 100), (std::vector<std::string>{"c"})) << "a host is searched";
+  EXPECT_EQ(every_tenant(serving, "filter[id]=e,a", 100), (std::vector<std::string>{"a", "e"}));
+
+  const auto first = object_of(serving.ask_as(tenants_route + "?sort=-entries_max&limit=2"));
+  const auto cursor = text_at(first, "next");
+  expect_error(serving.ask_as(tenants_route + "?sort=entries_max&limit=2&cursor=" + cursor), 400, "invalid", "a cursor with another sort");
+  expect_error(serving.ask_as(tenants_route + "?sort=hosts"), 400, "invalid", "an array is not sorted");
+  expect_error(serving.ask_as(tenants_route + "?filter[upload_keys]=ci"), 400, "invalid", "nor filtered");
+  expect_error(serving.ask_as(tenants_route + "?limit=0"), 400, "invalid", "a limit from 1");
+}
+
+// The contract's "Authentication" and "Errors": every route checks its scope; nothing is answered of
+// a tenant before the tenants are loaded.
+TEST(ServeAdminApi, TheTenantsNeedTheReadScopeAndWaitForTheirLoad) {
+  Administering serving;
+  for (const auto& target : {tenants_route, tenants_route + "/acme"}) {
+    const auto unproved = serving.ask_as(target, "");
+    expect_error(unproved, 401, "unauthorized", target);
+    EXPECT_EQ(field(unproved, Field::www_authenticate), "Bearer realm=\"aonbharr\"");
+    expect_error(serving.ask_as(target, nobody), 403, "forbidden", target);
+    EXPECT_EQ(serving.ask_as(target, admin).result_int(), 200u) << target;
+  }
+  serving.current = nullptr;
+  for (const auto& target : {tenants_route, tenants_route + "/acme"}) {
+    const auto early = serving.ask_as(target);
+    expect_error(early, 503, "busy", target);
+    EXPECT_EQ(field(early, Field::retry_after), "1");
+  }
 }
