@@ -27,6 +27,7 @@ add_executable(aonbharr_tests
   rfc9110_tables_test.cpp
   serve_cache_control_test.cpp
   serve_digest_test.cpp
+  serve_admin_api_test.cpp
   serve_drain_test.cpp
   serve_fairness_test.cpp
   serve_files_test.cpp

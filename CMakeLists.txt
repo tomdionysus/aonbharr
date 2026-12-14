@@ -82,6 +82,11 @@ endif()
 
 configure_file(aonbharr/include/aonbharr/version.h.in ${PROJECT_BINARY_DIR}/generated/aonbharr/version.h @ONLY)
 
+# The admin API's document, compiled in as it is in the tree: aonbharr/admin/openapi.json.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS aonbharr/admin/openapi.json)
+file(READ aonbharr/admin/openapi.json AONBHARR_ADMIN_DOCUMENT)
+configure_file(aonbharr/include/aonbharr/admin_document.h.in ${PROJECT_BINARY_DIR}/generated/aonbharr/admin_document.h @ONLY)
+
 add_subdirectory(aonbharr)
 add_subdirectory(tools)
 
