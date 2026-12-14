@@ -44,12 +44,24 @@
 //
 // A failure is retried by the one work-item policy (discipline 2), waited on the injected time, and
 // logged once when it begins. One file is in hand at a time (law 4).
+//
+// The admin API asks for a write by request() (TODO/2026-12-14-admin-api.md, "The tenant writes,
+// decided"): the request is a file like the operator's, and its answer follows the file. Before it is
+// left the members are asked, and what they hold decides at once, with nothing written: an id that has
+// a record, a change to no tenant, or to a record other than the caller read (If-Match). A change is
+// written whole (names/tenant_change.h, whole_settings) on the version read, so a later one is never
+// undone. The file's removal answers made; a file left as one that cannot be made is removed and
+// answered so; one not made by the deadline is answered unknown and stays, to be made later. One write
+// waits for a tenant at a time: another, or a file an operator left for it, answers busy, never queued
+// (law 4). Nothing waits on the caller; its answer is posted to its executor.
 
 #include <boost/asio/any_io_executor.hpp>
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <string>
 
+#include "aonbharr/names/tenant.h"
 #include "aonbharr/names/tenant_witness.h"
 #include "dagda/context.h"
 #include "dannan/context.h"
@@ -67,7 +79,37 @@ inline constexpr const char* waiting_tenants_directory = "tenants.d";
 struct TenantIntakeOptions {
   std::chrono::milliseconds deadline{10000};  // of each call on the store and each piece of disk work
   dannan::sched::RetryPolicy retry = dannan::sched::RetryPolicy::unbounded(std::chrono::seconds(1), std::chrono::seconds(60));
+  std::chrono::milliseconds request_deadline{30000};  // of a request's write, from its file being left: `admin.write_deadline`
 };
+
+// A write the admin API asks for.
+struct TenantWrite {
+  enum class Kind : uint8_t { add, change };
+  Kind kind = Kind::add;
+  std::string tenant;
+  Tenant record;  // add: the record; change: the settings wanted, whole, its keys not read
+  // change: whether the record the members hold is the one the caller read (If-Match); unset for any.
+  std::function<bool(const dannan::net::Bytes&)> matches;
+};
+
+// What became of it.
+struct TenantWritten {
+  enum class Outcome : uint8_t {
+    made,         // the members hold `record`
+    duplicate,    // add: the id has a record, in use or retired; nothing written
+    absent,       // change: there is no such tenant; nothing written
+    changed,      // change: the record held is not the one read; its file, if left, is removed
+    busy,         // another write for the tenant waits; nothing written
+    refused,      // no record can carry it; nothing written, or its file removed
+    unavailable,  // not every member answered and agreed; nothing written
+    unknown,      // written, and not confirmed by the deadline, or the intake stopped: the file stays
+  };
+  Outcome outcome = Outcome::unknown;
+  std::string why;            // for a log; never a value
+  dannan::net::Bytes record;  // made: what the members hold
+};
+
+const char* outcome_name(TenantWritten::Outcome outcome);
 
 // Thread-safe; each call waits on nothing. `draw` gives a number from 0 up to 1, evenly: it spreads the
 // retries, and is called by one thread at a time. `store`, `nodes`, `witness`, `files`, `workers`, `time` and `wall` outlive it.
@@ -83,6 +125,10 @@ class TenantIntake {
   // Looks at the directory; asked while it is being looked at, looks once more after. Nothing once
   // stopped.
   void take_up();
+
+  // Asks for a write; `completion` is posted to `executor` once with its outcome. Once stopped, or at
+  // stop(), it is unavailable or unknown.
+  void request(TenantWrite asked, boost::asio::any_io_executor executor, std::function<void(TenantWritten)> completion);
 
   // Idempotent. Nothing new starts after it returns; disk work in hand ends on its worker.
   void stop();

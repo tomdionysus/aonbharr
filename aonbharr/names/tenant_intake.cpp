@@ -13,11 +13,15 @@
 #include <chrono>
 #include <cstdint>
 #include <deque>
+#include <filesystem>
 #include <functional>
+#include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -41,6 +45,21 @@ using dannan::sched::WorkerPool;
 
 // Held while tenants are changed, whichever node changes them.
 constexpr const char* change_lease = "change";
+
+using Outcome = TenantWritten::Outcome;
+
+// A request's file, left and not yet answered.
+struct Pending {
+  std::string tenant;
+  Bytes bytes;  // what it holds
+  asio::any_io_executor executor;
+  std::function<void(TenantWritten)> completion;
+  std::shared_ptr<dannan::contract::TimeWait> deadline;
+};
+
+void tell(const asio::any_io_executor& executor, std::function<void(TenantWritten)> completion, TenantWritten written) {
+  asio::post(executor, [completion = std::move(completion), written = std::move(written)]() mutable { completion(std::move(written)); });
+}
 
 // A file taken up.
 struct Left {
@@ -147,6 +166,22 @@ Looked look_again(storage::FileSystem& files, const storage::Path& path, std::sh
   return out;
 }
 
+// Leaves a request's file, only where none is: one there already is `replaced`.
+Looked leave_request(storage::FileSystem& files, const storage::Path& path, const Bytes& bytes) {
+  Looked out;
+  try {
+    dannan::identity::durable_create_file(path, std::string(bytes.begin(), bytes.end()), files);
+  } catch (const std::filesystem::filesystem_error& error) {
+    if (error.code() == std::errc::file_exists)
+      out.replaced = true;
+    else
+      out.failed = error.what();
+  } catch (const std::runtime_error& error) {
+    out.failed = error.what();
+  }
+  return out;
+}
+
 // Removes the file only while it holds `bytes`.
 Looked remove_file(storage::FileSystem& files, const storage::Path& path, const Bytes& bytes) {
   Looked out;
@@ -203,6 +238,7 @@ struct TenantIntake::Core : std::enable_shared_from_this<Core> {
   dannan::contract::Mutex mutex;
   bool stopped DANNAN_GUARDED_BY(mutex) = false;
   std::shared_ptr<dannan::contract::TimeWait> wait DANNAN_GUARDED_BY(mutex);
+  std::map<std::string, Pending> pending DANNAN_GUARDED_BY(mutex);  // by file name: bounded by the tenants
 
   // On the strand.
   bool asked = false;               // the directory is to be looked at
@@ -332,9 +368,8 @@ struct TenantIntake::Core : std::enable_shared_from_this<Core> {
   // A retired tenant's record is there still, emptied, so its id is never used again.
   void judge_new(std::shared_ptr<const Left> left, const TenantAsked& heard, bool written) {
     if (!heard.record) return written ? failed("the tenant " + left->tenant + " was written and is not there") : create(std::move(left));
-    if (heard.record->value == left->bytes) return remove(std::move(left));
-    stays(left->name, "that id has a record already, in use or retired, and it is not this one");
-    next();
+    if (heard.record->value == left->bytes) return remove(std::move(left), heard.record->value);
+    refuse(std::move(left), Outcome::duplicate, "that id has a record already, in use or retired, and it is not this one");
   }
 
   // Only while its file is there still.
@@ -360,7 +395,7 @@ struct TenantIntake::Core : std::enable_shared_from_this<Core> {
   void judge(std::shared_ptr<const Left> left, const TenantAsked& heard) {
     const auto& base = left->change->base;
     compared = heard.answers.peers.size();
-    if (!heard.record) return no_tenant(*left);
+    if (!heard.record) return refuse(std::move(left), Outcome::absent, "there is no such tenant");
     const auto held = heard.record->version();
     Bytes record;
     std::string unmet;
@@ -369,20 +404,30 @@ struct TenantIntake::Core : std::enable_shared_from_this<Core> {
       unmet = unmet_fields(*left->change, tenant);
       record = encode(applied(*left->change, tenant));
     } catch (const BadTenant& bad) {
-      stays(left->name, std::string("the record there cannot be read, or cannot carry it: ") + bad.what());
-      return next();
+      return refuse(std::move(left), Outcome::refused, std::string("the record there cannot be read, or cannot carry it: ") + bad.what());
     }
-    if (unmet.empty()) return remove(left);
+    if (unmet.empty()) return remove(left, heard.record->value);
     if (!base) return begin(std::move(left), std::move(record), held);
     if (*base == held) return replace(std::move(left), std::move(record), held);
-    stays(left->name, "the record was written by another since this change was begun, and does not hold its " + unmet +
-                          "; if the change is still wanted, remove the file and leave it again");
-    next();
+    refuse(std::move(left), Outcome::changed,
+           "the record was written by another since this change was begun, and does not hold its " + unmet +
+               "; if the change is still wanted, remove the file and leave it again");
   }
 
-  void no_tenant(const Left& left) {
-    stays(left.name, "there is no such tenant");
-    next();
+  // An operator's file is left and named. A request's is answered and removed: its caller knows, and
+  // nobody else would take it away.
+  void refuse(std::shared_ptr<const Left> left, Outcome outcome, const std::string& why) {
+    if (!answer(left->name, left->bytes, outcome, why)) {
+      stays(left->name, why);
+      return next();
+    }
+    log.info("the write asked for the tenant " + left->tenant + " is not made (" + outcome_name(outcome) + "), and its file is removed: " + why);
+    on_disk([&disk = files, path = directory / left->name, left] { return remove_file(disk, path, left->bytes); },
+            [](Core& core, Looked looked) {
+              if (!looked.failed.empty()) return core.passed_over(std::move(looked.failed));
+              if (looked.replaced) core.asked = true;
+              core.next();
+            });
   }
 
   // The version the change is made to goes into its file, durably, before the record is written: a
@@ -437,11 +482,13 @@ struct TenantIntake::Core : std::enable_shared_from_this<Core> {
   }
 
   // The register holds what the file asks, so the file has done its work.
-  void remove(std::shared_ptr<const Left> left) {
+  // `record` is what the members hold.
+  void remove(std::shared_ptr<const Left> left, Bytes record) {
     on_disk([&disk = files, path = directory / left->name, left] { return remove_file(disk, path, left->bytes); },
-            [left](Core& core, Looked looked) {
+            [left, record = std::move(record)](Core& core, Looked looked) {
               if (!looked.failed.empty()) return core.passed_over(std::move(looked.failed));
               core.log.info(left->change ? core.changed(*left) : "the tenant " + left->tenant + " is added");
+              if (!looked.replaced) core.answer(left->name, left->bytes, Outcome::made, {}, record);
               if (looked.replaced) core.asked = true;  // another was left meanwhile: it is taken up after this round
               core.next();
             });
@@ -452,6 +499,97 @@ struct TenantIntake::Core : std::enable_shared_from_this<Core> {
     const auto waited = std::max<int64_t>(0, now - left.change->left);
     return "the tenant " + left.tenant + " is changed (" + changed_fields(*left.change) + "); peers compared: " + std::to_string(compared) +
            "; the change had waited " + std::to_string(waited) + " s";
+  }
+
+  // Answers the request whose file this is, if it is one; `bytes` empty for any.
+  bool answer(const std::string& name, const Bytes& bytes, Outcome outcome, std::string why, Bytes record = {}) {
+    std::optional<Pending> found;
+    {
+      dannan::contract::Lock lock(mutex);
+      const auto it = pending.find(name);
+      if (it == pending.end() || (!bytes.empty() && it->second.bytes != bytes)) return false;
+      found = std::move(it->second);
+      pending.erase(it);
+    }
+    if (found->deadline) found->deadline->cancel();
+    tell(found->executor, std::move(found->completion), TenantWritten{outcome, std::move(why), std::move(record)});
+    return true;
+  }
+
+  bool waits_for(const std::string& tenant) {
+    dannan::contract::Lock lock(mutex);
+    return std::any_of(pending.begin(), pending.end(), [&](const auto& one) { return one.second.tenant == tenant; });
+  }
+
+  // The members are asked first, and what they hold refuses a request with nothing written.
+  void requested(TenantWrite asked, asio::any_io_executor executor, std::function<void(TenantWritten)> completion) {
+    const auto say = [executor, completion](Outcome outcome, std::string why, Bytes record = {}) {
+      tell(executor, completion, TenantWritten{outcome, std::move(why), std::move(record)});
+    };
+    if (!is_tenant_id(asked.tenant)) return say(Outcome::refused, "a tenant id outside the grammar");
+    if (waits_for(asked.tenant)) return say(Outcome::busy, "another write for the tenant " + asked.tenant + " waits");
+    if (!space) {
+      // As a round does: the members cannot be asked of a space not open here.
+      store.registers().open(tenants_space, dagda::Context::Registers::defaults(), options.deadline, strand,
+                             [weak = weak_from_this(), asked = std::move(asked), executor, completion, say](dagda::SpaceOpened opened) mutable {
+                               const auto core = weak.lock();
+                               if (!core || core->is_stopped()) return say(Outcome::unavailable, "the intake has stopped");
+                               if (!opened.opened && !is_open_here(core->store, opened.space, core->strand))
+                                 return say(Outcome::unavailable, "opening " + std::string(tenants_space) + ": " + opened.why);
+                               core->space = opened.space;
+                               core->requested(std::move(asked), std::move(executor), std::move(completion));
+                             });
+      return;
+    }
+    const auto tenant = asked.tenant;
+    witness.ask(tenant, strand, [weak = weak_from_this(), asked = std::move(asked), executor, completion, say](TenantAsked heard) mutable {
+      const auto core = weak.lock();
+      if (!core || core->is_stopped()) return say(Outcome::unavailable, "the intake has stopped");
+      core->prepare(std::move(asked), heard, std::move(executor), std::move(completion), say);
+    });
+  }
+
+  template <class Say>
+  void prepare(TenantWrite asked, const TenantAsked& heard, asio::any_io_executor executor, std::function<void(TenantWritten)> completion, const Say& say) {
+    const auto why = heard.failed.empty() || !heard.answers.silent.empty() ? disagreement(heard.answers) : heard.failed;
+    if (!why.empty()) return say(Outcome::unavailable, "every member of the agreed roster must answer and hold the same record, and " + why);
+    std::string name = asked.tenant;
+    Bytes bytes;
+    try {
+      if (asked.kind == TenantWrite::Kind::add) {
+        if (heard.record) return say(Outcome::duplicate, "that id has a record already, in use or retired");
+        bytes = encode(asked.record);
+      } else {
+        if (!heard.record) return say(Outcome::absent, "there is no such tenant");
+        if (asked.matches && !asked.matches(heard.record->value)) return say(Outcome::changed, "the record held is not the one read");
+        const auto held = decode_tenant(heard.record->value);
+        auto change = whole_settings(asked.record, held);
+        if (unmet_fields(change, held).empty()) return say(Outcome::made, {}, heard.record->value);
+        change.left = static_cast<int64_t>(wall.unix_ms() / 1000);
+        change.base = heard.record->version();
+        bytes = encode(change);
+        name += tenant_change_suffix;
+      }
+    } catch (const BadTenant& bad) {
+      return say(Outcome::refused, bad.what());
+    }
+    if (waits_for(asked.tenant)) return say(Outcome::busy, "another write for the tenant " + asked.tenant + " waits");
+    auto deadline = dannan::contract::TimeWait::start(strand, time, time.now() + options.request_deadline, [weak = weak_from_this(), name] {
+      const auto core = weak.lock();
+      if (core) core->answer(name, {}, Outcome::unknown, "not confirmed by the deadline; its file is kept, and it is made when every member answers");
+    });
+    {
+      dannan::contract::Lock lock(mutex);
+      pending.emplace(name, Pending{asked.tenant, bytes, std::move(executor), std::move(completion), std::move(deadline)});
+    }
+    on_disk([&disk = files, path = directory / name, bytes] { return leave_request(disk, path, bytes); },
+            [name, bytes](Core& core, Looked looked) {
+              if (looked.replaced) return (void)core.answer(name, bytes, Outcome::busy, "a file for the tenant waits already");
+              if (!looked.failed.empty()) return (void)core.answer(name, bytes, Outcome::unavailable, "leaving its file: " + looked.failed);
+              core.named.erase(name);
+              core.asked = true;
+              core.advance();
+            });
   }
 
   void finished() { let_go({}); }
@@ -526,14 +664,51 @@ void TenantIntake::take_up() {
   });
 }
 
+const char* outcome_name(TenantWritten::Outcome outcome) {
+  using Outcome = TenantWritten::Outcome;
+  switch (outcome) {
+    case Outcome::made:
+      return "made";
+    case Outcome::duplicate:
+      return "duplicate";
+    case Outcome::absent:
+      return "absent";
+    case Outcome::changed:
+      return "changed";
+    case Outcome::busy:
+      return "busy";
+    case Outcome::refused:
+      return "refused";
+    case Outcome::unavailable:
+      return "unavailable";
+    case Outcome::unknown:
+      return "unknown";
+  }
+  return "unknown";
+}
+
+void TenantIntake::request(TenantWrite asked, asio::any_io_executor executor, std::function<void(TenantWritten)> completion) {
+  asio::post(_core->strand, [weak = std::weak_ptr<Core>(_core), asked = std::move(asked), executor, completion = std::move(completion)]() mutable {
+    const auto core = weak.lock();
+    if (!core || core->is_stopped()) return tell(executor, std::move(completion), TenantWritten{Outcome::unavailable, "the intake has stopped", {}});
+    core->requested(std::move(asked), std::move(executor), std::move(completion));
+  });
+}
+
 void TenantIntake::stop() {
   std::shared_ptr<dannan::contract::TimeWait> wait;
+  std::map<std::string, Pending> pending;
   {
     dannan::contract::Lock lock(_core->mutex);
     _core->stopped = true;
     wait = std::move(_core->wait);
+    pending.swap(_core->pending);
   }
   if (wait) wait->cancel();
+  for (auto& [name, one] : pending) {
+    if (one.deadline) one.deadline->cancel();
+    tell(one.executor, std::move(one.completion), TenantWritten{Outcome::unknown, "the intake stopped; its file is kept", {}});
+  }
 }
 
 }  // namespace aonbharr::names
