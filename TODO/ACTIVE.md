@@ -20,7 +20,7 @@ majority.
 
 **Now, on `feature/listeners`.** It builds only against the dev prefix
 `/home/tom/aonbharr/build-dev/prefix/usr` on jupiter (Dannan 0.15.0, Dagda
-develop `021e87b3`, whose id moves when Dagda's history is rewritten), in `/home/tom/aonbharr/aonbharr/build-dev/release`. The
+develop `d1e9352e`, its id after Dagda's rewrite), in `/home/tom/aonbharr/aonbharr/build-dev/release`. The
 admin API answers on the operations listener with a check that resolves no
 credential (everyone gets 401 until Dannan 0.16.0's admin kit): the paths and
 tenants listings, the tenant reads, and now the tenant writes
@@ -42,7 +42,7 @@ Next, in order:
    dashboard's `PathItem.version`, `set-tenant` gaining hosts, bounds,
    durability and index.
 
-**Dagda's faults, all with dagda-ee.** Its candidate `0c8e95ba` mends them:
+**Dagda's faults, all with dagda-ee.** Its candidate `0783e73d` mends them:
 the pair (2026-12-14, one run each, jupiter `build-086/pair-0c8.log`) is 5 of
 5 on the candidate with maintenance off and on, against 1 of 5 (off) and 4 of
 5 (on) on 0.8.5. Sent to dagda-ee. The four intake cases and the cut-off
@@ -89,8 +89,8 @@ on a source read.
 Waiting on Dagda, in its order (no dates; it reports each step):
 
 1. its commit 3;
-2. landed (the coordinator, 2026-12-14): Dagda develop `021e87b3` on Dannan
-   0.15.0. Built from `git archive 021e87b3` into
+2. landed (the coordinator, 2026-12-14): Dagda develop `d1e9352e` on Dannan
+   0.15.0. Built from `git archive d1e9352e` into
    `/home/tom/aonbharr/build-dev/prefix/usr` on jupiter, nothing installed
    system-wide, never shipped (Tom, "Build dev Dagda now");
    `feature/listeners` builds against it;

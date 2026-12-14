@@ -14,8 +14,9 @@ no tags. The commit hashes in these records were moved to the new ones
 (57 of them). The old ids are kept in `build/before-author-fix.bundle`, and
 the map from old to new is `build/author-rewrite-commit-map.txt`. The repo's
 `user.email` is now that address. We pin no sibling by commit hash in-tree;
-the dev prefix on jupiter is built from a Dagda develop commit, named in
-`ACTIVE.md`, whose id moves with Dagda's own map.
+the dev prefix on jupiter is built from a Dagda develop commit; the
+Dagda ids in these records were moved by Dagda's map (14 of them, 6
+distinct), the dev prefix's becoming `d1e9352e`.
 
 ## 2026-12-14: the admin API adds and changes a tenant
 
@@ -33,7 +34,7 @@ and busy or unavailable 503 with Retry-After. The README documents both settings
 request overtaken by another write before its round is answered duplicate
 and its file removed.
 
-Gate, jupiter, dev prefix (Dannan 0.15.0, Dagda develop `021e87b3`):
+Gate, jupiter, dev prefix (Dannan 0.15.0, Dagda develop `d1e9352e`):
 the seven route cases red on the unapplied routes (56 others passed), then
 `ServeAdminApi.*:NodeSettings.*:NamesTenantIntakeRequest.*` 63 of 63. The
 full suite once at `a2d921a`: 385 cases (354 at `953e73a`), 381 passed, 4
@@ -45,7 +46,7 @@ failed, all Dagda's known cut-off cases (`ATenantIsNotAddedWhileItsNodeIsCutOff`
 waits on the same mend and is not counted as fixed. `ci.sh check` 0, 113
 sources.
 
-Dagda's pair on candidate `0c8e95ba` (jupiter `build-086/pair-0c8.log`, one
+Dagda's pair on candidate `0783e73d` (jupiter `build-086/pair-0c8.log`, one
 run each, the five cut-off cases): maintenance off, 0.8.5 1 of 5 and the
 candidate 5 of 5; maintenance on, 0.8.5 4 of 5 (`AChangeIsMadeToWhatThePeersHold`
 at its deadline) and the candidate 5 of 5. Sent to dagda-ee, who keeps
@@ -133,9 +134,9 @@ case added.
 Dagda's pair for dagda-ee, run once each on jupiter: the four intake cases
 plus the cut-off witness case. With maintenance on:
 - 0.8.5: 4 of 5;
-- `80ecf737`: 4 of 5.
+- `1562bdd0`: 4 of 5.
 On both, `AChangeIsMadeToWhatThePeersHold` fails and the rest pass. With
-maintenance off, `80ecf737` gives 2 of 5: the three heal cases need fault
+maintenance off, `1562bdd0` gives 2 of 5: the three heal cases need fault
 1, mended on develop only. The probe on 0.8.5 with maintenance on: the
 heads are converged at generation 4 on both nodes, and the intake made 279
 retries. The first failure was a lease release short of its majority;
@@ -165,7 +166,7 @@ cut-off witness), 346 in all (344 before, plus the two).
 only through Dannan; the tests link it for their certificate fixture), the
 suite's TLS tuning on each listener, plain HTTP on a loopback listener with
 no certificate (`loopback.plain`, refused by
-`tls.relaxations.loopback.plain.refuse`), and Dagda develop 021e87b3's node
+`tls.relaxations.loopback.plain.refuse`), and Dagda develop d1e9352e's node
 constructor: the store's key from the cluster key file loaded as version 1
 (`node::store_key`, two tests), the root's `WrapSuite`, a WARN naming the
 bridge. Every test moved to Dannan 0.15's test API; two tests restated
@@ -177,7 +178,7 @@ passed. The 5 left are Dagda's: the four intake cases, and
 `NamesTenantWitness.ANodeCutOffNamesThePeersItDidNotHear` new on develop.
 
 Handoff: dagda-ee has both faults, found from our probes on the candidate
-`788fb8d0`. A lagging node learns a peer's newer head and never fetches it,
+`6716212a`. A lagging node learns a peer's newer head and never fetches it,
 because only a converged read does. Dagda's tracker counts only the active
 roster as holders, so a node cut off long enough answers caught up. Both
 are theirs to mend, with a fresh pair on jupiter when they say. The probe
