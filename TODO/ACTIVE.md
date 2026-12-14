@@ -29,20 +29,25 @@ probes on the candidate `788fb8d0`:
   never fetches it, because only a converged read does;
 - the tracker counts only Dannan's active roster as holders, so a node cut
   off for longer than `dead_after` answers caught up with nothing compared.
-dagda-ee is writing red tests and mends, then asks for a fresh pair on
-jupiter, once each. The probe patches live only in
+dagda-ee asked (2026-12-14) for the pair on Dagda's candidate `80ecf737`
+(the caught-up holders mend `7a81c994`): the four intake cases and the
+witness case once each, with `SimStoreOptions::maintenance = true` (the
+deployed configuration; SimStore's default is off), on jupiter, on plain
+0.8.5 (red expected) and on `80ecf737` (4 of 4 needed); then, if the claim
+has room, one run of `80ecf737` with maintenance off, for develop. Promised
+within a few hours. The probe patches live only in
 `/home/tom/aonbharr/build-086/aonbharr-src`, with the originals beside them
 as `*.orig`; restore those before the pair.
 
-`feature/listeners` is at `9705503`, pushed; the suite once there: 341
-passed, 5 failed, all Dagda's.
+`feature/listeners` is at `0af994e`, pushed; the suite once at `9705503`:
+341 passed, 5 failed, all Dagda's.
 
 Next, in order: the admin API, as its design note
 [`2026-12-14-admin-api.md`](2026-12-14-admin-api.md) says (only our own
 resources; `whoami`, `cluster`, `node` and CORS are Dannan 0.16.0's kit),
-tests first. In progress: the listing's query parser is done; AdminApi is
-next (the note's "The listing, decided" says what is done and next); then the rest of the listeners list (below); the pair when
-dagda-ee asks.
+tests first. In progress: AdminApi is written and green (13 of 13), not
+yet in the root (the note's "The listing, decided" says what is done and next); then the
+pair above; then the rest of the listeners list (below).
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
 last points (2026-12-14): a read past its deadline before the head is 503
