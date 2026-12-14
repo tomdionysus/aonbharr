@@ -110,11 +110,16 @@ interfaces:
     direction: provides
     description: >-
       A node's settings, from a YAML file, the environment or the command
-      line. Each of the two listeners needs its own certificate.
+      line. Each of the two listeners needs its own certificate, unless it
+      is on a loopback address, where it serves plain HTTP under the
+      relaxation loopback.plain, which a setting refuses.
       tenants.bytes bounds the tenants' records a node loads by their size,
       and by no count of tenants. http.header_line_bytes (default 8192, as
       nginx) bounds what a node stores or keys from one request line or
-      header line, up to Dagda's tree key bound.
+      header line, up to Dagda's tree key bound; http.header_bytes (default
+      32768, as nginx) bounds the whole request head, never under one line.
+      uploads.writing_max (default 4) bounds the uploads in memory at once
+      while written; the rest wait on disk.
     specification:
       path: aonbharr/node/settings.h
       authority: reference

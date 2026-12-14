@@ -89,6 +89,8 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"operations.listen.port", {"--operations-listen-port", "AONBHARR_OPERATIONS_LISTEN_PORT"}},
       {"spool.path", {"--spool-path", "AONBHARR_SPOOL_PATH"}},
       {"http.header_line_bytes", {"--http-header-line-bytes", "AONBHARR_HTTP_HEADER_LINE_BYTES"}},
+      {"http.header_bytes", {"--http-header-bytes", "AONBHARR_HTTP_HEADER_BYTES"}},
+      {"uploads.writing_max", {"--uploads-writing-max", "AONBHARR_UPLOADS_WRITING_MAX"}},
       {"spool.limit", {"--spool-limit", "AONBHARR_SPOOL_LIMIT"}},
       {"spool.principal_limit", {"--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT"}},
       {"tenant.id", {"--tenant-id", "AONBHARR_TENANT_ID"}},
@@ -188,6 +190,30 @@ TEST(NodeSettings, TheHeaderLineIsTheOperatorsUpToWhatDagdaKeys) {
     EXPECT_NE(std::string(error.what()).find("http.header_line_bytes"), std::string::npos) << error.what();
     EXPECT_NE(std::string(error.what()).find("Dagda"), std::string::npos) << error.what();
   }
+}
+
+// nginx's large_client_header_buffers again: a head of 4 lines of 8 KiB, 32 KiB, by default, the
+// operator's to set (Dannan's own default is less). A head that cannot hold one whole line would refuse
+// what the line takes, so it is never under it, and the refusal names both.
+TEST(NodeSettings, TheRequestHeadIsTheOperatorsAndHoldsAWholeLine) {
+  EXPECT_EQ(node_settings(read({})).header_bytes, 32u * 1024);
+  EXPECT_EQ(node_settings(read({"--http-header-bytes", "65536"})).header_bytes, 65536u);
+  EXPECT_EQ(node_settings(read({"--http-header-line-bytes", "4096", "--http-header-bytes", "4096"})).header_bytes, 4096u);
+  try {
+    (void)node_settings(read({"--http-header-bytes", "8191"}));
+    ADD_FAILURE() << "a head under one line is taken";
+  } catch (const config::ConfigError& error) {
+    EXPECT_NE(std::string(error.what()).find("http.header_bytes"), std::string::npos) << error.what();
+    EXPECT_NE(std::string(error.what()).find("http.header_line_bytes"), std::string::npos) << error.what();
+  }
+}
+
+// Uploads whose objects are in memory at once while written (law 4); the rest wait on disk, in order,
+// so the bound refuses nothing. At least one, or no upload would ever be written.
+TEST(NodeSettings, TheUploadsWrittenAtOnceAreTheOperators) {
+  EXPECT_EQ(node_settings(read({})).writing_max, serve::UploadsOptions{}.writing_max);
+  EXPECT_EQ(node_settings(read({"--uploads-writing-max", "16"})).writing_max, 16u);
+  EXPECT_THROW((void)node_settings(read({"--uploads-writing-max", "0"})), config::ConfigError);
 }
 
 // The tenant's Cache-Control is read as the field is, within the operator's line.

@@ -334,10 +334,13 @@ int main(int argc, char** argv) {
     intake->take_up();
 
     const auto current = [&loader = *tenants] { return loader.current(); };
-    files =
-        std::make_unique<serve::Files>(store->context(), *paths, current, context.time().executor(), program.logger("aonbharr.files"), serve::FilesOptions{});
+    serve::FilesOptions files_options;
+    files_options.line_bytes = settings.header_line_bytes;
+    files = std::make_unique<serve::Files>(store->context(), *paths, current, context.time().executor(), program.logger("aonbharr.files"), files_options);
     serve::UploadsOptions uploads_options;
     uploads_options.extent_bytes = extent_bytes;
+    uploads_options.line_bytes = settings.header_line_bytes;
+    uploads_options.writing_max = settings.writing_max;
     uploads = std::make_unique<serve::Uploads>(
         store->context(), *paths, *spool, current, context.time().executor(), context.time().source(), wall,
         [&entropy = crypto.suite().entropy] {
@@ -353,6 +356,7 @@ int main(int argc, char** argv) {
     const auto executor = program.io().get_executor();
     dannan::http::ServerOptions bounds;
     bounds.time = &context.time().source();
+    bounds.header_bytes = settings.header_bytes;
     dannan::http::Router files_routes;
     files->add_routes(files_routes);
     uploads->add_routes(files_routes);
