@@ -911,16 +911,16 @@
       "PathItem": {
         "type": "object",
         "required": [
-          "path",
-          "version"
+          "path"
         ],
         "properties": {
           "path": {
             "type": "string",
-            "description": "Its path; a directory's ends with /"
+            "description": "Its path; a directory's ends with /, and a directory has nothing else"
           },
           "version": {
-            "$ref": "#/components/schemas/Version"
+            "$ref": "#/components/schemas/Version",
+            "description": "A file's; every file has one"
           },
           "length": {
             "type": "integer",

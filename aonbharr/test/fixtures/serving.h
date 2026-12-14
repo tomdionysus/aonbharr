@@ -17,6 +17,7 @@
 #include <boost/beast/core/flat_buffer.hpp>
 #include <boost/beast/http.hpp>
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -48,9 +49,10 @@ class HttpServing {
       : cluster(size, options), current(std::move(given)), listener(cluster.world.io, config(), &cluster.time) {
     if (current) cluster.names->follow(current);
   }
-  void start(dannan::http::Router router) {
+  void start(dannan::http::Router router, std::function<dannan::http::Response(dannan::http::Status, const std::string&)> error_body = {}) {
     dannan::http::ServerOptions bounds;
     bounds.time = &cluster.time;
+    bounds.error_body = std::move(error_body);
     server =
         std::make_unique<dannan::http::Server>(cluster.world.io.get_executor(), bounds, std::move(router), nullptr, dannan::status::ScopedLogger(log, "http"));
     server->serve(listener);

@@ -25,6 +25,7 @@ add_library(aonbharr STATIC
   node/settings.cpp
   node/status.cpp
   node/versions.cpp
+  serve/admin_api.cpp
   serve/cache_control.cpp
   serve/digest.cpp
   serve/drain.cpp

@@ -1,0 +1,18 @@
+//
+// Aonbharr - The File Server and Edge
+//
+// Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+// Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+//
+
+#pragma once
+
+// Generated from aonbharr/admin/openapi.json by CMake: the admin API's document as the tree holds it.
+
+#include <string_view>
+
+namespace aonbharr {
+
+inline constexpr std::string_view admin_document_text = R"aonbharr_openapi(@AONBHARR_ADMIN_DOCUMENT@)aonbharr_openapi";
+
+}  // namespace aonbharr
