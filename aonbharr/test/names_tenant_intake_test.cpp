@@ -16,6 +16,10 @@
 // made only when every member answers, is said to be made only once every member holds it, and is made
 // again only to the record it was begun on. Of two at once neither is lost: the orders in which one
 // could be are forced, each held open at the write of a change's base, between its read and its write.
+// And of the admin API's writes (TODO/2026-12-14-admin-api.md, "The tenant writes, decided"): a
+// request is answered by what becomes of its file; what the members hold refuses it before anything
+// is written; a change is made to the record If-Match named and keeps the keys; one write waits for a
+// tenant at a time; past its deadline, or at stop, a written request is unknown and its file stays.
 
 #include <gtest/gtest.h>
 
@@ -974,6 +978,172 @@ TEST_F(NamesTenantIntakeOfThree, AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite
   })) << told();
   EXPECT_TRUE(until([&] { return log->count(LogLevel::info, "is added") == 1; }));
   EXPECT_EQ(written("acme"), record(serving("acme.org")));
+}
+
+// The admin API's writes, asked of the intake on the first node.
+class NamesTenantIntakeRequest : public NamesTenantIntake {
+ protected:
+  using Outcome = TenantWritten::Outcome;
+
+  static TenantWrite adding(const std::string& id, const Tenant& tenant) { return {TenantWrite::Kind::add, id, tenant, {}}; }
+  // A change to `wanted`, asked of the record `read`.
+  static TenantWrite changing(const std::string& id, const Tenant& wanted, const Tenant& read) {
+    return {TenantWrite::Kind::change, id, wanted, [held = encode(read)](const dannan::net::Bytes& record) { return record == held; }};
+  }
+  std::optional<TenantWritten> ask(TenantWrite asked) {
+    return call<TenantWritten>([&](auto executor, auto done) { intake->request(std::move(asked), executor, done); });
+  }
+  // Asked, and not waited for.
+  std::shared_ptr<std::optional<TenantWritten>> asking(TenantWrite asked) {
+    auto answer = std::make_shared<std::optional<TenantWritten>>();
+    intake->request(std::move(asked), world.io.get_executor(), [answer](TenantWritten written) { *answer = std::move(written); });
+    return answer;
+  }
+  // An add asked for, stopped where every member has answered and its file is left, and nothing is
+  // written: the second look at the file is the one before its write.
+  std::shared_ptr<std::optional<TenantWritten>> held_add() {
+    hold_on_threads();
+    files.before_open = [this](const dannan::storage::Path& path, int times) {
+      if (path == directory / "acme" && times == 2) gate.hold();
+    };
+    auto answer = asking(adding("acme", serving("acme.org")));
+    EXPECT_TRUE(until([&] { return gate.held(); })) << told();
+    return answer;
+  }
+  static Tenant settled() {
+    Tenant tenant = serving("acme.net");
+    tenant.fallback = "/index.html";
+    tenant.headers = {{"x-frame-options", "DENY"}};
+    return tenant;
+  }
+};
+
+std::string text(const dannan::net::Bytes& bytes) { return {bytes.begin(), bytes.end()}; }
+
+TEST_F(NamesTenantIntakeRequest, AnAddIsAnsweredWhenEveryMemberHoldsIt) {
+  const auto answer = ask(adding("acme", serving("acme.org")));
+  ASSERT_TRUE(answer) << told();
+  EXPECT_EQ(answer->outcome, Outcome::made) << answer->why;
+  EXPECT_EQ(text(answer->record), record(serving("acme.org")));
+  EXPECT_FALSE(waits("acme"));
+  EXPECT_EQ(written("acme"), record(serving("acme.org")));
+  EXPECT_EQ(warnings(), 0u) << told();
+}
+
+TEST_F(NamesTenantIntakeRequest, AnAddOfAnIdThatHasARecordWritesNothing) {
+  ASSERT_NO_FATAL_FAILURE(add_acme());
+  const auto answer = ask(adding("acme", serving("acme.net")));
+  ASSERT_TRUE(answer) << told();
+  EXPECT_EQ(answer->outcome, Outcome::duplicate) << answer->why;
+  EXPECT_FALSE(waits("acme"));
+  EXPECT_EQ(written("acme"), record(serving("acme.org")));
+}
+
+TEST_F(NamesTenantIntakeRequest, WhatNoRecordCanCarryIsRefusedAndWritesNothing) {
+  Tenant unordered = serving("b.org");
+  unordered.hosts = {"b.org", "a.org"};
+  const auto answer = ask(adding("acme", unordered));
+  ASSERT_TRUE(answer) << told();
+  EXPECT_EQ(answer->outcome, Outcome::refused) << answer->why;
+  EXPECT_FALSE(waits("acme"));
+  EXPECT_FALSE(written("acme"));
+}
+
+TEST_F(NamesTenantIntakeRequest, AChangeIsMadeToTheRecordReadAndKeepsTheKeys) {
+  ASSERT_NO_FATAL_FAILURE(add_acme());
+  Tenant wanted = settled();
+  wanted.upload_keys = {UploadKey{"other", {}, "/x/"}};  // not the API's to change
+  const auto answer = ask(changing("acme", wanted, serving("acme.org")));
+  ASSERT_TRUE(answer) << told();
+  EXPECT_EQ(answer->outcome, Outcome::made) << answer->why;
+  EXPECT_EQ(text(answer->record), record(settled()));
+  EXPECT_FALSE(waits("acme.change"));
+  EXPECT_EQ(written("acme"), record(settled()));
+  EXPECT_EQ(log->count(LogLevel::info, "is changed"), 1u);
+}
+
+TEST_F(NamesTenantIntakeRequest, AChangeOfARecordNotReadWritesNothing) {
+  ASSERT_NO_FATAL_FAILURE(add_acme());
+  const auto answer = ask(changing("acme", settled(), serving("acme.net")));
+  ASSERT_TRUE(answer) << told();
+  EXPECT_EQ(answer->outcome, Outcome::changed) << answer->why;
+  EXPECT_FALSE(waits("acme.change"));
+  EXPECT_EQ(written("acme"), record(serving("acme.org")));
+}
+
+TEST_F(NamesTenantIntakeRequest, AChangeOfNoTenantWritesNothing) {
+  const auto answer = ask(changing("acme", settled(), serving("acme.org")));
+  ASSERT_TRUE(answer) << told();
+  EXPECT_EQ(answer->outcome, Outcome::absent) << answer->why;
+  EXPECT_FALSE(waits("acme.change"));
+}
+
+TEST_F(NamesTenantIntakeRequest, AChangeOfNothingIsMadeAtOnce) {
+  ASSERT_NO_FATAL_FAILURE(add_acme());
+  const auto answer = ask(changing("acme", serving("acme.org"), serving("acme.org")));
+  ASSERT_TRUE(answer) << told();
+  EXPECT_EQ(answer->outcome, Outcome::made) << answer->why;
+  EXPECT_EQ(text(answer->record), record(serving("acme.org")));
+  EXPECT_EQ(log->count(LogLevel::info, "is changed"), 0u) << "nothing was written";
+}
+
+// An operator's file for the tenant waits: the request is not queued behind it, of either kind.
+TEST_F(NamesTenantIntakeRequest, AWriteIsBusyWhileAnOperatorsFileWaits) {
+  leave("zed", record(serving("zed.org")));
+  const auto add = ask(adding("zed", serving("zed.net")));
+  ASSERT_TRUE(add) << told();
+  EXPECT_EQ(add->outcome, Outcome::busy) << add->why;
+  EXPECT_EQ(written("zed"), std::nullopt);
+
+  ASSERT_NO_FATAL_FAILURE(add_acme());
+  leave("acme.change", record(referrer("no-referrer")));
+  const auto change = ask(changing("acme", settled(), serving("acme.org")));
+  ASSERT_TRUE(change) << told();
+  EXPECT_EQ(change->outcome, Outcome::busy) << change->why;
+  EXPECT_EQ(waiting_change(), referrer("no-referrer")) << "the operator's file is as it was";
+}
+
+TEST_F(NamesTenantIntakeRequest, AWriteIsUnavailableWhileAMemberIsAway) {
+  nodes.network().partition({{0}, {1}});
+  const auto answer = ask(adding("acme", serving("acme.org")));
+  ASSERT_TRUE(answer) << told();
+  EXPECT_EQ(answer->outcome, Outcome::unavailable) << answer->why;
+  EXPECT_FALSE(waits("acme"));
+  nodes.network().heal();
+  ASSERT_TRUE(until([&] { return acquainted(); }, seconds(120)));
+  EXPECT_EQ(written("acme"), std::nullopt);
+}
+
+// One write waits for a tenant at a time; one not made by its deadline is unknown, and is made later.
+TEST_F(NamesTenantIntakeRequest, AWriteNotMadeByItsDeadlineIsUnknownAndItsFileStays) {
+  const auto first = held_add();
+  const auto second = ask(adding("acme", serving("acme.net")));
+  ASSERT_TRUE(second) << told();
+  EXPECT_EQ(second->outcome, Outcome::busy) << second->why;
+  EXPECT_FALSE(first->has_value());
+
+  clock.advance(TenantIntakeOptions{}.request_deadline + milliseconds(1));
+  ASSERT_TRUE(until([&] { return first->has_value(); })) << told();
+  EXPECT_EQ((*first)->outcome, Outcome::unknown) << (*first)->why;
+  EXPECT_TRUE(waits("acme"));
+
+  gate.open();
+  EXPECT_TRUE(until([&] {
+    retries();
+    return !waits("acme");
+  })) << told();
+  EXPECT_EQ(written("acme"), record(serving("acme.org")));
+}
+
+TEST_F(NamesTenantIntakeRequest, StopAnswersAWaitingWriteUnknown) {
+  const auto answer = held_add();
+  intake->stop();
+  ASSERT_TRUE(until([&] { return answer->has_value(); })) << told();
+  EXPECT_EQ((*answer)->outcome, Outcome::unknown) << (*answer)->why;
+  EXPECT_TRUE(waits("acme"));
+  const auto after = ask(adding("zed", serving("zed.org")));
+  ASSERT_TRUE(after);
+  EXPECT_EQ(after->outcome, Outcome::unavailable) << "nothing is asked once stopped";
 }
 
 }  // namespace
