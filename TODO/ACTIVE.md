@@ -48,8 +48,12 @@ API on the operations listener with a check that resolves no credential,
 gone, its 11 cases restated in ServeAdminApi. The suite once at `3808bdf`:
 354 cases, 349 passed, 5 failed, all Dagda's.
 
-Next: the admin API's tenant reads and writes, as
-[`2026-12-14-admin-api.md`](2026-12-14-admin-api.md) says; then the rest of
+In progress: the admin API's tenant reads, as
+[`2026-12-14-admin-api.md`](2026-12-14-admin-api.md) ("The tenant reads,
+decided") says. ServeListingQuery's five tenant-list cases are written,
+not yet built; next come ServeAdminApi's tenant cases, both seen red, then
+the code (`ListShape` in `serve/listing_query`, the two routes in
+`AdminApi`). Then the writes; then the rest of
 the listeners list (below).
 
 D3 (Dannan's body source) is settled with Aonbharr's four additions and two
@@ -214,6 +218,11 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
 - Everything on GitHub is on the forge too; branches completely merged are
   removed from both after a check that their content is in `develop`.
   `github-pull/2` is on the forge only; the dependabot branch is kept.
+
+**Held:** the local record commit "Record the admin API in the root and
+Dagda's pair" names a fault in released Dagda 0.8.5's lease, and is not
+pushed until the coordinator relays the maintainer's word. Push it as it
+is on yes; on no, reword it to "a fault sent to dagda-ee".
 
 **Open with Tom**: nothing.
 
