@@ -39,9 +39,15 @@
     },
     "/cluster": {
       "get": {
-        "summary": "The members of the agreed roster, answered whole: the roster is bounded by design",
+        "summary": "The members of the agreed roster, in pages like any list; bounded by design, so one page usually holds it",
         "x-scope": "aonbharr:read",
         "parameters": [
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          },
           {
             "$ref": "#/components/parameters/sort"
           },
@@ -602,7 +608,11 @@
             }
           },
           "next": {
-            "type": "null"
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cursor of the next page; null on the last"
           }
         },
         "additionalProperties": false

@@ -309,7 +309,7 @@ export class StandIn {
 				);
 			if (route[0] === "cluster") {
 				const members = ["n1", "n2", "n3"].map((id, at) => ({ id, address: `192.0.2.${at + 1}:7400`, state: at === 2 ? "down" : "up", version: "stand-in" }));
-				return this._json(200, { id: "aonbharr", ...listed(members, url, member_list, false) });
+				return this._json(200, { id: "aonbharr", ...listed(members, url, member_list, true) });
 			}
 			if (route[0] === "openapi.json") return no_query(), this._json(200, this._options.document);
 		}
