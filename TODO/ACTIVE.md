@@ -9,8 +9,9 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 ## Resume here
 
 Tom, directly (2026-12-13): carry on autonomously, commit and push as
-required, ask interactively. Session paused by Tom on 2026-12-14; the
-handoff is at the top of `COMPLETED.md`. `develop` (`4ebaf0b`) waits for
+required, ask interactively. Resumed 2026-12-22 (Tom: "Resume all"); no
+sibling released since 2026-12-14 (Dannan 0.15.0, Dagda 0.8.6, tir-admin-ui
+0.1.7). The last handoff is at the top of `COMPLETED.md`. `develop` (`4ebaf0b`) waits for
 Dagda 0.9.0 before the merge (Tom: "Wait for Dagda"). `feature/single-page-app`
 (`e876408`) and `feature/listeners` are pushed to both remotes; nothing is
 local only, and no cluster claim is held. The history was moved to Tom's
@@ -40,7 +41,8 @@ Next, in order:
 
 1. the rest of the listeners list (below): `stand_down`,
    `build/try-node.sh`, the README and `LLMS.yaml` corrections, the classical
-   certificate settings when Dannan carries `aa420c14`;
+   certificate settings when a Dannan release carries `a3922312` (it was
+   `aa420c14` before Dannan's history moved; on its develop, untagged);
 2. later on the admin API: the real credential check (Dannan 0.16.0), the
    dashboard's `PathItem.version`, `set-tenant` gaining hosts, bounds,
    durability and index.
