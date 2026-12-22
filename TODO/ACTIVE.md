@@ -12,13 +12,14 @@ Tom, directly (2026-12-13): carry on autonomously, commit and push as
 required, ask interactively. Resumed 2026-12-22 (Tom: "Resume all"); no
 sibling released since 2026-12-14 (Dannan 0.15.0, Dagda 0.8.6, tir-admin-ui
 0.1.7). The last handoff is at the top of `COMPLETED.md`. `develop` (`4ebaf0b`) waits for
-Dagda 0.9.0 before the merge (Tom: "Wait for Dagda"). `feature/single-page-app`
+the Dagda release that carries `RegisterOptions::majority` before the merge
+(Tom: "Wait for Dagda"). `feature/single-page-app`
 (`e876408`) and `feature/listeners` are pushed to both remotes; nothing is
 local only, and no cluster claim is held. The history was moved to Tom's
 address on 2026-12-14 (`COMPLETED.md`).
 
 Uploads write content at the tenant's durability, `durable` by default and
-never below `replicated`; only the names registers wait for Dagda 0.9.0's
+never below `replicated`; only the names registers wait for Dagda's
 majority.
 
 **Now, on `feature/listeners`.** It builds only against the dev prefix
@@ -37,26 +38,14 @@ On Dagda develop `37e5d90f`, the full suite is 385 of 385, the five cut-off
 cases among them, and the dashboard is on `tir-admin-ui` 0.1.7, vitest 28 of
 28.
 
-**In hand (2026-12-22), uncommitted, not yet built:** the stand-down
-(Decisions, 2026-12-22). Written: tests first, in
-`aonbharr/test/node_stand_down_test.cpp` (new, to be added to
-`aonbharr/test/CMakeLists.txt`), and new cases in
-`names_tenant_holding_test.cpp` and `names_tenant_witness_test.cpp`; code in
-`aonbharr/node/stand_down.{h,cpp}` (new, to be added to
-`aonbharr/CMakeLists.txt`), `TenantHolding::departed` with the format at 3,
-`disagreement` naming the members that have not stood a member down, and the
-witness not asking departed members. Left: the setting `stand_down.member`
-(`--stand-down-member`, in `node/settings`, with its `NodeSettings` case),
-`spec.commands["stand-down"]` in `tools/aonbharrd.cpp` (leaves the word under
-`cluster.state`/`stand-down.d`, as `set-tenant` does), and the root taking it up
-on a worker at start and on reload, then the README's command section and
-LLMS.yaml's interface. Then the build and the red-then-green run on jupiter
-under a claim, and the push with `400015b` and `be18bb9`.
+**Done (2026-12-22, `78f90be`):** the stand-down (Decisions, 2026-12-22),
+red then green on jupiter; the suite is 399 of 399 (`COMPLETED.md`). The dev
+prefix is on jupiter and now also on saturn (`/home/tom/aonbharr/build-dev/prefix`,
+the same Dannan 0.15.0 debs and Dagda `37e5d90f`).
 
 Next, in order:
 
-1. the rest of the listeners list (below): `stand_down`,
-   `build/try-node.sh`, the README and `LLMS.yaml` corrections, the classical
+1. the rest of the listeners list (below): `build/try-node.sh`, the README and `LLMS.yaml` corrections, the classical
    certificate settings when a Dannan release carries `a3922312` (it was
    `aa420c14` before Dannan's history moved; on its develop, untagged);
 2. later on the admin API: the real credential check (Dannan 0.16.0), the
@@ -123,15 +112,18 @@ Waiting on Dagda, in its order (no dates; it reports each step):
    `NamesTenantIntakeOfThree.AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`;
    then they run once, with the cut-off witness case (the evidence tree
    restored first, as above). Also the stuck change lease above;
-4. `RegisterOptions::majority`, in 0.9.0 (Decisions);
-5. G10, ordered reads over a space's values, after 0.9.0;
-6. the rest of 0.9.0 (wrap/2, DurableStore v2, the v20 layout prepare, the
-   remaining post-quantum work). The prepare brings
+4. `RegisterOptions::majority` (Decisions) and the key bound lift, each in
+   whichever Dagda release its branch merges in (the coordinator says when);
+5. G10, ordered reads over a space's values, after those;
+6. Dagda 0.9.0 (DurableStore, wrap/2, post-quantum stage 1, owed-alone; on
+   Dannan 0.15.0; one-way, as wrap/2 has no wrap/1 path and a node on 0.8.x
+   cannot read what it wraps, so the move stops the whole cluster) and 0.10.0
+   (the v20 layout, post-quantum stages 2 to 4; a second one-way move). The v20 prepare brings
    `register_migration_consumer(name)` and `migration_done(name)`; the
    namespace and tenant spaces are ours, and what it asks of us comes with
    its design, before it lands.
 
-Then: the pin to Dagda 0.9.0 on Dannan 0.15.0, fixing only what it breaks;
+Then: the pin to the Dagda release on Dannan 0.15.0 that carries majority, fixing only what it breaks;
 the full gate (release and one `-fsigned-char` run), `ci.sh check`,
 `LLMS.yaml` rationalised; the merge into `develop`, merged branches removed
 from both remotes (`/Users/tom/devroot/lir-develop-cluster/build/branches-order.md`);
@@ -148,9 +140,6 @@ test of a missing operations certificate; `http.header_bytes` and
 `http.header_line_bytes` to `Files` and `Uploads` (`1aa1de0`). Left, in
 order:
 
-- `stand_down`, the operator's command for a dead member (Decisions,
-  2026-12-22): `aonbharrd stand-down <node>`, the intake asking only voting
-  members, the votes in the roster digest;
 - `build/try-node.sh <aonbharrd> <scratch directory>` drives one member with
   `curl`; the README and `LLMS.yaml` (the post-quantum line, "no listener
   serves files", "not used yet", "does not start yet") are corrected by it;
@@ -166,8 +155,16 @@ multipart takes an Entropy in `ServerOptions`; D2 `evaluate(request,
 current, now)` with optional validators; D3 `ServeOptions::always` is an
 `http::AnswerFields`); wire 4 registers message types by name as 64-bit
 ids, withdrawing our numbered blocks (288-303, 864-895), and 0.16.0 is a
-whole-cluster restart; Dagda 0.9.0 is one-way and on Dannan 0.16.0; the
+whole-cluster restart; Dagda's versions moved later that day (below); the
 package's unit wants and is after `time-sync.target`.
+
+Dagda's versions, by Tom's choices of 2026-12-22 (the coordinator): 0.9.0
+is DurableStore on Dannan 0.15.0, with wrap/2, post-quantum stage 1 and
+owed-alone, and one-way: a node on 0.8.x cannot read what 0.9.0 wraps, so the
+move stops the whole cluster and cannot be undone (Dagda's correction, the
+same day). The v20 layout and post-quantum stages 2 to 4 are 0.10.0, a second
+one-way move. The key bound lift and `RegisterOptions::majority`
+land in whichever release their branches merge in.
 
 Dannan register forwarding is on its develop at `b5ea978a`, untagged, for
 0.16.0 (the coordinator, 2026-12-14): `Registers::apply(RegisterOp)` forwards
@@ -257,7 +254,7 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
 | Owner | Items | Waits on |
 |---|---|---|
 | Dannan | D14 in 0.16.0 (the coordinator, 2026-12-11); D11, D3, D2, D1, D5, D7, D4, D6, D10, D9, then D8 (nghttp2, approved), in that order; D12 beside D1 to D3, subject to Tom's word there; D13 (a record of each exchange) recorded behind the D-list, subject to Tom's word there | 0.15.0 (crypto ports), first in the cluster queue. 0.16.0 does packaging first, then the D-list in order, each with a design note first (Dannan, 2026-12-07). D11 (a MemoryOwner range beside Dagda's 257-271 and Ilmarinen's from 272, and message types from 512) rides in 0.15.0 if ready, otherwise 0.16.0. D6 covers the pull-through's streamed client. D3: a read answers `contract::Outcome<Bytes>`, empty piece the end; FileSource over `storage::FileSystem`. D4 after the Suite feeds listeners; D9 proof first. Takes the RFC 9110 tables as D1-D3 acceptance cases. |
-| Dagda | The staged hold's shape (G7), a typed reason for an unfinished commit (G8) and a commit that waits for a number of holders (G9, which P3.3 waits on; Dagda puts it to Tom with 0.8.4's report), none with a release yet; G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); sanitized `libdagda-asan-dev` and `libdagda-tsan-dev` (`/opt/dagda/{asan,tsan}`, arm64) with Dagda's first release on Dannan 0.16.0, which carries Dannan's sanitized debs (Dagda, 2026-12-07) | The G items come after 0.9.0, the v20 cut, retirement, the lease secret and 0.11.0 (the durable AcceptorStore); their release number is set when cut, and Dagda says then (Dagda, 2026-12-07). |
+| Dagda | The staged hold's shape (G7), a typed reason for an unfinished commit (G8) and a commit that waits for a number of holders (G9, which P3.3 waits on; Dagda puts it to Tom with 0.8.4's report), none with a release yet; G6 first, then G1+G2 (design to Tom), G5, G3 (contract change to Tom); sanitized `libdagda-asan-dev` and `libdagda-tsan-dev` (`/opt/dagda/{asan,tsan}`, arm64) with Dagda's first release on Dannan 0.16.0, which carries Dannan's sanitized debs (Dagda, 2026-12-07) | The G items come after 0.9.0, the v20 cut (now 0.10.0), retirement, the lease secret and 0.11.0 (the durable AcceptorStore); their release number is set when cut, and Dagda says then (Dagda, 2026-12-07). |
 | Manannan | M1 (design first), then M3, then M2 (Tom's order, relayed 2026-12-07) | 0.6.0 (P0). Proving M3 by a real certificate needs a delegated test zone and Tom's go. |
 | Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 is out, in `lugh-dev` 0.8.0 (Dannan 0.14.1 only); `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
 | Macha | Range parser and extent cutting move down | Its first minor after D1, D7 or G1 is tagged. |
@@ -266,10 +263,10 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
 ## Decisions
 
 - **A stood-down member is not asked, and the rosters must agree on it**
-  (Tom, 2026-12-22). `aonbharrd stand-down <node>` is Dannan 0.15.0's
-  `Context::stand_down`, run on each live member. A tenant add or change
-  asks only the members that vote, and each member's votes go into the
-  roster digest the members compare, so a change is refused, naming the
+  (Tom, 2026-12-22). `aonbharrd stand-down` is Dannan 0.15.0's
+  `Nodes::stand_down`, run on each live member. A tenant add or change
+  asks only the members that vote, and the members each has stood down go
+  into the holding the members compare (format 3), so a change is refused, naming the
   members that have not stood the dead one down, until every live member
   has. A member that returns votes again and is asked again. Why: one dead
   machine otherwise blocks every tenant change until it returns, and a
@@ -311,7 +308,7 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
   bounded stretch per request, a page short or empty with `next` still
   given.
 - **Every write acknowledged to a client waits for a majority** (the
-  coordinator, 2026-12-14, on Dagda's finding): Dagda 0.9.0's
+  coordinator, 2026-12-14, on Dagda's finding): Dagda's
   `RegisterOptions::majority` on the names tree and the tenant registers;
   a commit short of it is not acknowledged.
 - **The header-line bound is one setting, applied where we store or key**
@@ -334,8 +331,8 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
   functionality that isn't there, they hold. If they can build on 0.15.0,
   they should, now."): the browser fallbacks (the dual listener, dannan-ca
   certificates), the admin kit's real credential check and D14 wait for
-  Dannan 0.16.0; 0.1.0 releases on Dannan 0.15.0 with the rest, once Dagda
-  0.9.0 is out (later than first planned: its scope grew).
+  Dannan 0.16.0; 0.1.0 releases on Dannan 0.15.0 with the rest, once the Dagda
+  release carrying majority is out.
 - **A release only for new functionality or a need** (Tom, through the
   coordinator, 2026-12-13): "there should only ever be a release if we have
   new functionality or something needs it." Fixes alone wait for the next

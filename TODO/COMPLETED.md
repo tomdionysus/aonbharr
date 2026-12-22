@@ -2,6 +2,25 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-22: the stand-down
+
+Tom's ruling of the day ("Skip it, roster checked"): `aonbharrd stand-down
+--stand-down-member <id>` leaves the word under `cluster.state`/`stand-down.d`;
+the daemon takes it up on a worker at start and on reload through Dannan's
+`Nodes::stand_down` and says what came of it. The witness asks only voting
+members; `TenantHolding` is format 3 and carries each node's stood-down
+members, so a change is refused, naming the members still to tell, until
+every live member has; a member that returns is asked again. README ("A
+member that has gone") and `LLMS.yaml` carry the command (`78f90be`).
+
+Gates, once each: red on the old behaviour put back behind the new
+interfaces, 12 of 14 new cases failing (saturn); the two that hold for the old
+code each failed against a deliberate break of the new code
+(`NothingLeftIsNothingSaid`, `AMemberBackFromStandingDownIsAskedAgain`, which
+now also asks while the member is gone); green, the 14 new cases, then the
+suite 399 of 399 (jupiter); `ci.sh check` 0. On the way: jupiter was down from
+17:38Z to about 17:45Z, and the dev prefix was rebuilt on saturn the same way.
+
 ## 2026-12-14: handoff (session paused by Tom)
 
 State: `feature/listeners` pushed to both remotes; the working tree is
