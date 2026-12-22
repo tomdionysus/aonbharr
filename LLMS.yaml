@@ -66,8 +66,8 @@ project:
         A file is at most one store extent, 16 MiB, and is sent whole. Ranges,
         conditional requests and larger files are not built.
       - >-
-        Between nodes it is not post-quantum yet. That protocol is the Dannan
-        release's it is built on, whose key exchange is X25519 alone.
+        Between nodes it speaks the protocol of the Dannan release it is
+        built on, whose session keys come from X25519MLKEM768.
 
 stack:
   name: The Tir stack

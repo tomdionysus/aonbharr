@@ -43,6 +43,14 @@ red then green on jupiter; the suite is 399 of 399 (`COMPLETED.md`). The dev
 prefix is on jupiter and now also on saturn (`/home/tom/aonbharr/build-dev/prefix`,
 the same Dannan 0.15.0 debs and Dagda `37e5d90f`).
 
+**In hand:** `build/try-node.sh` (it now also asks a range, an
+`If-None-Match` and a missing path), queued for one core on jupiter, where the
+binary is built. From its output: correct the README's Status and listener
+lines and `LLMS.yaml`'s constraints (ranges, conditional requests and file
+size; "does not start yet" under RFC 9112 and 9111; the curl line under
+verification). Done ahead of it: `LLMS.yaml` says traffic between nodes is
+X25519MLKEM768, as Dannan 0.15.0's notes say.
+
 Next, in order:
 
 1. the rest of the listeners list (below): `build/try-node.sh`, the README and `LLMS.yaml` corrections, the classical
