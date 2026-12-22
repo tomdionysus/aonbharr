@@ -194,8 +194,8 @@ standards:
     url: https://www.rfc-editor.org/rfc/rfc9112
     relationship: implements
     conformance: >-
-      Through Dannan, which parses the messages. In a part aonbharrd does not
-      start yet, an upload is taken with a Content-Length or sent in chunks.
+      Through Dannan, which parses the messages. An upload is taken with a
+      Content-Length or sent in chunks.
   - name: HTTP Caching
     title: HTTP Caching
     publisher: IETF
@@ -203,8 +203,7 @@ standards:
     url: https://www.rfc-editor.org/rfc/rfc9111
     relationship: implements
     conformance: >-
-      Partial, and in a part aonbharrd does not start yet. Cache-Control is sent
-      with a file, and read on an upload for no-store, no-cache, immutable and
+      Partial. Cache-Control is sent with a file, and read on an upload for no-store, no-cache, immutable and
       max-age; any other directive is refused. Nothing is cached yet.
   - name: Digest Fields
     title: Digest Fields
