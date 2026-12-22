@@ -1,6 +1,6 @@
 # Aonbharr - Active Work
 
-Last updated: 2026-12-14. `COMPLETED.md` is the record. The history was
+Last updated: 2026-12-22. `COMPLETED.md` is the record. The history was
 rewritten on 2026-12-14 to Tom's address (`COMPLETED.md`); commit ids here
 are the new ones, and `build/before-author-fix.bundle` keeps the old. The specification
 is [`2026-12-06-spec.md`](2026-12-06-spec.md); the asks of the other
@@ -132,8 +132,9 @@ test of a missing operations certificate; `http.header_bytes` and
 `http.header_line_bytes` to `Files` and `Uploads` (`1aa1de0`). Left, in
 order:
 
-- `stand_down`, the operator's
-  command for a dead member, showing which members have not done it;
+- `stand_down`, the operator's command for a dead member (Decisions,
+  2026-12-22): `aonbharrd stand-down <node>`, the intake asking only voting
+  members, the votes in the roster digest;
 - `build/try-node.sh <aonbharrd> <scratch directory>` drives one member with
   `curl`; the README and `LLMS.yaml` (the post-quantum line, "no listener
   serves files", "not used yet", "does not start yet") are corrected by it;
@@ -142,6 +143,15 @@ order:
   carries them.
 
 `feature/single-page-app` is merged in again whenever it moves.
+
+From the coordinator on resuming (2026-12-22; Tom lifted the stop, tags and
+releases still wait for his yes): Dannan 0.16.0 changes the bindings (D1
+multipart takes an Entropy in `ServerOptions`; D2 `evaluate(request,
+current, now)` with optional validators; D3 `ServeOptions::always` is an
+`http::AnswerFields`); wire 4 registers message types by name as 64-bit
+ids, withdrawing our numbered blocks (288-303, 864-895), and 0.16.0 is a
+whole-cluster restart; Dagda 0.9.0 is one-way and on Dannan 0.16.0; the
+package's unit wants and is after `time-sync.target`.
 
 Dannan register forwarding is on its develop at `b5ea978a`, untagged, for
 0.16.0 (the coordinator, 2026-12-14): `Registers::apply(RegisterOp)` forwards
@@ -238,6 +248,16 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+- **A stood-down member is not asked, and the rosters must agree on it**
+  (Tom, 2026-12-22). `aonbharrd stand-down <node>` is Dannan 0.15.0's
+  `Context::stand_down`, run on each live member. A tenant add or change
+  asks only the members that vote, and each member's votes go into the
+  roster digest the members compare, so a change is refused, naming the
+  members that have not stood the dead one down, until every live member
+  has. A member that returns votes again and is asked again. Why: one dead
+  machine otherwise blocks every tenant change until it returns, and a
+  member that still counts it would ask a different set.
 
 - **The cluster list takes `cursor` and `limit`** (2026-12-14): the
   contract's lists page with them and the shared Overview asks
