@@ -2,6 +2,27 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-22: one member driven with curl
+
+`build/try-node.sh` ran one aonbharrd member on jupiter (Dannan 0.15.0,
+Dagda develop `37e5d90f`) and drove it with curl. Its first runs found two
+faults in the composition root, which no suite case reaches:
+
+- `dagda::NodeOptions`'s required `wall`, `files` and `store_files` were never
+  set; Dagda refused to make the node ("a node needs a wall clock"). The root
+  now hands it the wall clock, the disk and a `PosixLocalStoreFiles`.
+- The reload step, added with the stand-down (`78f90be`), captured the start
+  step's `stand_downs` path by reference; a SIGHUP read it after it was gone
+  and the process aborted with `std::bad_alloc` (red). Captured by value, the
+  reload reads both certificates again and the member stops cleanly (green).
+
+Then, on the mended build: ready in 2 s, PUT of 300000 bytes 201, PUT without
+the key 401, GET 200 with the same bytes, HEAD with an ETag, 404 for a missing
+path, `/health` 404 on the files listener, X25519 alone and TLS 1.2 refused.
+A range and `If-None-Match` answer 200 with the whole body: not built, as the
+README says. `ci.sh check` 0. `LLMS.yaml`'s RFC 9112 and 9111 lines no
+longer say a part does not start.
+
 ## 2026-12-22: the stand-down
 
 Tom's ruling of the day ("Skip it, roster checked"): `aonbharrd stand-down

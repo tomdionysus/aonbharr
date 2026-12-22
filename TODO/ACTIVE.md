@@ -14,9 +14,8 @@ sibling released since 2026-12-14 (Dannan 0.15.0, Dagda 0.8.6, tir-admin-ui
 0.1.7). The last handoff is at the top of `COMPLETED.md`. `develop` (`4ebaf0b`) waits for
 the Dagda release that carries `RegisterOptions::majority` before the merge
 (Tom: "Wait for Dagda"). `feature/single-page-app`
-(`e876408`) and `feature/listeners` are pushed to both remotes; nothing is
-local only, and no cluster claim is held. The history was moved to Tom's
-address on 2026-12-14 (`COMPLETED.md`).
+(`e876408`) and `feature/listeners` are pushed to both remotes; no cluster claim is
+held.
 
 Uploads write content at the tenant's durability, `durable` by default and
 never below `replicated`; only the names registers wait for Dagda's
@@ -43,17 +42,18 @@ red then green on jupiter; the suite is 399 of 399 (`COMPLETED.md`). The dev
 prefix is on jupiter and now also on saturn (`/home/tom/aonbharr/build-dev/prefix`,
 the same Dannan 0.15.0 debs and Dagda `37e5d90f`).
 
-**In hand:** `build/try-node.sh` (it now also asks a range, an
-`If-None-Match` and a missing path), queued for one core on jupiter, where the
-binary is built. From its output: correct the README's Status and listener
-lines and `LLMS.yaml`'s constraints (ranges, conditional requests and file
-size; "does not start yet" under RFC 9112 and 9111; the curl line under
-verification). Done ahead of it: `LLMS.yaml` says traffic between nodes is
+**Done (2026-12-22):** one member on jupiter, driven with curl
+(`build/try-node.sh`), serves: ready, a 300000-byte PUT 201, 401 without the
+key, the same bytes back with an ETag, 404 for a missing path, X25519 alone
+and TLS 1.2 refused, a SIGHUP reload, a clean stop. Ranges and conditional
+requests answer 200 whole, as the README says (not built). The run found two
+faults in the root, mended (`COMPLETED.md`). `LLMS.yaml` no longer says the
+upload and caching parts do not start, and says traffic between nodes is
 X25519MLKEM768, as Dannan 0.15.0's notes say.
 
 Next, in order:
 
-1. the rest of the listeners list (below): `build/try-node.sh`, the README and `LLMS.yaml` corrections, the classical
+1. the rest of the listeners list (below): the classical
    certificate settings when a Dannan release carries `a3922312` (it was
    `aa420c14` before Dannan's history moved; on its develop, untagged);
 2. later on the admin API: the real credential check (Dannan 0.16.0), the
