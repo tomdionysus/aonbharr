@@ -161,6 +161,8 @@ void add_settings(config::Reader& reader) {
   reader.settings.push_back(
       {"tenants.bytes", Kind::value, "--tenants-bytes", "AONBHARR_TENANTS_BYTES", "the most bytes the tenants' records hold, keys included (default 256 MiB)"});
   reader.settings.push_back({"tenant.id", Kind::value, "--tenant-id", "AONBHARR_TENANT_ID", "add-tenant, set-tenant: the tenant's id"});
+  reader.settings.push_back(
+      {"stand_down.member", Kind::value, "--stand-down-member", "AONBHARR_STAND_DOWN_MEMBER", "stand-down: the node id of the member that has gone"});
   reader.settings.push_back({"tenant.hosts", Kind::list, "--tenant-hosts", "AONBHARR_TENANT_HOSTS", "add-tenant: the host names it answers"});
   reader.settings.push_back({"tenant.entries_max", Kind::value, "--tenant-entries-max", "AONBHARR_TENANT_ENTRIES_MAX", "add-tenant: the most paths it holds"});
   reader.settings.push_back(
@@ -312,6 +314,14 @@ AskedChange tenant_change(const config::Settings& settings) {
   out.change = shared_fields(settings);
   if (names::changed_fields(out.change).empty()) throw config::ConfigError("set-tenant is given nothing to change: name a setting, empty to clear it");
   return out;
+}
+
+dannan::identity::NodeId stand_down_member(const config::Settings& settings) {
+  const auto text = settings.text("stand_down.member");
+  if (!text) throw config::ConfigError("stand_down.member is required: the node id of the member that has gone");
+  const auto member = dannan::identity::NodeId::parse(*text);
+  if (!member) throw settings.refuse("stand_down.member", "a node id, as the node's status names it");
+  return *member;
 }
 
 }  // namespace aonbharr::node

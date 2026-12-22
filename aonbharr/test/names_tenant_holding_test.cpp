@@ -7,6 +7,8 @@
 
 // The question a tenant's change puts to every member, and the answer (names/tenant_holding.h): one
 // encoding each, refused when it is anything else, and a roster's digest that tells two rosters apart.
+// Each answer names the members its node has stood down, so that members that do not agree on it are
+// named with what to do (Tom, 2026-12-22).
 // A member that has not caught up names the peers it lags and those it did not hear from, in Dagda's
 // meanings (dagda::CaughtUp): behind is a holder alive and ahead, unheard one that did not answer.
 
@@ -58,6 +60,29 @@ TenantHolding lagging() {
   out.lags = {node(2), node(3)};
   out.unheard = {node(1)};
   return out;
+}
+
+TEST(NamesTenantHolding, AnAnswerNamesTheMembersStoodDown) {
+  auto given = holding();
+  given.departed = {node(3), node(4)};
+  EXPECT_EQ(decode_tenant_holding(encode(given)), given);
+  given.current = false;
+  given.held.reset();
+  given.lags = {node(2)};
+  EXPECT_EQ(decode_tenant_holding(encode(given)), given);
+}
+
+// The stood-down set is last: a count and the ids, ascending, each once.
+TEST(NamesTenantHolding, AMemberStoodDownTwiceOrOutOfOrderIsRefused) {
+  auto given = holding();
+  given.departed = {node(3), node(4)};
+  auto swapped = encode(given);
+  const auto end = swapped.end();
+  std::swap_ranges(end - 32, end - 16, end - 16);
+  EXPECT_THROW((void)decode_tenant_holding(swapped), BadTenant);
+  auto twice = encode(given);
+  std::copy(twice.end() - 32, twice.end() - 16, twice.end() - 16);
+  EXPECT_THROW((void)decode_tenant_holding(twice), BadTenant);
 }
 
 TEST(NamesTenantHolding, AMemberBehindSaysWhomItLagsAndWhomItDidNotHear) {
@@ -183,6 +208,28 @@ TEST(NamesTenantHolding, AMemberThatDoesNotAgreeIsNamed) {
   answers = agreed;
   answers.peers[node(3)].held.reset();
   expect_named(answers, "another record");
+}
+
+// A member stood down on some members and not on others: each asks a different set, so nothing is
+// made until every live member has stood it down, or it is back. The ones that have not are named.
+TEST(NamesTenantHolding, MembersThatDoNotAgreeOnWhoIsStoodDownAreNamed) {
+  TenantAnswers answers{holding(), {{node(2), holding()}, {node(4), holding()}}, {}};
+  answers.own.departed = {node(3)};
+  answers.peers[node(4)].departed = {node(3)};
+  EXPECT_EQ(disagreement(answers), name(3) + " is stood down on this node and " + name(4) + ", and not on " + name(2) +
+                                       ": stand it down there too (aonbharrd stand-down), or bring it back");
+
+  answers.own.departed.clear();
+  answers.peers[node(4)].departed.clear();
+  answers.peers[node(2)].departed = {node(3)};
+  answers.silent[node(3)] = "no route";  // asked here, since it is not stood down here
+  EXPECT_EQ(disagreement(answers), name(3) + " is stood down on " + name(2) + ", and not on this node and " + name(4) +
+                                       ": stand it down there too (aonbharrd stand-down), or bring it back");
+
+  answers.silent.clear();
+  answers.peers[node(2)].departed.clear();
+  answers.own.departed = answers.peers[node(2)].departed = answers.peers[node(4)].departed = {node(3)};
+  EXPECT_EQ(disagreement(answers), "") << "all have stood it down";
 }
 
 TEST(NamesTenantHolding, ANodeThatIsBehindSaysSoOfItself) {

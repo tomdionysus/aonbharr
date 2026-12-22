@@ -479,5 +479,16 @@ TEST(NodeSettings, AChangeThatCannotBeUsedIsRefusedByKey) {
   EXPECT_THROW((void)tenant_change(read({"--tenant-id", "../acme", "--tenant-fallback", "/index.html"})), config::ConfigError);
 }
 
+// stand-down names one member by its node id, and nothing else.
+TEST(NodeSettings, AStandDownNamesOneMember) {
+  dannan::identity::NodeId member;
+  member.bytes[15] = 3;
+  const auto text = dannan::identity::to_string(member);
+  EXPECT_EQ(stand_down_member(read({"--stand-down-member", text})), member);
+  EXPECT_THROW((void)stand_down_member(read({})), config::ConfigError);
+  EXPECT_THROW((void)stand_down_member(read({"--stand-down-member", "../" + text})), config::ConfigError);
+  EXPECT_THROW((void)stand_down_member(read({"--stand-down-member", "not a node"})), config::ConfigError);
+}
+
 }  // namespace
 }  // namespace aonbharr::node

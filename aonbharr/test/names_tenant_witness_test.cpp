@@ -8,7 +8,8 @@
 // Every member of the agreed roster is asked what it holds of a tenant's record
 // (names/tenant_witness.h), over simulated nodes: each answers for itself and no older than the
 // question; one that does not answer is named; rosters that differ are told apart; and nobody outside
-// the agreed roster is answered.
+// the agreed roster is answered. A member stood down is not asked, members that do not agree on it are
+// named, and one that comes back is asked again (Tom, 2026-12-22).
 
 #include <gtest/gtest.h>
 
@@ -83,6 +84,18 @@ class NamesTenantWitness : public ::testing::Test {
     EXPECT_TRUE(got);
     return got.value_or(TenantAsked{});
   }
+  // A stand-down is refused while the member was heard within dead_after; its outcome once that is past.
+  dannan::membership::StandDown::Outcome stand_down(size_t on, size_t member) {
+    using Outcome = dannan::membership::StandDown::Outcome;
+    Outcome outcome = Outcome::reachable;
+    EXPECT_TRUE(until(
+        [&] {
+          outcome = nodes.node(on).context().nodes().stand_down(nodes.id(member)).outcome;
+          return outcome != Outcome::reachable;
+        },
+        seconds(300)));
+    return outcome;
+  }
   void write(size_t on, const std::string& value) {
     const auto space = stores.api(on).heads().id_of(tenants_space);
     const auto done = call<dagda::RegisterEvidence>([&](auto executor, auto ended) {
@@ -150,6 +163,47 @@ TEST_F(NamesTenantWitness, ANodeCutOffNamesThePeersItDidNotHear) {
   EXPECT_FALSE(asked.answers.own.current);
   EXPECT_EQ(asked.answers.own.unheard, (std::set<dannan::identity::NodeId>{nodes.id(0), nodes.id(1)})) << disagreement(asked.answers);
   EXPECT_TRUE(asked.answers.own.lags.empty());
+}
+
+TEST_F(NamesTenantWitness, AMemberStoodDownEverywhereIsNotAsked) {
+  nodes.network().partition({{0, 1}, {2}});
+  EXPECT_EQ(stand_down(0, 2), dannan::membership::StandDown::Outcome::stood_down);
+  EXPECT_EQ(stand_down(1, 2), dannan::membership::StandDown::Outcome::stood_down);
+  const auto asked = ask(0);
+  EXPECT_EQ(asked.answers.silent.size(), 0u) << disagreement(asked.answers);
+  EXPECT_EQ(asked.answers.peers.size(), 1u);
+  EXPECT_EQ(asked.answers.own.departed, (std::set<dannan::identity::NodeId>{nodes.id(2)}));
+  EXPECT_EQ(disagreement(asked.answers), "");
+}
+
+TEST_F(NamesTenantWitness, AMemberStoodDownOnlyHereNamesThoseThatHaveNot) {
+  nodes.network().partition({{0, 1}, {2}});
+  EXPECT_EQ(stand_down(0, 2), dannan::membership::StandDown::Outcome::stood_down);
+  const auto here = disagreement(ask(0).answers);
+  EXPECT_NE(here.find("stand-down"), std::string::npos) << here;
+  EXPECT_NE(here.find("and not on " + dannan::identity::to_string(nodes.id(1))), std::string::npos) << here;
+  // Asked from the member that has not, the same: not that the stood-down member is silent.
+  const auto there = disagreement(ask(1).answers);
+  EXPECT_NE(there.find("and not on this node"), std::string::npos) << there;
+}
+
+TEST_F(NamesTenantWitness, AMemberBackFromStandingDownIsAskedAgain) {
+  nodes.network().partition({{0, 1}, {2}});
+  EXPECT_EQ(stand_down(0, 2), dannan::membership::StandDown::Outcome::stood_down);
+  EXPECT_EQ(stand_down(1, 2), dannan::membership::StandDown::Outcome::stood_down);
+  // Asked while it is stood down, so that a skip that outlives the standing down is seen.
+  const auto while_gone = ask(0);
+  EXPECT_EQ(while_gone.answers.peers.size(), 1u) << disagreement(while_gone.answers);
+  EXPECT_EQ(while_gone.answers.peers.count(nodes.id(2)), 0u);
+  nodes.network().heal();
+  ASSERT_TRUE(until(
+      [&] {
+        return acquainted() && nodes.node(0).context().nodes().partition().departed.empty() && nodes.node(1).context().nodes().partition().departed.empty();
+      },
+      seconds(120)));
+  const auto asked = ask(0);
+  EXPECT_EQ(asked.answers.peers.size(), 2u) << disagreement(asked.answers);
+  EXPECT_TRUE(asked.answers.own.departed.empty());
 }
 
 TEST_F(NamesTenantWitness, AWitnessThatHasStoppedIsSilent) {

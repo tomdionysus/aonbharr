@@ -13,7 +13,8 @@
 //
 // A node asked catches up with its own peers first, so its answer is never older than the question.
 // It answers nobody outside its agreed roster, and reads only. A member that the roster has dropped,
-// that fails or that does not answer in time is silent, and named with the reason.
+// that fails or that does not answer in time is silent, and named with the reason. A member that is
+// departed, stood down by the operator (node/stand_down.h) or gone by its own word, is not asked.
 
 #include <boost/asio/any_io_executor.hpp>
 #include <chrono>

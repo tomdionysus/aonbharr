@@ -55,9 +55,22 @@ Look behind_look(const dagda::CaughtUp& with) {
   return out;
 }
 
-TenantHolding holding(const Look& look, const std::set<NodeId>& members) {
+// The agreed roster, and those of it that are departed: stood down, or gone by their own word.
+struct Standing {
+  std::set<NodeId> members;
+  std::set<NodeId> departed;
+};
+
+Standing standing_of(const dannan::Nodes& nodes) {
+  Standing out{nodes.members(), {}};
+  for (const auto& id : nodes.partition().departed) out.departed.insert(id);
+  return out;
+}
+
+TenantHolding holding(const Look& look, const Standing& standing) {
   TenantHolding out;
-  out.roster = roster_digest(members);
+  out.roster = roster_digest(standing.members);
+  out.departed = standing.departed;
   out.current = look.current;
   out.lags = look.lags;
   out.unheard = look.unheard;
@@ -149,7 +162,7 @@ struct TenantWitness::Core : std::enable_shared_from_this<Core> {
         const auto standing = weak.lock();
         if (!standing) return;
         if (!look.failed.empty()) return given->fail(503, "no_look", look.failed);
-        (*given)({net::message::ok, encode(holding(look, standing->nodes.members())), {}});
+        (*given)({net::message::ok, encode(holding(look, standing_of(standing->nodes))), {}});
       });
     });
     return net::Handled::deferred();
@@ -157,7 +170,11 @@ struct TenantWitness::Core : std::enable_shared_from_this<Core> {
 
   void ask(const std::string& tenant, asio::any_io_executor executor, Done done) {
     const auto question = encode_tenant_question(tenant);
-    const auto members = nodes.members();
+    // A departed member is not asked: it cannot answer, and the operator has said it is gone.
+    const auto standing = standing_of(nodes);
+    std::set<NodeId> members;
+    for (const auto& id : standing.members)
+      if (!standing.departed.contains(id)) members.insert(id);
     const auto self = nodes.self().id;
     std::map<NodeId, dannan::membership::NodeRecord> active;
     for (auto& record : nodes.active()) active.emplace(record.id, std::move(record));
@@ -165,9 +182,9 @@ struct TenantWitness::Core : std::enable_shared_from_this<Core> {
     asking->executor = std::move(executor);
     asking->done = std::move(done);
     asking->waiting = members.size() + (members.contains(self) ? 0 : 1);
-    look(tenant, [asking, members](Look own) {
+    look(tenant, [asking, standing](Look own) {
       asking->asked.failed = own.failed;
-      asking->asked.answers.own = holding(own, members);
+      asking->asked.answers.own = holding(own, standing);
       asking->asked.record = std::move(own.record);
       asking->one_in();
     });

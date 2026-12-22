@@ -97,7 +97,7 @@ integration:
     name: Run a node
     description: Build aonbharrd from source and join it to a cluster. It serves the files put there through its upload API.
     use_when: You are developing or trying out Aonbharr. Nothing is packaged yet.
-    interfaces: [aonbharrd settings, aonbharrd add-tenant, aonbharrd set-tenant]
+    interfaces: [aonbharrd settings, aonbharrd add-tenant, aonbharrd set-tenant, aonbharrd stand-down]
     entry_point: tools/aonbharrd.cpp
     documentation: README.md
     requirements:
@@ -142,6 +142,18 @@ interfaces:
       headers, and other response headers by name, less those HTTP answers
       for. Only what is named changes. The daemon makes the change
       when it reloads or starts.
+    specification:
+      path: README.md
+      authority: reference
+  - name: aonbharrd stand-down
+    kind: command-line
+    direction: provides
+    description: >-
+      Tells a member that another, dead for now, has gone: it stays in the
+      cluster without its vote, and tenants are added and changed without it.
+      Given on every live member; until all have it, a change is refused
+      naming those that have not. The daemon takes it up when it reloads or
+      starts. A member that comes back votes again.
     specification:
       path: README.md
       authority: reference
@@ -256,7 +268,7 @@ components:
   - name: Daemon
     description: The program, and the one place its parts are made and joined.
     path: tools/aonbharrd.cpp
-    interfaces: [aonbharrd settings, aonbharrd add-tenant, aonbharrd set-tenant, Dannan node API]
+    interfaces: [aonbharrd settings, aonbharrd add-tenant, aonbharrd set-tenant, aonbharrd stand-down, Dannan node API]
   - name: Names
     description: Tenants, their host names, and the paths that name files.
     path: aonbharr/names/

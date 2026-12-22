@@ -194,6 +194,23 @@ Make one change at a time. Two made at once on two members are made one after
 the other, but a member that stands still for more than ten minutes in the
 middle of a change can undo one made meanwhile.
 
+## A member that has gone
+
+A machine that has died does not answer, so no tenant can be added or changed
+until it is back. If it will not be back for a while, tell every live member
+that it has gone:
+
+```sh
+aonbharrd stand-down --cluster-state <the node's state directory> --stand-down-member <its node id>
+```
+
+Run it as the daemon's user, on each live member, then send each daemon
+`SIGHUP`. The member stays in the cluster without its vote, and tenants are
+added and changed without it. Until every live member has been told, a change
+is refused, and the journal names the members still to tell. A member heard
+from recently is not stood down: one that is up leaves by draining. When the
+machine comes back it votes again, and changes wait for it once more.
+
 A member counts a new tenant's paths before it takes new ones for it. While the
 tenant is written to steadily from elsewhere, that first count may not end;
 pause the writes until its `aonbharr.paths` check is ready.
