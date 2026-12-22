@@ -37,6 +37,22 @@ On Dagda develop `37e5d90f`, the full suite is 385 of 385, the five cut-off
 cases among them, and the dashboard is on `tir-admin-ui` 0.1.7, vitest 28 of
 28.
 
+**In hand (2026-12-22), uncommitted, not yet built:** the stand-down
+(Decisions, 2026-12-22). Written: tests first, in
+`aonbharr/test/node_stand_down_test.cpp` (new, to be added to
+`aonbharr/test/CMakeLists.txt`), and new cases in
+`names_tenant_holding_test.cpp` and `names_tenant_witness_test.cpp`; code in
+`aonbharr/node/stand_down.{h,cpp}` (new, to be added to
+`aonbharr/CMakeLists.txt`), `TenantHolding::departed` with the format at 3,
+`disagreement` naming the members that have not stood a member down, and the
+witness not asking departed members. Left: the setting `stand_down.member`
+(`--stand-down-member`, in `node/settings`, with its `NodeSettings` case),
+`spec.commands["stand-down"]` in `tools/aonbharrd.cpp` (leaves the word under
+`cluster.state`/`stand-down.d`, as `set-tenant` does), and the root taking it up
+on a worker at start and on reload, then the README's command section and
+LLMS.yaml's interface. Then the build and the red-then-green run on jupiter
+under a claim, and the push with `400015b` and `be18bb9`.
+
 Next, in order:
 
 1. the rest of the listeners list (below): `stand_down`,
