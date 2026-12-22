@@ -65,6 +65,7 @@
 #include "dagda/context.h"
 #include "dagda/domain/wrap.h"
 #include "dagda/node.h"
+#include "dagda/store/local_store_files.h"
 #include "dannan/contract/time_source.h"
 #include "dannan/crypto/openssl/adapters.h"
 #include "dannan/crypto/openssl/standard.h"
@@ -212,6 +213,7 @@ int main(int argc, char** argv) {
   const dannan::crypto::openssl::StandardSuite crypto;
   const dannan::contract::SystemWallClock wall;
   dannan::storage::PosixFileSystem disk;
+  dagda::store::PosixLocalStoreFiles store_files;
   // The store's wrap ports are the suite's; its key comes from the cluster key file loaded as
   // version 1, SHA-256 and HKDF-SHA256 (dagda/domain/storage_key.h), Dagda's bridge.
   const dagda::domain::WrapSuite wrap{crypto.suite().exchange, crypto.suite().kdf,      crypto.suite().frames,
@@ -245,6 +247,11 @@ int main(int argc, char** argv) {
     settings = node::node_settings(read);
     state_path = config.state_path;
     store_options = node::store_options(read, config);
+    // The store's ports are the root's: dates on disk by the wall clock, durable writes through the
+    // disk, and its pack and object files through the POSIX device.
+    store_options.wall = &wall;
+    store_options.files = &disk;
+    store_options.store_files = &store_files;
     store_key = node::store_key(read, disk, sha256, hkdf_sha256);
     extent_bytes = store_options.store.extent_size;
     spool_options = node::spool_options(read, config, extent_bytes);
@@ -427,7 +434,8 @@ int main(int argc, char** argv) {
     operations_server->serve(*operations_accepting);
     files_server->serve(*files_accepting);
 
-    program.on_reload([&, log] {
+    // By value: the start step's locals are gone when a reload comes.
+    program.on_reload([&, log, stand_downs] {
       stand_down_left(context, disk, stand_downs, log);
       if (intake) intake->take_up();
       read_again(context, https_listener, files_certificates, log);
