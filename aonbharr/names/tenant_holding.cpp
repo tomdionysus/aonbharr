@@ -7,6 +7,8 @@
 
 #include "aonbharr/names/tenant_holding.h"
 
+#include <vector>
+
 #include "aonbharr/names/tenant.h"
 
 namespace aonbharr::names {
@@ -59,9 +61,35 @@ std::string named(const TenantAnswers& answers, Is is) {
   return out;
 }
 
+// "a", "a and b", "a, b and c".
+std::string joined(const std::vector<std::string>& names) {
+  std::string out;
+  for (std::size_t i = 0; i < names.size(); ++i) out += (i == 0 ? "" : i + 1 == names.size() ? " and " : ", ") + names[i];
+  return out;
+}
+
+// The first member stood down on some of the members that answered and not on others, with where it
+// is and where it is not; empty when they all agree.
+std::string stood_down_apart(const TenantAnswers& answers) {
+  std::set<dannan::identity::NodeId> any = answers.own.departed;
+  for (const auto& [id, holding] : answers.peers) any.insert(holding.departed.begin(), holding.departed.end());
+  for (const auto& gone : any) {
+    std::vector<std::string> on;
+    std::vector<std::string> not_on;
+    (answers.own.departed.contains(gone) ? on : not_on).push_back("this node");
+    for (const auto& [id, holding] : answers.peers) (holding.departed.contains(gone) ? on : not_on).push_back(dannan::identity::to_string(id));
+    if (!not_on.empty())
+      return dannan::identity::to_string(gone) + " is stood down on " + joined(on) + ", and not on " + joined(not_on) +
+             ": stand it down there too (aonbharrd stand-down), or bring it back";
+  }
+  return {};
+}
+
 }  // namespace
 
+// The stand-downs come first: where they differ, a member silent here may be one stood down there.
 std::string disagreement(const TenantAnswers& answers) {
+  if (auto apart = stood_down_apart(answers); !apart.empty()) return apart;
   if (!answers.silent.empty()) {
     std::string out;
     for (const auto& [id, why] : answers.silent) out += (out.empty() ? "" : ", ") + dannan::identity::to_string(id) + " did not answer (" + why + ")";
@@ -138,6 +166,7 @@ dannan::net::Bytes encode(const TenantHolding& holding) {
     out.fixed(holding.held->version.node.bytes);
     out.fixed(holding.held->digest.bytes);
   }
+  write_ids(out, holding.departed);
   return out.take();
 }
 
@@ -160,6 +189,7 @@ TenantHolding decode_tenant_holding(std::span<const uint8_t> bytes) {
       held.version.node.bytes = in.fixed<16>();
       held.digest.bytes = in.fixed<32>();
     }
+    holding.departed = read_ids(in);
     in.finish();
   } catch (const dannan::net::DecodeError& error) {
     throw BadTenant(std::string("tenant holding: ") + error.what());

@@ -21,7 +21,8 @@
 // `aonbharrd add-tenant` leaves a new tenant for the daemon to write, and prints its upload key once
 // (aonbharr/serve/new_tenant.h). The daemon takes up what is left when it starts and when it is told
 // to reload (aonbharr/names/tenant_intake.h). `aonbharrd set-tenant` leaves a change to a tenant in
-// the same way.
+// the same way. `aonbharrd stand-down` leaves the operator's word that a dead member has gone, which
+// the daemon takes up when it starts and when it is reloaded (aonbharr/node/stand_down.h).
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -49,6 +50,7 @@
 #include "aonbharr/names/tenant_witness.h"
 #include "aonbharr/node/listeners.h"
 #include "aonbharr/node/settings.h"
+#include "aonbharr/node/stand_down.h"
 #include "aonbharr/node/status.h"
 #include "aonbharr/node/versions.h"
 #include "aonbharr/serve/admin_api.h"
@@ -114,13 +116,13 @@ int leaving(Command command) {
   }
 }
 
-// Where what waits for the daemon is left. Throws ConfigError without a state directory, and
-// std::runtime_error when this process may not leave a file there.
-dannan::storage::Path waiting_directory(const dannan::config::Settings& read) {
+// Where what waits for the daemon is left, `under` the state directory. Throws ConfigError without
+// a state directory, and std::runtime_error when this process may not leave a file there.
+dannan::storage::Path waiting_directory(const dannan::config::Settings& read, const char* under = aonbharr::names::waiting_tenants_directory) {
   const auto state = read.path_of("cluster.state");
   if (!state) throw dannan::config::ConfigError("cluster.state is required: the node's state directory");
   if (const auto why = not_the_owner(*state); !why.empty()) throw std::runtime_error(why);
-  return dannan::storage::Path(*state) / aonbharr::names::waiting_tenants_directory;
+  return dannan::storage::Path(*state) / under;
 }
 
 int add_tenant(const dannan::config::Settings& read, dannan::storage::FileSystem& disk) {
@@ -152,6 +154,29 @@ int set_tenant(const dannan::config::Settings& read, dannan::storage::FileSystem
                  asked.id.c_str(), left.c_str());
     return 0;
   });
+}
+
+int stand_down(const dannan::config::Settings& read, dannan::storage::FileSystem& disk) {
+  using namespace aonbharr;
+  return leaving([&read, &disk] {
+    const auto member = node::stand_down_member(read);
+    const auto left = node::leave_stand_down(member, waiting_directory(read, node::waiting_stand_downs_directory), disk);
+    std::fprintf(stderr,
+                 "the word that %s has gone is left for the daemon as %s: it is taken up when the daemon is next reloaded or started, and the journal says "
+                 "what came of it; give it on every live member, as each keeps its own roster\n",
+                 dannan::identity::to_string(member).c_str(), left.c_str());
+    return 0;
+  });
+}
+
+// Takes up the members left to stand down on a worker, which waits on the disk and the state device.
+void stand_down_left(dannan::Context& context, dannan::storage::FileSystem& disk, const dannan::storage::Path& directory,
+                     const dannan::status::ScopedLogger& log) {
+  const dannan::sched::WorkContext work(dannan::sched::FrameType::loader, context.time().source().now() + std::chrono::seconds(30), nullptr, "stand-down");
+  const auto submitted = context.workers().submit(work, [&nodes = context.nodes(), &disk, directory, log](dannan::sched::WorkerPool::Turn&) {
+    (void)aonbharr::node::take_up_stand_downs(directory, disk, [&nodes](const dannan::identity::NodeId& member) { return nodes.stand_down(member); }, log);
+  });
+  if (!submitted.accepted) log.error("the members left to stand down are not taken up: the workers took no more; reload to try again");
 }
 
 // Reads a listener's certificate again on a worker, which waits on the device. The task holds all it
@@ -202,6 +227,7 @@ int main(int argc, char** argv) {
   spec.settings = [](dannan::config::Reader& reader) { node::add_settings(reader); };
   spec.commands["add-tenant"] = [&disk](const dannan::config::Settings& read) { return add_tenant(read, disk); };
   spec.commands["set-tenant"] = [&disk, &wall](const dannan::config::Settings& read) { return set_tenant(read, disk, wall); };
+  spec.commands["stand-down"] = [&disk](const dannan::config::Settings& read) { return stand_down(read, disk); };
 
   // Read and checked before any node is built, so a setting that cannot be used stops the start
   // (exit 2), naming it.
@@ -342,6 +368,8 @@ int main(int argc, char** argv) {
         context.time().source(), wall,
         [numbers = std::mt19937_64(std::random_device{}())]() mutable { return std::uniform_real_distribution<double>()(numbers); },
         program.logger("aonbharr.intake"), intake_options);
+    const auto stand_downs = state_path / node::waiting_stand_downs_directory;
+    stand_down_left(context, disk, stand_downs, log);
     intake->take_up();
 
     const auto current = [&loader = *tenants] { return loader.current(); };
@@ -400,6 +428,7 @@ int main(int argc, char** argv) {
     files_server->serve(*files_accepting);
 
     program.on_reload([&, log] {
+      stand_down_left(context, disk, stand_downs, log);
       if (intake) intake->take_up();
       read_again(context, https_listener, files_certificates, log);
       read_again(context, operations_listener, operations_certificates, log);

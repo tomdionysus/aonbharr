@@ -15,6 +15,8 @@
 // a digest of the agreed roster the answerer keeps: each node keeps its own, and one with a shorter
 // roster than its peers would ask too few. It never carries the record. A member that has not caught
 // up names the peers it lags and those it did not hear from, so that a refusal says where it lies.
+// Each answer names the members its node has stood down (node/stand_down.h): those are not asked,
+// so members that do not agree on them would ask different sets, and are named (Tom, 2026-12-22).
 //
 // Both decoders are parsers of untrusted input, with one encoding for each value.
 
@@ -35,7 +37,7 @@
 
 namespace aonbharr::names {
 
-inline constexpr uint8_t tenant_holding_format = 2;
+inline constexpr uint8_t tenant_holding_format = 3;
 
 // One record as a member holds it.
 struct HeldTenant {
@@ -53,6 +55,9 @@ struct TenantHolding {
   // those it did not hear from, which says nothing of the data. Always empty when current.
   std::set<dannan::identity::NodeId> lags;
   std::set<dannan::identity::NodeId> unheard;
+  // The members of its agreed roster that do not vote and cannot be reached, stood down by the
+  // operator or gone by their own word: Dannan's departed. Not asked.
+  std::set<dannan::identity::NodeId> departed;
 
   bool operator==(const TenantHolding&) const = default;
 };
@@ -78,12 +83,12 @@ dannan::identity::Hash256 roster_digest(const std::set<dannan::identity::NodeId>
 
 // Throws BadTenant for what is not a tenant's id.
 dannan::net::Bytes encode_tenant_question(const std::string& tenant);
-// The tenant asked about. Throws BadTenant for anything but exactly one format 2 question.
+// The tenant asked about. Throws BadTenant for anything but exactly one format 3 question.
 std::string decode_tenant_question(std::span<const uint8_t> bytes);
 
 // Throws BadTenant for a record held by one that is not current, or peers named by one that is.
 dannan::net::Bytes encode(const TenantHolding& holding);
-// Throws BadTenant for anything but exactly one format 2 answer.
+// Throws BadTenant for anything but exactly one format 3 answer.
 TenantHolding decode_tenant_holding(std::span<const uint8_t> bytes);
 
 }  // namespace aonbharr::names

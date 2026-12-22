@@ -23,6 +23,7 @@ add_library(aonbharr STATIC
   names/tenant_witness.cpp
   node/listeners.cpp
   node/settings.cpp
+  node/stand_down.cpp
   node/status.cpp
   node/versions.cpp
   serve/admin_api.cpp

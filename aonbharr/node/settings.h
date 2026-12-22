@@ -76,6 +76,7 @@
 #include "dannan/config/config.h"
 #include "dannan/crypto/ports.h"
 #include "dannan/crypto/relaxation.h"
+#include "dannan/identity/node_id.h"
 #include "dannan/node.h"
 #include "dannan/storage/file_system.h"
 #include "dannan/supervise/node_program.h"
@@ -153,5 +154,8 @@ struct AskedChange {
 
 // The change set-tenant was asked for. Refuses one of nothing, and the settings it cannot change.
 AskedChange tenant_change(const dannan::config::Settings& settings);
+
+// The member stand-down was asked for (node/stand_down.h): stand_down.member, a node id.
+dannan::identity::NodeId stand_down_member(const dannan::config::Settings& settings);
 
 }  // namespace aonbharr::node
