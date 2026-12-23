@@ -63,7 +63,8 @@ ready (2026-12-23): `feature/dannan-0160` at `e4aaea8bd`, on Dannan
 compiles; its suite is running once and Dagda tells us what is red. It merges
 into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
 
-- A Dannan-only prefix is on mars, `/root/dagda-0160/prefix/usr`, read-only;
+- A Dannan-only prefix is on every Pi (the coordinator),
+  `/root/dagda-0160/prefix/usr`, read-only;
   Dagda is built from the branch into a prefix of our own.
 - What breaks in our code: `names/tenant_witness.h` numbers its question 1024,
   and 0.16.0 takes names, so it is registered as `aonbharr/<message>`. We pass
