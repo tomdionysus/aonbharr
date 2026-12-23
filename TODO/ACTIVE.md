@@ -75,9 +75,15 @@ the install:
 - write the systemd unit;
 - have from Tir Admin the word that the CSP below is final, with its install
   plan (the host name is chosen; it is in the session's memory, not here);
-- find out whether a member that peers cannot dial (one live node has no public
-  IPv4 yet) is a full member of ours. Dannan relays to such a node by its
-  documents (`../dannan/docs/overview.md`); ours is untried. It comes and goes;
+- one live node is at a remote site and may come and go: check read-only how it
+  is reached (it was said to have no public IPv4; the coordinator corrected
+  that on 2026-12-23);
+- prove what a node serves without a majority (Tir Admin asked, 2026-12-23;
+  told: by design, untested). Three and four members, files put up, a majority
+  away: GET answers with the same headers; then again after that node restarts
+  alone. Unknown: whether every node holds every file's bytes (else 503), and
+  whether the `converged` read at start finishes with the peers away. Tell Tir
+  Admin the result before the install;
 - have from Dagda how a register's majority counts a member that is away or
   stood down (asked 2026-12-23), then give Tom the numbers for three members,
   four, and four with one often away. "Three of four" is our inference, not
@@ -88,7 +94,8 @@ the install:
   a commit ended on its writer alone. The second, that a condition is checked
   on the writer's view only, is asked of Dagda. The aim: read at a majority,
   write on condition at a majority, an absent member catching up on return. To
-  Tom as a finding with a recommendation, never got round by a stand-down;
+  Tom as a finding with a recommendation, never got round by a stand-down.
+  Dagda's answer goes to the coordinator first, who decides its rule again;
 - write the install plan and send it to the coordinator before the first node.
   Its rules: read-only checks first; one node at a time; an armed way back; a
   board note before each; no reboot; nothing that restarts Mimir; Lugh's
