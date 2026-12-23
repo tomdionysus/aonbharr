@@ -18,6 +18,11 @@ their latest versions, our own stack excepted.
 - The workflows: `actions/checkout` v4 to v7 (`feature/dependencies` off
   `develop`, and on `feature/listeners`); `codeql-action` v4 is the latest,
   and `debian:trixie` is the current stable.
+- The dashboard in CI, the coordinator's finding (every part that ships is
+  in CI): `tools/ci.sh dashboard` refuses any Node but 24, then `npm ci`,
+  `tsc`, Chromium, vitest and the build; `ci.yml`'s `dashboard` job runs it on
+  `ubuntu-24.04-arm` with `setup-node` v7. On saturn: 28 of 28 and both builds;
+  with the check set to 26 it refused ("built on Node 26, not 24").
 - Not ours to move: GoogleTest and the toolchains come from the build
   machines' packages; Dannan and Dagda keep their planned pins.
 

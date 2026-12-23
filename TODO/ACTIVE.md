@@ -51,6 +51,16 @@ faults in the root, mended (`COMPLETED.md`). `LLMS.yaml` no longer says the
 upload and caching parts do not start, and says traffic between nodes is
 X25519MLKEM768, as Dannan 0.15.0's notes say.
 
+**Done (2026-12-23):** third-party dependencies to their latest releases
+(Tom's order, relayed): the dashboard on TypeScript 7, Vite 8, Playwright
+1.66.1, `@types/node` 24 (the build nodes run Node 24), npm audit 0 before and
+after; `actions/checkout` v7, on `develop` (`bf5f6c5`) and here.
+react-router 8 waits on `tir-admin-ui` (its peer range is `^7.13`). The
+dashboard now has a CI job (`tools/ci.sh dashboard`, Node 24 on arm64,
+Chromium), the coordinator's finding; it runs on `develop` when this branch
+merges, since the dashboard is not on `develop` before then. Its first hosted
+run is to be read once then, and `develop`'s run for `bf5f6c5` once now.
+
 Next, in order:
 
 1. the rest of the listeners list (below): the classical
