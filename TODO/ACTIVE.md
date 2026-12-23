@@ -27,10 +27,11 @@ majority.
 resolves no credential: everyone gets 401 until Dannan 0.16.0's admin kit
 ([`2026-12-14-admin-api.md`](2026-12-14-admin-api.md)).
 
-In hand: the Tenants screen's search and sort move to the service's `q` and
-`sort`, over the whole list and not the page shown, on tir-admin-ui 0.1.7's
-`searching` and `ordering`; the stand-in's `q` is brought to the service's
-fields (hosts among them).
+**While a release is waited for** (Tom's yes, relayed by the coordinator,
+2026-12-23): build and test against the upstream's develop in a private
+prefix, on a feature branch; merge into our `develop` only after the
+upstream's tag; package, release and deploy nothing on an untagged pin. An
+integration fault goes to the upstream's session and the coordinator at once.
 
 **Dagda 0.10.0 carries the large-object lifecycle** (Tom, 2026-12-23,
 relayed): one design for G1, G2, Mimir's large values and Ilmarinen's needs,
