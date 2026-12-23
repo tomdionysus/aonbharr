@@ -68,7 +68,7 @@ covers one node by hand; more nodes need Tom's own word. Before the install:
 - have from Tir Admin the host name (Tom's to choose) and the final CSP.
 
 Its settings (Tir Admin, 2026-12-23): fallback `/index.html`, excepted
-`/assets/`; Content-Security-Policy (about 550 characters, growing with each
+`/assets/` and `/config.json`; Content-Security-Policy (about 550 characters, growing with each
 service), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
 no Permissions-Policy; `max-age=31536000, immutable` on `assets/`, `no-cache`
 on `index.html`, `config.json` and `robots.txt`; 14 files, the largest 235,625
