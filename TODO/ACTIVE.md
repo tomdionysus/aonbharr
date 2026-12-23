@@ -73,7 +73,15 @@ the install:
 
 - drive one member over plain loopback with the fallback and the tenant's
   headers (`build/try-node.sh` has tried neither, and only over TLS);
-- write the systemd unit;
+- write the systemd unit, a configuration template, the system user and their
+  install rules, on `../manannan/packaging` and `../lugh/deploy`'s model. Read
+  for it: the state directory is `/var/lib/aonbharr`, the store's data and the
+  spool within it; key custody is a systemd credential
+  (`cluster.custody.credential`), made by `--init-custody` and sealed with
+  `systemd-creds`; `add-tenant`, `set-tenant` and `stand-down` write into the
+  state directory, so they run as the service's user; the drain takes up to
+  `node.drain_ms` (30 s), so the stop timeout is above it; `/proc/self/statm`
+  is read; key memory is locked;
 - have from Tir Admin the word that the CSP below is final, with its install
   plan (the host name is chosen; it is in the session's memory, not here);
 - one live node is at a remote site and may come and go: check read-only how it
@@ -92,15 +100,19 @@ the install:
 - a setting for the copies kept of each file. Dagda keeps 3 by default
   (`DistributedStoreOptions::replication`, the host's to set; we pass none), so
   of four nodes each file is missing from one, which alone answers 503 for it.
-  The console's nodes should each hold every file. Read in Dagda's code: each
+  The console's nodes should each hold every file. Read in Dagda's code, on
+  another branch than the one we build (`feature/register-gc`): each
   node ranks owners and repairs by its own value, up to the nodes present.
   Asked of Dagda (2026-12-23): whether a raise repairs what is stored, whether
   nodes that differ can drop a copy, a value above the nodes, and what a
   `replicated` write then waits for;
-- have from Dagda how a register's majority counts a member that is away or
-  stood down (asked 2026-12-23), then give Tom the numbers for three members,
-  four, and four with one often away. "Three of four" is our inference, not
-  Dagda's word;
+- the numbers for Tom, once Dagda answers. Its release notes (0.5.0) say a
+  majority is of the *active* nodes; its session is reading the code to answer
+  our five questions (asked 2026-12-23). So "three of four", told to Tom, is
+  wrong as a standing rule: a node silent past Dannan's `dead_after` (30 s) no
+  longer counts, nor one that stopped cleanly. What follows for us goes to the
+  coordinator first. Our tests of a member cut off say what holds before
+  `dead_after`; each must say so, and the time after it needs a case of its own;
 - decide again whether a tenant's add or change needs every member (the
   coordinator, 2026-12-23: any node may vanish, so it must not; the decision of
   2026-12-11 was for the trial). Majority commits remove its first reason, that
