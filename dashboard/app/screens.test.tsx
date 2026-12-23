@@ -7,7 +7,7 @@
 
 // The screens in a real browser against a fresh stand-in each, the stand-in being held to the
 // contract by standin.test.ts: the Overview of the node, its checks and the members; the tenants and
-// one tenant; adding one; a change refused as changed, not made over another's, when another changed
+// one tenant; finding and ordering them over the whole list, not the page shown ("Lists"); adding one; a change refused as changed, not made over another's, when another changed
 // the tenant meanwhile (admin-api.md, "Changes"); what changes offered only with aonbharr:admin; and
 // a tenant's paths a directory at a time, up and down.
 
@@ -59,6 +59,50 @@ describe("The tenants", () => {
 		expect(await screen.findByText("acme.org, www.acme.org")).toBeTruthy();
 		expect((await row("referrer-policy")).textContent).toContain("no-referrer");
 		expect((await row("deploy")).textContent).toContain("/");
+	});
+
+	// 121 tenants, so more than the page of 100 the screen asks for.
+	const many = () => {
+		const standin = fresh();
+		for (let at = 0; at < 120; ++at) {
+			const id = `t${String(at).padStart(3, "0")}`;
+			const body = { id, hosts: [`host-${at}.test`], durability: at === 119 ? "replicated" : "durable", entries_max: 1, upload_max: 1, cache: "", index: "", fallback: "", fallback_except: [], headers: {} };
+			expect(standin.answer({ method: "POST", url: "/api/v1/tenants", headers: { authorization: "Bearer admin" }, body: JSON.stringify(body) }).status).toBe(201);
+		}
+		return standin;
+	};
+	const shown = () => [...screen.getByRole("table", { name: "Tenants" }).querySelectorAll("tbody tr")].map(each => each.querySelector("td")!.textContent);
+	const find = (text: string) => fireEvent.change(screen.getByLabelText("Find in Tenants"), { target: { value: text } });
+
+	it("finds a tenant past the page shown, by its id and by a host, in any case", async () => {
+		dashboard(many(), "/tenants");
+		await row("acme");
+		expect(screen.queryByText("t119")).toBeNull();
+		find("T119");
+		await waitFor(() => expect(shown()).toEqual(["t119"]));
+		find("HOST-117.");
+		await waitFor(() => expect(shown()).toEqual(["t117"]));
+		find("");
+		await waitFor(() => expect(shown()).toHaveLength(100));
+	});
+
+	it("reads on to the next page of what a search found", async () => {
+		dashboard(many(), "/tenants");
+		await row("acme");
+		find("host-");
+		await waitFor(() => expect(shown()[0]).toBe("t000"));
+		fireEvent.click(screen.getByRole("button", { name: "Next" }));
+		await waitFor(() => expect(shown()).toHaveLength(20));
+		expect(shown()[19]).toBe("t119");
+	});
+
+	it("orders the whole list by a column, not the page shown", async () => {
+		dashboard(many(), "/tenants");
+		await row("acme");
+		fireEvent.click(screen.getByRole("button", { name: "Id" }));
+		await waitFor(() => expect(shown()[0]).toBe("t119"));
+		fireEvent.click(screen.getByRole("button", { name: "Durability" }));
+		await waitFor(() => expect(shown().slice(0, 2)).toEqual(["t119", "acme"]));
 	});
 
 	it("adds a tenant and shows it as added", async () => {

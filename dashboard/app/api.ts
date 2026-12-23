@@ -11,7 +11,7 @@
 // (standin/) answers it until aonbharrd does. A tenant is changed only with the ETag it was read
 // with, so a change made meanwhile by another is refused, not overwritten.
 
-import { ApiClient, type Page, type Versioned } from "tir-admin-ui";
+import { ApiClient, type ListQuery, listParams, noQuery, type Page, type Versioned } from "tir-admin-ui";
 
 export const read_scope = "aonbharr:read";
 export const admin_scope = "aonbharr:admin";
@@ -87,7 +87,9 @@ export class AonbharrApi extends ApiClient {
 	whoami = async () => (await this.send<Whoami>("GET", "/api/v1/whoami")).value;
 	cluster = async () => (await this.send<Cluster>("GET", "/api/v1/cluster")).value;
 	node = async () => (await this.send<Node>("GET", "/api/v1/node")).value;
-	tenants = async (cursor: string | undefined) => (await this.send<Page<Tenant>>("GET", paged("/api/v1/tenants", cursor))).value;
+	// The service orders, filters and searches the whole list; a cursor goes only with the query it was given for.
+	tenants = (cursor: string | undefined, query: ListQuery = noQuery, signal?: AbortSignal) =>
+		this.read<Page<Tenant>>(paged("/api/v1/tenants", cursor, Object.fromEntries(new URLSearchParams(listParams(query)))), signal);
 	tenant = (id: string): Promise<Versioned<Tenant>> => this.send<Tenant>("GET", tenant_path(id));
 	add_tenant = (id: string, settings: TenantSettings) => this.change<Tenant>("POST", "/api/v1/tenants", { id, ...settings });
 	change_tenant = (id: string, settings: TenantSettings, etag: string) => this.change<Tenant>("PUT", tenant_path(id), settings, etag);

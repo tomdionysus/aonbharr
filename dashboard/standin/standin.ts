@@ -62,8 +62,9 @@ function bytes_order(a: string, b: string) {
 }
 
 // What a list sorts and filters on: each scalar field and its kind; a field whose values the
-// contract lists sorts in their listed order. `key` is the item's id, the last tie-break.
-type ListSpec = { fields: Record<string, "string" | "number" | "boolean">; listed?: Record<string, string[]>; key: string; default_sort: string[]; more?: string[] };
+// contract lists sorts in their listed order. `text` is the fields q searches, one holding
+// several values by each of them. `key` is the item's id, the last tie-break.
+type ListSpec = { fields: Record<string, "string" | "number" | "boolean">; listed?: Record<string, string[]>; text: string[]; key: string; default_sort: string[]; more?: string[] };
 
 const base64url = (text: string) => btoa(String.fromCharCode(...encoder.encode(text))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const from_base64url = (text: string) => new TextDecoder().decode(Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)));
@@ -121,7 +122,7 @@ function listed(all: Item[], url: URL, spec: ListSpec, paged: boolean): { items:
 			const n = Number(value);
 			const h = Number(held);
 			return op === "gt" ? h > n : op === "gte" ? h >= n : op === "lt" ? h < n : h <= n;
-		}) && (text === undefined || Object.keys(spec.fields).some(field => spec.fields[field] === "string" && String(item[field] ?? "").toLowerCase().includes(text)));
+		}) && (text === undefined || spec.text.some(field => [item[field] ?? []].flat().some(each => String(each).toLowerCase().includes(text))));
 
 	const sorted = all.filter(passes).sort(compare);
 	if (!paged) return { items: sorted, next: null };
@@ -152,12 +153,14 @@ function listed(all: Item[], url: URL, spec: ListSpec, paged: boolean): { items:
 const tenant_list: ListSpec = {
 	fields: { id: "string", durability: "string", entries_max: "number", upload_max: "number", cache: "string", index: "string", fallback: "string" },
 	listed: { durability: ["replicated", "durable"] },
+	text: ["id", "hosts", "cache", "index", "fallback"],
 	key: "id",
 	default_sort: ["id"],
 };
 const path_list: ListSpec = {
 	fields: { path: "string", length: "number", sha256: "string", media_type: "string", modified: "number", access: "string", principal: "string", unreadable: "string" },
 	listed: { access: ["everyone", "authorised"] },
+	text: ["path", "sha256", "media_type", "access", "principal", "unreadable"],
 	key: "path",
 	default_sort: ["path"],
 	more: ["under"],
@@ -165,6 +168,7 @@ const path_list: ListSpec = {
 const member_list: ListSpec = {
 	fields: { id: "string", address: "string", state: "string", version: "string" },
 	listed: { state: ["up", "down", "joining", "leaving"] },
+	text: ["id", "address", "state", "version"],
 	key: "id",
 	default_sort: ["id"],
 };

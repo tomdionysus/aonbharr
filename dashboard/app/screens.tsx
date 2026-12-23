@@ -56,7 +56,7 @@ function Tenants() {
 	const api = useApi<AonbharrApi>();
 	const navigate = useNavigate();
 	const whoami = useWhoami();
-	const pages = useCursorPages(cursor => api.tenants(cursor), [api]);
+	const pages = useCursorPages((cursor, query, signal) => api.tenants(cursor, query, signal), [api], { sort: ["id"] });
 	const admin = whoami?.scopes.includes(admin_scope) ?? false;
 	return (
 		<Page
@@ -73,16 +73,18 @@ function Tenants() {
 			<DataTable<Tenant>
 				label="Tenants"
 				columns={[
-					{ key: "id", label: "Id", sortBy: tenant => tenant.id },
+					{ key: "id", label: "Id", sortable: true },
 					{ key: "hosts", label: "Hosts", render: tenant => tenant.hosts.join(", ") },
-					{ key: "durability", label: "Durability" },
+					{ key: "durability", label: "Durability", sortable: true },
 				]}
 				rows={pages.items}
 				rowKey={tenant => tenant.id}
 				paging={pages}
-				filterText={tenant => `${tenant.id} ${tenant.hosts.join(" ")}`}
+				ordering={pages.ordering}
+				searching={pages.searching}
+				busy={pages.busy}
 				onRowClick={tenant => navigate(`/tenants/${encodeURIComponent(tenant.id)}`)}
-				empty="No tenants yet"
+				empty={pages.query.q ? "No tenant has that text" : "No tenants yet"}
 			/>
 		</Page>
 	);

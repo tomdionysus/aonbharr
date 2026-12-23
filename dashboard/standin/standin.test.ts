@@ -274,7 +274,10 @@ describe("Lists", () => {
 		expect(ids("filter[entries_max][gte]=5&filter[entries_max][lt]=8")).toEqual(["t1", "t5", "t8"]);
 		expect(ids("filter[durability]=durable&filter[entries_max][gt]=4")).toEqual(["acme", "t1", "t4", "t5", "t7", "t8"]);
 		expect(ids("q=T7")).toEqual(["t7"]);
-		expect(ids("q=ACME.ORG")).toEqual([]);
+		// As the service's own list does: a tenant is found by its hosts, and not by its durability.
+		expect(ids("q=ACME.ORG")).toEqual(["acme"]);
+		expect(ids("q=T4.TEST")).toEqual(["t4"]);
+		expect(ids("q=replicated")).toEqual([]);
 	});
 
 	it("refuses a field it does not sort or filter on, a malformed value, an unknown parameter, and a cursor sent with another query", () => {
