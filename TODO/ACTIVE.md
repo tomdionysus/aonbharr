@@ -34,26 +34,26 @@ upstream's tag; package, release and deploy nothing on an untagged pin. An
 integration fault goes to the upstream's session and the coordinator at once.
 
 **In hand: majority registers, on `feature/register-majority`** (off
-`feature/listeners`; nothing written but this plan). It is built against a
-new private prefix, Dagda develop `bbad838c9` on Dannan 0.15.0, as
-`RegisterOptions::majority` (`188f0b913`) is not in `37e5d90f`; our exact
-Dagda pin moves to the version that tree reports. In order:
+`feature/listeners`, not pushed). The code, its tests and the design note are
+written and formatted, in the working tree, not compiled and not committed:
+`names::register_options()` (`names/adopt.h`) at all four opens, `settle`
+writing a put's own record again, three new cases and one changed
+(`APutMadeAgainFindsItsOwnRecordAndConfirmsIt`, which had required that a put
+made again write nothing). DELETE needed no change: it always commits. In order:
 
-1. two cores on jupiter or saturn (queued), then the prefix, the library only;
-2. the tests, red first: a put and a remove whose node is cut off are
-   unfinished and not acknowledged; the same upload put again while cut off is
-   still not acknowledged, and is once the members are back;
-3. one function in `aonbharr/names/` giving the options both spaces are opened
-   with, `Registers::defaults()` with `majority` set, used at every open
-   (`namespace.cpp`, `tenant_loader.cpp`, `tenant_intake.cpp` twice): the
-   option is not in the head and binds only the node that opened with it;
-4. `Namespace::Core::settle` (`namespace.cpp:568`) commits again. It answers
-   committed when a put made again finds its own record on this node, which
-   under majority may be the very commit that fell short; it must write the
-   record again, expecting the version held, and answer by that commit. The
-   intake needs no such change: it asks every member after its write;
-5. the full suite, then the design note, the spec and README where they say
-   what a write waits for. No merge into `develop` before Dagda's tag.
+1. two cores on jupiter or saturn (queued; the claim's text still says
+   `bbad838c9`). Sources and `prefix-cbe.sh` are staged on both in
+   `/home/tom/aonbharr/build-cbe0fbf78`; the run installs Dagda develop
+   `cbe0fbf78` on Dannan 0.15.0, library only, in its `prefix/usr`. The
+   older prefix, `build-dev/prefix/usr`, stays for `feature/listeners`;
+2. Lir is told the machine and that path, and copies it: promised;
+3. `AONBHARR_DAGDA_VERSION` moves to the version the build reports, a fresh
+   configure, both libraries checked with `ldd`;
+4. red once each, by deliberate break: `majority` false (the cut-off cases),
+   then `settle` answering committed as before (the put's second try). Then
+   green, then the suite once (399 before, 402 with the new cases);
+5. code and records committed apart, the held-word scan, the push to both
+   remotes, the coordinator told. No merge into `develop` before Dagda's tag.
 
 **The Dannan 0.16.0 items wait for a Dagda branch on Dannan develop.** One
 process links both, and Dagda's develop needs Dannan 0.15.0. The coordinator
@@ -284,7 +284,8 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
   `RegisterOptions::majority` on the names tree and the tenant registers;
   a commit short of it is not acknowledged, and nor is a put made again
   that finds that commit standing on this node alone (2026-12-23): it is
-  written again, so that a majority holds it before the client is told.
+  written again, so that a majority holds it before the client is told. Of
+  two members both are needed: with one away every write is a 503.
 - **The header-line bound is one setting, applied where we store or key**
   (the coordinator, 2026-12-13, rule 3): `http.header_line_bytes`, nginx's
   8 KiB by default, refused past Dagda's tree key bound and following it when
