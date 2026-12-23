@@ -9,58 +9,28 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 ## Resume here
 
 Tom, directly (2026-12-13): carry on autonomously, commit and push as
-required, ask interactively. Resumed 2026-12-22 (Tom: "Resume all"); no
-sibling released since 2026-12-14 (Dannan 0.15.0, Dagda 0.8.6, tir-admin-ui
-0.1.7). The last handoff is at the top of `COMPLETED.md`. `develop` (`4ebaf0b`) waits for
-the Dagda release that carries `RegisterOptions::majority` before the merge
-(Tom: "Wait for Dagda"). `feature/single-page-app`
-(`e876408`) and `feature/listeners` are pushed to both remotes; no cluster claim is
-held.
+required, ask interactively. No sibling has released since 2026-12-14 (Dannan
+0.15.0, Dagda 0.8.6, tir-admin-ui 0.1.7). The last handoff is at the top of
+`COMPLETED.md`. `develop` waits for the Dagda release that carries
+`RegisterOptions::majority` before the merge (Tom: "Wait for Dagda").
+`feature/listeners` is pushed to both remotes; no cluster claim is held.
 
 Uploads write content at the tenant's durability, `durable` by default and
 never below `replicated`; only the names registers wait for Dagda's
 majority.
 
 **Now, on `feature/listeners`.** It builds only against the dev prefix
-`/home/tom/aonbharr/build-dev/prefix/usr` on jupiter (Dannan 0.15.0, Dagda
-develop `37e5d90f`, the version Aonbharr's pin names), in `/home/tom/aonbharr/aonbharr/build-dev/release`. The
-admin API answers on the operations listener with a check that resolves no
-credential (everyone gets 401 until Dannan 0.16.0's admin kit): the paths and
-tenants listings, the tenant reads, and now the tenant writes
-([`2026-12-14-admin-api.md`](2026-12-14-admin-api.md), "The tenant writes,
-decided"): POST `/api/v1/tenants` and PUT `/api/v1/tenants/{tenant}` with
-If-Match, through `names::TenantIntake::request` (`b65cf62`), and the
-forced-order case of a request overtaken before its round (`a2d921a`).
-`ServeAdminApi`, `NodeSettings` and `NamesTenantIntakeRequest`: 63 of 63, the
-seven route cases seen red first.
-On Dagda develop `37e5d90f`, the full suite is 385 of 385, the five cut-off
-cases among them, and the dashboard is on `tir-admin-ui` 0.1.7, vitest 28 of
-28.
+`/home/tom/aonbharr/build-dev/prefix/usr` on jupiter and saturn (Dannan
+0.15.0, Dagda develop `37e5d90f`, the version Aonbharr's pin names), in
+`/home/tom/aonbharr/aonbharr/build-dev/release`; the suite there is 399 of
+399. The admin API answers on the operations listener with a check that
+resolves no credential: everyone gets 401 until Dannan 0.16.0's admin kit
+([`2026-12-14-admin-api.md`](2026-12-14-admin-api.md)).
 
-**Done (2026-12-22, `78f90be`):** the stand-down (Decisions, 2026-12-22),
-red then green on jupiter; the suite is 399 of 399 (`COMPLETED.md`). The dev
-prefix is on jupiter and now also on saturn (`/home/tom/aonbharr/build-dev/prefix`,
-the same Dannan 0.15.0 debs and Dagda `37e5d90f`).
-
-**Done (2026-12-22):** one member on jupiter, driven with curl
-(`build/try-node.sh`), serves: ready, a 300000-byte PUT 201, 401 without the
-key, the same bytes back with an ETag, 404 for a missing path, X25519 alone
-and TLS 1.2 refused, a SIGHUP reload, a clean stop. Ranges and conditional
-requests answer 200 whole, as the README says (not built). The run found two
-faults in the root, mended (`COMPLETED.md`). `LLMS.yaml` no longer says the
-upload and caching parts do not start, and says traffic between nodes is
-X25519MLKEM768, as Dannan 0.15.0's notes say.
-
-**Done (2026-12-23):** third-party dependencies to their latest releases
-(Tom's order, relayed): the dashboard on TypeScript 7, Vite 8, Playwright
-1.66.1, `@types/node` 24 (the build nodes run Node 24), npm audit 0 before and
-after; `actions/checkout` v7, on `develop` (`bf5f6c5`) and here.
-react-router 8 waits on `tir-admin-ui` (its peer range is `^7.13`). The
-dashboard now has a CI job (`tools/ci.sh dashboard`, Node 24 on arm64,
-Chromium), the coordinator's finding; it runs on `develop` when this branch
-merges, since the dashboard is not on `develop` before then. Its first hosted
-run is to be read once then. `develop`'s run for `bf5f6c5` passed (run
-51366179148), reported to the coordinator.
+In hand: the Tenants screen's search and sort move to the service's `q` and
+`sort`, over the whole list and not the page shown, on tir-admin-ui 0.1.7's
+`searching` and `ordering`; the stand-in's `q` is brought to the service's
+fields (hosts among them).
 
 **Dagda 0.10.0 carries the large-object lifecycle** (Tom, 2026-12-23,
 relayed): one design for G1, G2, Mimir's large values and Ilmarinen's needs,
@@ -71,40 +41,17 @@ connection and a node, so Dagda's "no resumable uploads" does not fit us.
 
 Next, in order:
 
-1. the rest of the listeners list (below): the classical
-   certificate settings when a Dannan release carries `a3922312` (it was
-   `aa420c14` before Dannan's history moved; on its develop, untagged);
+1. the classical certificate settings, when a Dannan release carries
+   `a3922312` (it was `aa420c14` before Dannan's history moved; on its
+   develop, untagged);
 2. later on the admin API: the real credential check (Dannan 0.16.0), the
    dashboard's `PathItem.version`, `set-tenant` gaining hosts, bounds,
-   durability and index.
-
-**Dagda's faults.** Its candidate `0783e73d` mended them: the pair
-(2026-12-14, one run each) was 5 of 5 on the candidate with maintenance off
-and on, against 1 of 5 (off) and 4 of 5 (on) on 0.8.5 (`COMPLETED.md`).
-Dagda's patch release carrying the mend is tagged (2026-12-14); the pair's
-tree on jupiter is removed.
-
-In progress, in order:
-
-1. **LLMS.yaml** is brought current and rationalised before any release
-   (Tom's standing order, relayed 2026-12-13). The capability gaps of ours
-   (11 to 13, `writing_max`, `header_bytes`) are done: `COMPLETED.md`.
-2. **The admin API's listing** is done and in the root (`COMPLETED.md`);
-   its credential check waits for Dannan 0.16.0's admin kit. The Tenants
-   screen still filters one page in the browser (`filterText`): it moves to
-   the service's `q` with tir-admin-ui's list screens, 0.1.7 is tagged as
-   carrying "the whole list", to be read for it next. The dashboard takes
-   the library's Overview and Dannan screens on 0.1.7 (`COMPLETED.md`).
-3. **The tenant change's guards**, once the add's cases pass: each forced
-   order once with its guard out (`build/scratch/guard.py <guard> out|in`),
-   seen red: the lease (`AChangeWaitsForOneThatHasReadAndNotWritten`), the
-   condition on the write (`AChangeHeldPastItsLeaseDoesNotUndoAnothers`), the
-   second asking (`AChangeIsNotSaidToBeMadeUntilEveryMemberHoldsIt`), the
-   rosters' comparison (`AChangeIsNotMadeWhileTheRostersDiffer`), the add's
-   condition (`AnAddHeldPastItsLeaseDoesNotUndoAnothers`) and its second
-   asking (`AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`).
-   `ChangesAtOnceOnTwoNodesAreBothMade` stays and says it forces nothing.
-   Then the results and the files to the coordinator.
+   durability and index;
+3. react-router 8, when `tir-admin-ui` allows it (its peer range is `^7.13`);
+4. at the merge into `develop`: the dashboard job's first hosted run is read
+   once and reported to the coordinator;
+5. `LLMS.yaml` is brought current and rationalised before any release (Tom's
+   standing order, relayed 2026-12-13).
 
 Dannan's two-certificate listener landed on its develop (`aa420c14`, the
 coordinator, 2026-12-13): `listen::CertificatePaths` gains `classical_chain`
@@ -123,25 +70,10 @@ on a source read.
 
 Waiting on Dagda, in its order (no dates; it reports each step):
 
-1. its commit 3;
-2. landed (the coordinator, 2026-12-14): Dagda develop `d1e9352e` on Dannan
-   0.15.0. Built from `git archive d1e9352e` into
-   `/home/tom/aonbharr/build-dev/prefix/usr` on jupiter, nothing installed
-   system-wide, never shipped (Tom, "Build dev Dagda now");
-   `feature/listeners` builds against it;
-3. the mend for the four cases, which stay red, never retried, never
-   relaxed (dagda-ee has both faults red in its own forced tests and sends
-   the revision for a fresh pair when mended):
-   `ATenantIsNotAddedWhileItsNodeIsCutOff`,
-   `AChangeIsMadeToWhatThePeersHold`,
-   `AnIdRetiredWhileItsMemberWasDownIsNotAddedAgain`,
-   `NamesTenantIntakeOfThree.AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`;
-   then they run once, with the cut-off witness case (the evidence tree
-   restored first, as above). Also the stuck change lease above;
-4. `RegisterOptions::majority` (Decisions) and the key bound lift, each in
+1. `RegisterOptions::majority` (Decisions) and the key bound lift, each in
    whichever Dagda release its branch merges in (the coordinator says when);
-5. G10, ordered reads over a space's values, after those;
-6. Dagda 0.9.0 (DurableStore, wrap/2, post-quantum stage 1, owed-alone; on
+2. G10, ordered reads over a space's values, after those;
+3. Dagda 0.9.0 (DurableStore, wrap/2, post-quantum stage 1, owed-alone; on
    Dannan 0.15.0; one-way, as wrap/2 has no wrap/1 path and a node on 0.8.x
    cannot read what it wraps, so the move stops the whole cluster) and 0.10.0
    (the v20 layout, post-quantum stages 2 to 4; a second one-way move). The v20 prepare brings
@@ -156,24 +88,10 @@ from both remotes (`/Users/tom/devroot/lir-develop-cluster/build/branches-order.
 one Macha node by hand, telling Tom the node and how to reach it; 0.1.0 only
 with the coordinator's fresh yes, naming the functionality.
 
-**The listeners** (`feature/listeners`), on the development Dagda. Done
-and pushed: the repin, the suite's `TlsTuning`, loopback plain HTTP, the
-root building `Uploads` with ids from the suite's entropy, and the
-handshake tests (the group and ML-DSA-65 served; X25519, P-256, MLKEM768
-alone, TLS 1.2, no ML-DSA and an ECDSA certificate not), with the root's
-test of a missing operations certificate; `http.header_bytes` and
-`uploads.writing_max` as settings, with the root handing
-`http.header_line_bytes` to `Files` and `Uploads` (`1aa1de0`). Left, in
-order:
-
-- `build/try-node.sh <aonbharrd> <scratch directory>` drives one member with
-  `curl`; the README and `LLMS.yaml` (the post-quantum line, "no listener
-  serves files", "not used yet", "does not start yet") are corrected by it;
-- the classical certificate settings (Dannan `aa420c14`, the WebPKI ECDSA
-  relaxation): not in Dannan 0.15.0, so they wait for the Dannan that
-  carries them.
-
-`feature/single-page-app` is merged in again whenever it moves.
+**The listeners** (`feature/listeners`) are done but for the classical
+certificate settings above. `build/try-node.sh <aonbharrd> <scratch
+directory>` drives one member with `curl`. `feature/single-page-app` is
+merged in again whenever it moves.
 
 From the coordinator on resuming (2026-12-22; Tom lifted the stop, tags and
 releases still wait for his yes): Dannan 0.16.0 changes the bindings (D1
