@@ -43,7 +43,8 @@ then everything else that is not on the critical path.
 `feature/listeners`, not pushed). The code, its tests and the design note are
 written and formatted, in the working tree, not compiled and not committed:
 `names::register_options()` (`names/adopt.h`) at all four opens, `settle`
-writing a put's own record again, three new cases and one changed
+writing a put's own record again, seven new cases (four of them of serving
+without a majority, below) and one changed
 (`APutMadeAgainFindsItsOwnRecordAndConfirmsIt`, which had required that a put
 made again write nothing). DELETE needed no change: it always commits. In order:
 
@@ -59,7 +60,7 @@ made again write nothing). DELETE needed no change: it always commits. In order:
    configure, both libraries checked with `ldd`;
 4. red once each, by deliberate break: `majority` false (the cut-off cases),
    then `settle` answering committed as before (the put's second try). Then
-   green, then the suite once (399 before, 402 with the new cases);
+   green, then the suite once (399 before, 406 with the seven new cases);
 5. code and records committed apart, the held-word scan, the push to both
    remotes, the coordinator told. No merge into `develop` before Dagda's tag.
 
@@ -82,16 +83,12 @@ the install:
   told: by design, untested). Three and four members, files put up, a majority
   away: GET answers with the same headers; then again after that node restarts
   alone. Unknown: whether the `converged` read at start finishes with the peers
-  away. Tell Tir Admin the result before the install. Shape of the
-  tests, not written yet: the cut-off case in `serve_files_test.cpp`
-  (`Serving` of 3 and of 4 nodes, tenant with headers and a fallback, files
-  put, `cluster.nodes.network().partition({{0}, {1, 2}})`, past the
-  simulated `dead_after`, GET and HEAD compared field by field with those
-  taken before; with 4, a file node 0 has no copy of is 503, and 200 once one
-  peer is back). The restart case in `names_namespace_test.cpp`: `names`
-  stopped and dropped, node 0 restarted with its peers cut off, a new
-  `Namespace` on `stores.api(0)`, then whether the space becomes readable
-  and the object reads;
+  away. Tell Tir Admin the result before the install. Written, not
+  compiled: `AMemberCutOffFromItsPeersAnswersAsBefore` and
+  `AFileWhoseBytesNoMemberInReachHoldsIs503UntilOneIsBack`
+  (`serve_files_test.cpp`), `AMemberRestartedAloneReadsWhatItHoldsAndCommitsNothing`
+  (`names_namespace_test.cpp`) and `LoadsWhatItHoldsWhenRestartedAlone`
+  (`names_tenant_loader_test.cpp`);
 - a setting for the copies kept of each file. Dagda keeps 3 by default
   (`DistributedStoreOptions::replication`, the host's to set; we pass none), so
   of four nodes each file is missing from one, which alone answers 503 for it.
