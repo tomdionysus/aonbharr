@@ -92,8 +92,11 @@ the install:
 - a setting for the copies kept of each file. Dagda keeps 3 by default
   (`DistributedStoreOptions::replication`, the host's to set; we pass none), so
   of four nodes each file is missing from one, which alone answers 503 for it.
-  The console's nodes should each hold every file. To settle first: what Dagda
-  does when nodes differ in it or it is changed on a running cluster;
+  The console's nodes should each hold every file. Read in Dagda's code: each
+  node ranks owners and repairs by its own value, up to the nodes present.
+  Asked of Dagda (2026-12-23): whether a raise repairs what is stored, whether
+  nodes that differ can drop a copy, a value above the nodes, and what a
+  `replicated` write then waits for;
 - have from Dagda how a register's majority counts a member that is away or
   stood down (asked 2026-12-23), then give Tom the numbers for three members,
   four, and four with one often away. "Three of four" is our inference, not
@@ -130,7 +133,10 @@ fits what is written.
 `feature/register-majority`** once that is green. Dagda's branch for it is
 ready (2026-12-23): `feature/dannan-0160` at `e4aaea8bd`, on Dannan
 `5ad4c7ea`, holding everything in `cbe0fbf78`, majority included. It
-compiles; its suite is running once and Dagda tells us what is red. It merges
+compiles; its suite ran once, 1650 of 1655 with 3 skipped and 2 red: a version
+pin, mended, and one unexplained, a node cut off during a register commit that
+never reads the new head after the heal (green on Dannan 0.15.0). Dagda makes
+no prefix on Dannan develop until that is green, so nor do we. It merges
 into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
 
 - A Dannan-only prefix is on every Pi (the coordinator),
