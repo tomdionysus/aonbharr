@@ -170,6 +170,14 @@ connection and a node, so Dagda's "no resumable uploads" does not fit us.
 Draft 1 of the design was read and corrected the same day (G1, "Draft 1"); it
 goes to the coordinator, then to Tom.
 
+**A limit on tenants, from below** (Dagda, 2026-12-23): a node can exchange
+about 29 head spaces, by Dannan's cap of 64 adverts. We open one paths space a
+tenant and one for the tenants' records, so a cluster holds under 30 tenants,
+where nginx has no such bound: a defect by the capability principle, mended
+below us. Dagda's 0.9.0 refuses at open what would pass it; the aggregate
+advert that lifts it is the coordinator's to place with Tom. The console alone
+is one tenant, so its install does not wait.
+
 Next, in order:
 
 1. the classical certificate settings, when a Dannan release carries
