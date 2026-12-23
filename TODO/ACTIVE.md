@@ -56,10 +56,21 @@ made again write nothing). DELETE needed no change: it always commits. In order:
 5. code and records committed apart, the held-word scan, the push to both
    remotes, the coordinator told. No merge into `develop` before Dagda's tag.
 
-**The Dannan 0.16.0 items wait for a Dagda branch on Dannan develop.** One
-process links both, and Dagda's develop needs Dannan 0.15.0. The coordinator
-ordered that branch as Dagda's next job after its advert cap (2026-12-23);
-Dagda tells us its name when it compiles. Then the admin kit and capacity.
+**Next: the Dannan 0.16.0 items, on a feature branch off
+`feature/register-majority`** once that is green. Dagda's branch for it is
+ready (2026-12-23): `feature/dannan-0160` at `e4aaea8bd`, on Dannan
+`5ad4c7ea`, holding everything in `cbe0fbf78`, majority included. It
+compiles; its suite is running once and Dagda tells us what is red. It merges
+into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
+
+- A Dannan-only prefix is on mars, `/root/dagda-0160/prefix/usr`, read-only;
+  Dagda is built from the branch into a prefix of our own.
+- What breaks in our code: `names/tenant_witness.h` numbers its question 1024,
+  and 0.16.0 takes names, so it is registered as `aonbharr/<message>`. We pass
+  Dagda no exchange numbers, so `NodeOptions::exchange.types` changes nothing.
+- Wire 4 alone: every node of a cluster stops and starts together.
+- Then the admin kit's credential check, capacity, and the classical
+  certificate settings (`a3922312` is in `5ad4c7ea`).
 
 **Dagda 0.10.0 carries the large-object lifecycle** (Tom, 2026-12-23,
 relayed): one design for G1, G2, Mimir's large values and Ilmarinen's needs,
