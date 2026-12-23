@@ -76,8 +76,17 @@ the install:
 - have from Tir Admin the word that the CSP below is final, with its install
   plan (the host name is chosen; it is in the session's memory, not here);
 - find out whether a member that peers cannot dial (one live node has no public
-  IPv4 yet) is a full member of ours: it counts in the majority, and a
-  tenant's change needs its answer. Read Dannan's rules, then try it.
+  IPv4 yet) is a full member of ours. Dannan relays to such a node by its
+  documents (`../dannan/docs/overview.md`); ours is untried. It comes and
+  goes, and it counts: while it is away the other three are the majority of
+  four exactly, so one more away stops every write. Find out from Dagda
+  whether a member stood down leaves that count, and put it to Tom with the plan;
+- write the install plan and send it to the coordinator before the first node.
+  Its rules: read-only checks first; one node at a time; an armed way back; a
+  board note before each; no reboot; nothing that restarts Mimir; Lugh's
+  package left alone; packages by name and version, simulated first; the four
+  alike, so one pair of loopback ports free on all of them (8443, our
+  operations default, is taken on at least one), read with `ss -ltn` then.
 
 The draft CSP (Tir Admin, 2026-12-23; not final until its console code is
 through its gate; the list of links does not change it, the first plugin will):
