@@ -440,10 +440,9 @@ keyed hash. Outside origins and S3 clients (SigV4, HMAC) are external.
 - **All four live Macha nodes, by hand** (Tom, directly, 2026-12-23, asked
   whether three and which; it replaces the yes for one node), to serve Tir
   Admin's console, once Dagda's majority release is tagged and our full gate
-  passes on it. Why: one node's loss would lose the site. A majority of four
-  is three, so a write survives one node away, as with three nodes; a tenant
-  is added or changed only with all four answering, or the missing one stood
-  down. Nothing packaged; the admin API refuses every request until
+  passes on it. Why: one node's loss would lose the site. He
+  was told that uploads survive one node away of four; that figure awaits
+  Dagda's word ("Resume here"), and he is told if it is wrong. Nothing packaged; the admin API refuses every request until
   the 0.16.0 kit.
 - **The slow lease test is mended before the add is committed.** Done:
   the fixture sets Dagda's own lease term (`LeaseOptions::absence`) to a
