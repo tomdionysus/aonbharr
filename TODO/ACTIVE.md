@@ -106,13 +106,11 @@ the install:
   Asked of Dagda (2026-12-23): whether a raise repairs what is stored, whether
   nodes that differ can drop a copy, a value above the nodes, and what a
   `replicated` write then waits for;
-- the numbers for Tom, once Dagda answers. Its release notes (0.5.0) say a
-  majority is of the *active* nodes; its session is reading the code to answer
-  our five questions (asked 2026-12-23). So "three of four", told to Tom, is
-  wrong as a standing rule: a node silent past Dannan's `dead_after` (30 s) no
-  longer counts, nor one that stopped cleanly. What follows for us goes to the
-  coordinator first. Our tests of a member cut off say what holds before
-  `dead_after`; each must say so, and the time after it needs a case of its own;
+- the numbers for Tom, once Dagda answers our five questions on how a
+  register's majority is counted (asked 2026-12-23). "Three of four", told to
+  Tom, was our inference and is not to be relied on. The answer goes to the
+  coordinator first. Our tests of a member cut off must each say how long it
+  has been cut off, and a longer cut needs a case of its own;
 - decide again whether a tenant's add or change needs every member (the
   coordinator, 2026-12-23: any node may vanish, so it must not; the decision of
   2026-12-11 was for the trial). Majority commits remove its first reason, that
