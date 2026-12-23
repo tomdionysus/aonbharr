@@ -16,8 +16,8 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 `feature/listeners` is pushed to both remotes; no cluster claim is held.
 
 Uploads write content at the tenant's durability, `durable` by default and
-never below `replicated`; only the names registers wait for Dagda's
-majority.
+never below `replicated`, and go on to the path's commit when Dagda answers
+`met`; how `durable` counts is part of the ruling below.
 
 **Now, on `feature/listeners`.** It builds only against the dev prefix
 `/home/tom/aonbharr/build-dev/prefix/usr` on jupiter and saturn (Dannan
@@ -41,12 +41,18 @@ then everything else that is not on the critical path.
 
 **In hand: majority registers, on `feature/register-majority`** (off
 `feature/listeners`, not pushed). The code, its tests and the design note are
-written and formatted, in the working tree, not compiled and not committed:
+in the working tree, formatted, not compiled and not committed:
 `names::register_options()` (`names/adopt.h`) at all four opens, `settle`
-writing a put's own record again, seven new cases (four of them of serving
-without a majority, below) and one changed
+writing a put's own record again, eight new cases and one changed
 (`APutMadeAgainFindsItsOwnRecordAndConfirmsIt`, which had required that a put
-made again write nothing). DELETE needed no change: it always commits. In order:
+made again write nothing). DELETE needed no change: it always commits.
+
+**Held for a ruling** (the coordinator, asked 2026-12-23): what a member
+without a majority answers a write, and how `durable` counts. Until its words
+are here, neither the 503 nor the cases that expect it are changed
+(`APutCutOff...`, `ARemoveCutOff...`, `AMemberRestartedAlone...`,
+`AMemberThatNoLongerSeesItsPeers...`, in `names_namespace_test.cpp`), and this
+branch is not pushed. The build of Dagda below does not wait for it. In order:
 
 1. two cores on jupiter or saturn (queued; the claim's text still says
    `bbad838c9`). Sources and `prefix-cbe.sh` are staged on both in
@@ -54,13 +60,15 @@ made again write nothing). DELETE needed no change: it always commits. In order:
    `cbe0fbf78` on Dannan 0.15.0, library only, in its `prefix/usr`. The
    older prefix, `build-dev/prefix/usr`, stays for `feature/listeners`;
 2. the finished prefix is copied to all four Pis at that same path (Tom's rule,
-   relayed 2026-12-23: build dependencies everywhere); Lir, Lugh and the
-   coordinator are told when it is there, with the commit: promised;
+   relayed 2026-12-23: build dependencies everywhere); Lir, Lugh, Louhi (who
+   copies it) and the coordinator are told when it is there, with the commit: promised;
 3. `AONBHARR_DAGDA_VERSION` moves to the version the build reports, a fresh
    configure, both libraries checked with `ldd`;
 4. red once each, by deliberate break: `majority` false (the cut-off cases),
    then `settle` answering committed as before (the put's second try). Then
-   green, then the suite once (399 before, 406 with the seven new cases);
+   green, then the suite once (399 before, 407 with the eight new cases).
+   `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` is expected red on
+   `cbe0fbf78`; its result goes to the coordinator;
 5. code and records committed apart, the held-word scan, the push to both
    remotes, the coordinator told. No merge into `develop` before Dagda's tag.
 
@@ -73,15 +81,11 @@ the install:
 
 - drive one member over plain loopback with the fallback and the tenant's
   headers (`build/try-node.sh` has tried neither, and only over TLS);
-- write the systemd unit, a configuration template, the system user and their
-  install rules, on `../manannan/packaging` and `../lugh/deploy`'s model. Read
-  for it: the state directory is `/var/lib/aonbharr`, the store's data and the
-  spool within it; key custody is a systemd credential
-  (`cluster.custody.credential`), made by `--init-custody` and sealed with
-  `systemd-creds`; `add-tenant`, `set-tenant` and `stand-down` write into the
-  state directory, so they run as the service's user; the drain takes up to
-  `node.drain_ms` (30 s), so the stop timeout is above it; `/proc/self/statm`
-  is read; key memory is locked;
+- commit the systemd service (`packaging/`, the install rules in
+  `CMakeLists.txt`, the README's section), written 2026-12-23 and not
+  committed. systemd 257 accepts the unit and the user file; CMake has not
+  configured or installed them yet: do that with the build above, then commit
+  them on their own. The first start under the unit is still to be tried;
 - have from Tir Admin the word that the CSP below is final, with its install
   plan (the host name is chosen; it is in the session's memory, not here);
 - one live node is at a remote site and may come and go: check read-only how it
@@ -103,22 +107,18 @@ the install:
   The console's nodes should each hold every file. Read in Dagda's code, on
   another branch than the one we build (`feature/register-gc`): each
   node ranks owners and repairs by its own value, up to the nodes present.
-  Asked of Dagda (2026-12-23): whether a raise repairs what is stored, whether
-  nodes that differ can drop a copy, a value above the nodes, and what a
-  `replicated` write then waits for;
-- the numbers for Tom, once Dagda answers our five questions on how a
-  register's majority is counted (asked 2026-12-23). "Three of four", told to
-  Tom, was our inference and is not to be relied on. The answer goes to the
-  coordinator first. Our tests of a member cut off must each say how long it
-  has been cut off, and a longer cut needs a case of its own;
+  A value above the nodes is clamped, and `replicated` waits for a majority of
+  the set (Dagda, 2026-12-23). Dagda still owes: whether a raise repairs what
+  is stored, and whether nodes that differ can drop a copy;
+- the numbers for Tom, after the ruling: how many of three and of four may be
+  away. "Three of four", told to Tom, was withdrawn on 2026-12-23;
 - decide again whether a tenant's add or change needs every member (the
   coordinator, 2026-12-23: any node may vanish, so it must not; the decision of
   2026-12-11 was for the trial). Majority commits remove its first reason, that
-  a commit ended on its writer alone. The second, that a condition is checked
-  on the writer's view only, is asked of Dagda. The aim: read at a majority,
-  write on condition at a majority, an absent member catching up on return. To
-  Tom as a finding with a recommendation, never got round by a stand-down.
-  Dagda's answer goes to the coordinator first, who decides its rule again;
+  a commit ended on its writer alone. The second stands: Dagda checks a
+  condition on the writer's view only (`RegisterExpect`). Keeping tenants'
+  records under Dannan's Agreement is a design question the coordinator has
+  put on hold until the ruling: not started. Never got round by a stand-down;
 - write the install plan and send it to the coordinator before the first node.
   Its rules: read-only checks first; one node at a time; an armed way back; a
   board note before each; no reboot; nothing that restarts Mimir; Lugh's
