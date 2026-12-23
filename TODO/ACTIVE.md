@@ -81,9 +81,13 @@ the install:
 - prove what a node serves without a majority (Tir Admin asked, 2026-12-23;
   told: by design, untested). Three and four members, files put up, a majority
   away: GET answers with the same headers; then again after that node restarts
-  alone. Unknown: whether every node holds every file's bytes (else 503), and
-  whether the `converged` read at start finishes with the peers away. Tell Tir
-  Admin the result before the install;
+  alone. Unknown: whether the `converged` read at start finishes with the peers
+  away. Tell Tir Admin the result before the install;
+- a setting for the copies kept of each file. Dagda keeps 3 by default
+  (`DistributedStoreOptions::replication`, the host's to set; we pass none), so
+  of four nodes each file is missing from one, which alone answers 503 for it.
+  The console's nodes should each hold every file. To settle first: what Dagda
+  does when nodes differ in it or it is changed on a running cluster;
 - have from Dagda how a register's majority counts a member that is away or
   stood down (asked 2026-12-23), then give Tom the numbers for three members,
   four, and four with one often away. "Three of four" is our inference, not
@@ -151,6 +155,8 @@ to Tom before code. Our current needs went to Dagda on 2026-12-23
 (`2026-12-06-requests.md`, G1): the one change since G1 and G2 were sent is
 that the specification's multipart upload (5.4) needs parts that outlive a
 connection and a node, so Dagda's "no resumable uploads" does not fit us.
+Draft 1 of the design was read and corrected the same day (G1, "Draft 1"); it
+goes to the coordinator, then to Tom.
 
 Next, in order:
 
