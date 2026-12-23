@@ -13,7 +13,7 @@ import "tir-admin-ui/styles/all.css";
 
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
-import { ApiContext, browserFetch, browserTimer, cookieEvents, EventsContext } from "tir-admin-ui";
+import { ApiContext, browserFetch, browserTimer, cookieEvents, EventsContext, TimerContext } from "tir-admin-ui";
 
 import { AonbharrApi } from "./api";
 import { screens } from "./screens";
@@ -21,7 +21,9 @@ import { screens } from "./screens";
 createRoot(document.getElementById("root")!).render(
 	<ApiContext value={new AonbharrApi(browserFetch, browserTimer)}>
 		<EventsContext value={cookieEvents}>
-			<RouterProvider router={createBrowserRouter(screens(false))} />
+			<TimerContext value={browserTimer}>
+				<RouterProvider router={createBrowserRouter(screens(false))} />
+			</TimerContext>
 		</EventsContext>
 	</ApiContext>,
 );
