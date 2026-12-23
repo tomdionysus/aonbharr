@@ -56,6 +56,17 @@ made again write nothing). DELETE needed no change: it always commits. In order:
 5. code and records committed apart, the held-word scan, the push to both
    remotes, the coordinator told. No merge into `develop` before Dagda's tag.
 
+**The console is the first site to serve** (Tir Admin, 2026-12-23, relaying
+Tom: live, on the Macha cluster). It needs the Dagda release with majority on
+Dannan 0.15.0, not 0.16.0; Tir Admin was told so, with what a node gets and
+that Aonbharr's own page answers 401 until the admin kit. Tom's yes to us
+covers one node by hand; more nodes need Tom's own word. Before the install:
+
+- drive one member over plain loopback with the fallback and the tenant's
+  headers (`build/try-node.sh` has tried neither, and only over TLS);
+- write the systemd unit;
+- have from Tir Admin the host name, headers, excepted prefixes and largest file.
+
 **Next: the Dannan 0.16.0 items, on a feature branch off
 `feature/register-majority`** once that is green. Dagda's branch for it is
 ready (2026-12-23): `feature/dannan-0160` at `e4aaea8bd`, on Dannan
