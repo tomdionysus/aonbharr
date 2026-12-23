@@ -46,7 +46,8 @@ made again write nothing). DELETE needed no change: it always commits. In order:
    `/home/tom/aonbharr/build-cbe0fbf78`; the run installs Dagda develop
    `cbe0fbf78` on Dannan 0.15.0, library only, in its `prefix/usr`. The
    older prefix, `build-dev/prefix/usr`, stays for `feature/listeners`;
-2. Lir is told the machine and that path, and copies it: promised;
+2. Lir and Lugh are told the machine, the path and the commit, and copy the
+   prefix: promised;
 3. `AONBHARR_DAGDA_VERSION` moves to the version the build reports, a fresh
    configure, both libraries checked with `ldd`;
 4. red once each, by deliberate break: `majority` false (the cut-off cases),
