@@ -33,6 +33,33 @@ prefix, on a feature branch; merge into our `develop` only after the
 upstream's tag; package, release and deploy nothing on an untagged pin. An
 integration fault goes to the upstream's session and the coordinator at once.
 
+**In hand: majority registers, on `feature/register-majority`** (off
+`feature/listeners`; nothing written but this plan). It is built against a
+new private prefix, Dagda develop `bbad838c9` on Dannan 0.15.0, as
+`RegisterOptions::majority` (`188f0b913`) is not in `37e5d90f`; our exact
+Dagda pin moves to the version that tree reports. In order:
+
+1. two cores on jupiter or saturn (queued), then the prefix, the library only;
+2. the tests, red first: a put and a remove whose node is cut off are
+   unfinished and not acknowledged; the same upload put again while cut off is
+   still not acknowledged, and is once the members are back;
+3. one function in `aonbharr/names/` giving the options both spaces are opened
+   with, `Registers::defaults()` with `majority` set, used at every open
+   (`namespace.cpp`, `tenant_loader.cpp`, `tenant_intake.cpp` twice): the
+   option is not in the head and binds only the node that opened with it;
+4. `Namespace::Core::settle` (`namespace.cpp:568`) commits again. It answers
+   committed when a put made again finds its own record on this node, which
+   under majority may be the very commit that fell short; it must write the
+   record again, expecting the version held, and answer by that commit. The
+   intake needs no such change: it asks every member after its write;
+5. the full suite, then the design note, the spec and README where they say
+   what a write waits for. No merge into `develop` before Dagda's tag.
+
+**The Dannan 0.16.0 items wait for a Dagda branch on Dannan develop.** One
+process links both, and Dagda's develop needs Dannan 0.15.0. The coordinator
+ordered that branch as Dagda's next job after its advert cap (2026-12-23);
+Dagda tells us its name when it compiles. Then the admin kit and capacity.
+
 **Dagda 0.10.0 carries the large-object lifecycle** (Tom, 2026-12-23,
 relayed): one design for G1, G2, Mimir's large values and Ilmarinen's needs,
 to Tom before code. Our current needs went to Dagda on 2026-12-23
@@ -71,8 +98,8 @@ on a source read.
 
 Waiting on Dagda, in its order (no dates; it reports each step):
 
-1. `RegisterOptions::majority` (Decisions) and the key bound lift, each in
-   whichever Dagda release its branch merges in (the coordinator says when);
+1. a release with `RegisterOptions::majority` (on its develop) and the key
+   bound lift (the coordinator says when);
 2. G10, ordered reads over a space's values, after those;
 3. Dagda 0.9.0 (DurableStore, wrap/2, post-quantum stage 1, owed-alone; on
    Dannan 0.15.0; one-way, as wrap/2 has no wrap/1 path and a node on 0.8.x
@@ -255,7 +282,9 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
 - **Every write acknowledged to a client waits for a majority** (the
   coordinator, 2026-12-14, on Dagda's finding): Dagda's
   `RegisterOptions::majority` on the names tree and the tenant registers;
-  a commit short of it is not acknowledged.
+  a commit short of it is not acknowledged, and nor is a put made again
+  that finds that commit standing on this node alone (2026-12-23): it is
+  written again, so that a majority holds it before the client is told.
 - **The header-line bound is one setting, applied where we store or key**
   (the coordinator, 2026-12-13, rule 3): `http.header_line_bytes`, nginx's
   8 KiB by default, refused past Dagda's tree key bound and following it when
