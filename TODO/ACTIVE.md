@@ -17,7 +17,7 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 
 Uploads write content at the tenant's durability, `durable` by default and
 never below `replicated`, and go on to the path's commit when Dagda answers
-`met`; how `durable` counts is part of the ruling below.
+`met`; the majority of the set is added to that, below.
 
 **Now, on `feature/listeners`.** It builds only against the dev prefix
 `/home/tom/aonbharr/build-dev/prefix/usr` on jupiter and saturn (Dannan
@@ -47,12 +47,16 @@ writing a put's own record again, eight new cases and one changed
 (`APutMadeAgainFindsItsOwnRecordAndConfirmsIt`, which had required that a put
 made again write nothing). DELETE needed no change: it always commits.
 
-**Held for a ruling** (the coordinator, asked 2026-12-23): what a member
-without a majority answers a write, and how `durable` counts. Until its words
-are here, neither the 503 nor the cases that expect it are changed
-(`APutCutOff...`, `ARemoveCutOff...`, `AMemberRestartedAlone...`,
-`AMemberThatNoLongerSeesItsPeers...`, in `names_namespace_test.cpp`), and this
-branch is not pushed. The build of Dagda below does not wait for it. In order:
+**Ruled** (Tom, 2026-12-24, through the coordinator; under Decisions): a
+write short of its copies stays a 503, so the four cut-off cases in
+`names_namespace_test.cpp` stand as written; and what an upload is
+acknowledged on changes. Two cases for that are written in
+`serve_uploads_test.cpp` (`AnUploadToAMemberLongAloneIsA503AndNamesNothing`,
+expected red until the change, and
+`AnUploadWithOneMemberOfThreeLongAwayIsA201OnTwoCopies`); the change itself,
+in `Uploads::was_written`, is not made until the first is seen red. The new
+wording of P3.3 is with the coordinator and nothing public changes before the
+answer. This branch is not pushed until the coordinator clears it. In order:
 
 1. two cores on jupiter or saturn (queued; the claim's text still says
    `bbad838c9`). Sources and `prefix-cbe.sh` are staged on both in
@@ -66,7 +70,7 @@ branch is not pushed. The build of Dagda below does not wait for it. In order:
    configure, both libraries checked with `ldd`;
 4. red once each, by deliberate break: `majority` false (the cut-off cases),
    then `settle` answering committed as before (the put's second try). Then
-   green, then the suite once (399 before, 407 with the eight new cases).
+   green, then the suite once (399 before, 409 with the ten new cases).
    `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` is expected red on
    `cbe0fbf78`; its result goes to the coordinator;
 5. code and records committed apart, the held-word scan, the push to both
@@ -110,7 +114,7 @@ the install:
   A value above the nodes is clamped, and `replicated` waits for a majority of
   the set (Dagda, 2026-12-23). Dagda still owes: whether a raise repairs what
   is stored, and whether nodes that differ can drop a copy;
-- the numbers for Tom, after the ruling: how many of three and of four may be
+- the numbers for Tom, once Dagda's design is settled: how many of three and of four may be
   away. "Three of four", told to Tom, was withdrawn on 2026-12-23;
 - decide again whether a tenant's add or change needs every member (the
   coordinator, 2026-12-23: any node may vanish, so it must not; the decision of
@@ -394,6 +398,15 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
 - **Uploads keep the tenant's durability** (2026-12-14, the coordinator's
   ask): `durable` by default, never below `replicated`; only the names
   registers wait for Dagda's majority.
+- **An acknowledged upload is on a majority of its replication set** (Tom,
+  2026-12-24, through the coordinator: "hosts that promise survival of a node
+  loss (Aonbharr) use `replicated`"). Dagda's levels do not change; a write
+  short of that is kept, not dropped, and its client is told 503. How we meet
+  it is proposed to the coordinator: `durable` waits for every member present
+  and for that majority, members away counted, so it is never weaker than
+  `replicated`. A path entry needs the same of its register's commit, which
+  waits on what Dagda's answer reports, and a settle, which waits on Dagda's
+  draft.
 - **A directory is sorted on another field by an index of Dagda's** (Tom,
   2026-12-14): not a scan of the whole directory per page, and not path
   order only. Asked of Dagda as G10; until it lands, a sort on any field
