@@ -2,6 +2,17 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-23: the Tenants screen searches and sorts the whole list
+
+`3c248eb`, on `feature/listeners`. The screen filtered and sorted only the
+page it had loaded; it now asks the service's `q` and `sort`, through
+tir-admin-ui 0.1.7's `searching` and `ordering`, and the box waits for a pause
+in the typing. The stand-in's `q` missed a tenant's hosts and searched its
+durability, and one case asserted that; both now follow the service
+(`TheTenantsSearchCoversTheirHosts`). Three new cases. On jupiter, one core:
+4 of 31 red on the old code (the three, and the corrected one), then
+`tools/ci.sh dashboard` 31 of 31, `tsc` and both builds clean.
+
 ## 2026-12-23: large-object needs sent to Dagda for 0.10.0
 
 Tom ruled (relayed) that Dagda 0.10.0 carries the large-object lifecycle;
