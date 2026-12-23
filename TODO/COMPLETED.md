@@ -2,6 +2,15 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-23: large-object needs sent to Dagda for 0.10.0
+
+Tom ruled (relayed) that Dagda 0.10.0 carries the large-object lifecycle;
+Dagda asked for what is current. Sent: sizes, read shapes, restart, how an
+object ends, and one change, multipart parts that outlive a connection and
+a node (`2026-12-06-requests.md`, G1 and G2). Hosted CI on `develop`
+(`bf5f6c5`, `actions/checkout` v7) passed, run 51366179148; reported.
+Handoff: nothing in progress; the next steps are `ACTIVE.md`'s.
+
 ## 2026-12-23: third-party dependencies to their latest releases
 
 Tom's order, relayed by the coordinator: common packages and dependencies to

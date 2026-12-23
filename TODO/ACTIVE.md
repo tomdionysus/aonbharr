@@ -1,6 +1,6 @@
 # Aonbharr - Active Work
 
-Last updated: 2026-12-22. `COMPLETED.md` is the record. The history was
+Last updated: 2026-12-23. `COMPLETED.md` is the record. The history was
 rewritten on 2026-12-14 to Tom's address (`COMPLETED.md`); commit ids here
 are the new ones, and `build/before-author-fix.bundle` keeps the old. The specification
 is [`2026-12-06-spec.md`](2026-12-06-spec.md); the asks of the other
@@ -59,7 +59,15 @@ react-router 8 waits on `tir-admin-ui` (its peer range is `^7.13`). The
 dashboard now has a CI job (`tools/ci.sh dashboard`, Node 24 on arm64,
 Chromium), the coordinator's finding; it runs on `develop` when this branch
 merges, since the dashboard is not on `develop` before then. Its first hosted
-run is to be read once then, and `develop`'s run for `bf5f6c5` once now.
+run is to be read once then. `develop`'s run for `bf5f6c5` passed (run
+51366179148), reported to the coordinator.
+
+**Dagda 0.10.0 carries the large-object lifecycle** (Tom, 2026-12-23,
+relayed): one design for G1, G2, Mimir's large values and Ilmarinen's needs,
+to Tom before code. Our current needs went to Dagda on 2026-12-23
+(`2026-12-06-requests.md`, G1): the one change since G1 and G2 were sent is
+that the specification's multipart upload (5.4) needs parts that outlive a
+connection and a node, so Dagda's "no resumable uploads" does not fit us.
 
 Next, in order:
 
