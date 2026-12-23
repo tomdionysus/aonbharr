@@ -77,10 +77,18 @@ the install:
   plan (the host name is chosen; it is in the session's memory, not here);
 - find out whether a member that peers cannot dial (one live node has no public
   IPv4 yet) is a full member of ours. Dannan relays to such a node by its
-  documents (`../dannan/docs/overview.md`); ours is untried. It comes and
-  goes, and it counts: while it is away the other three are the majority of
-  four exactly, so one more away stops every write. Find out from Dagda
-  whether a member stood down leaves that count, and put it to Tom with the plan;
+  documents (`../dannan/docs/overview.md`); ours is untried. It comes and goes;
+- have from Dagda how a register's majority counts a member that is away or
+  stood down (asked 2026-12-23), then give Tom the numbers for three members,
+  four, and four with one often away. "Three of four" is our inference, not
+  Dagda's word;
+- decide again whether a tenant's add or change needs every member (the
+  coordinator, 2026-12-23: any node may vanish, so it must not; the decision of
+  2026-12-11 was for the trial). Majority commits remove its first reason, that
+  a commit ended on its writer alone. The second, that a condition is checked
+  on the writer's view only, is asked of Dagda. The aim: read at a majority,
+  write on condition at a majority, an absent member catching up on return. To
+  Tom as a finding with a recommendation, never got round by a stand-down;
 - write the install plan and send it to the coordinator before the first node.
   Its rules: read-only checks first; one node at a time; an armed way back; a
   board note before each; no reboot; nothing that restarts Mimir; Lugh's
