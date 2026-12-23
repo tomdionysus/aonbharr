@@ -2,6 +2,24 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-23: third-party dependencies to their latest releases
+
+Tom's order, relayed by the coordinator: common packages and dependencies to
+their latest versions, our own stack excepted.
+
+- The dashboard, on saturn (one core): `npm audit` found 0 vulnerabilities
+  before and after. TypeScript 5.9.3 to 7.1.2, Vite 7.3.8 to 8.4.5 (rolldown),
+  Playwright 1.63.0 to 1.66.1, `@types/node` 22 to 26, `@types/react` 19.3.4,
+  react-router 7.18.7 to 7.18.8. react-router 8 waits on `tir-admin-ui`, whose
+  0.1.7 asks for `^7.13`. Vitest 5.1.2 is the latest. `tsc` clean, vitest 28 of
+  28, the build clean; Vite 8 warns that react-router's `"use client"` may
+  not be kept, which matters only to server components.
+- The workflows: `actions/checkout` v4 to v7 (`feature/dependencies` off
+  `develop`, and on `feature/listeners`); `codeql-action` v4 is the latest,
+  and `debian:trixie` is the current stable.
+- Not ours to move: GoogleTest and the toolchains come from the build
+  machines' packages; Dannan and Dagda keep their planned pins.
+
 ## 2026-12-22: one member driven with curl
 
 `build/try-node.sh` ran one aonbharrd member on jupiter (Dannan 0.15.0,
