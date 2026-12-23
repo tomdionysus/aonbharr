@@ -82,7 +82,16 @@ the install:
   told: by design, untested). Three and four members, files put up, a majority
   away: GET answers with the same headers; then again after that node restarts
   alone. Unknown: whether the `converged` read at start finishes with the peers
-  away. Tell Tir Admin the result before the install;
+  away. Tell Tir Admin the result before the install. Shape of the
+  tests, not written yet: the cut-off case in `serve_files_test.cpp`
+  (`Serving` of 3 and of 4 nodes, tenant with headers and a fallback, files
+  put, `cluster.nodes.network().partition({{0}, {1, 2}})`, past the
+  simulated `dead_after`, GET and HEAD compared field by field with those
+  taken before; with 4, a file node 0 has no copy of is 503, and 200 once one
+  peer is back). The restart case in `names_namespace_test.cpp`: `names`
+  stopped and dropped, node 0 restarted with its peers cut off, a new
+  `Namespace` on `stores.api(0)`, then whether the space becomes readable
+  and the object reads;
 - a setting for the copies kept of each file. Dagda keeps 3 by default
   (`DistributedStoreOptions::replication`, the host's to set; we pass none), so
   of four nodes each file is missing from one, which alone answers 503 for it.
