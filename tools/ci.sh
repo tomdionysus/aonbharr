@@ -17,6 +17,7 @@
 #   tools/ci.sh asan       AddressSanitizer and UndefinedBehaviorSanitizer
 #   tools/ci.sh tsan       ThreadSanitizer
 #   tools/ci.sh coverage   a coverage build's tests; lcov report build-ci/coverage.info
+#   tools/ci.sh dashboard  the dashboard on Node 24: tsc, vitest in Node and Chromium, the build
 #
 # Aonbharr exports no library, so there is no package step.
 #
@@ -31,6 +32,9 @@
 # the public repositories.
 # Needs g++ cmake ninja-build libssl-dev zlib1g-dev libyaml-cpp-dev libgtest-dev
 # openssl, the stack step's packages, and for its step clang, clang-format or lcov.
+# The dashboard step needs Node 24 and npm, and Chromium's libraries (playwright
+# install-deps chromium, as root); its node_modules and Chromium are npm's and
+# Playwright's own.
 
 set -eu
 
@@ -38,6 +42,8 @@ top=$(cd "$(dirname "$0")/.." && pwd)
 out=${AONBHARR_CI_OUT:-$top/build-ci}
 jobs=${AONBHARR_CI_JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)}
 step=${1:-}
+# The dashboard's Node: the build nodes' major, and package.json's @types/node line.
+dashboard_node=24
 dannan_version=$(sed -n 's/^set(AONBHARR_DANNAN_VERSION "\(.*\)")$/\1/p' "$top/CMakeLists.txt")
 dagda_version=$(sed -n 's/^set(AONBHARR_DAGDA_VERSION "\(.*\)")$/\1/p' "$top/CMakeLists.txt")
 
@@ -166,8 +172,19 @@ case "$step" in
     rm "$out/all.info" "$out/library.info"
     lcov --summary "$out/coverage.info" --ignore-errors "$ignore"
     ;;
+  dashboard)
+    # The Node the build nodes run, which @types/node follows: other Node is refused, not tried.
+    node_major=$(node -p 'process.versions.node.split(".")[0]')
+    [ "$node_major" = "$dashboard_node" ] || { echo "the dashboard is built on Node $dashboard_node, not $node_major" >&2; exit 1; }
+    cd "$top/dashboard"
+    npm ci --no-fund
+    npx tsc
+    npx playwright install chromium
+    npm test
+    npm run build
+    ;;
   *)
-    echo "usage: tools/ci.sh stack|check|release|clang|asan|tsan|coverage|pinned-boost <dir>" >&2
+    echo "usage: tools/ci.sh stack|check|release|clang|asan|tsan|coverage|dashboard|pinned-boost <dir>" >&2
     exit 2
     ;;
 esac
