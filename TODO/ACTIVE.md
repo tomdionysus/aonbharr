@@ -63,16 +63,18 @@ made again write nothing). DELETE needed no change: it always commits. In order:
 5. code and records committed apart, the held-word scan, the push to both
    remotes, the coordinator told. No merge into `develop` before Dagda's tag.
 
-**The console is the first site to serve** (Tir Admin, 2026-12-23, relaying
-Tom: live, on the Macha cluster). It needs the Dagda release with majority on
-Dannan 0.15.0, not 0.16.0; Tir Admin was told so, with what a node gets and
-that Aonbharr's own page answers 401 until the admin kit. Tom's yes to us
-covers one node by hand; more nodes need Tom's own word. Before the install:
+**The console is the first site to serve**, on all four live Macha nodes, by
+hand (Tom, directly, 2026-12-23; Decisions). It needs the Dagda release with
+majority on Dannan 0.15.0, not 0.16.0, and our full gate on it. HAProxy and
+the site's files are Tir Admin's install plan, which goes to the coordinator
+and then to Tom. Aonbharr's own page answers 401 until the admin kit. Before
+the install:
 
 - drive one member over plain loopback with the fallback and the tenant's
   headers (`build/try-node.sh` has tried neither, and only over TLS);
 - write the systemd unit;
-- have from Tir Admin the host name (Tom's to choose) and the final CSP.
+- have from Tir Admin the final CSP, with its install plan (the host name is
+  chosen; it is in the session's memory, not here).
 
 Its settings (Tir Admin, 2026-12-23): fallback `/index.html`, excepted
 `/assets/` and `/config.json`; Content-Security-Policy (about 550 characters, growing with each
@@ -100,7 +102,14 @@ into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
   `Verifier` in place of `serve::AdminCheck`, its CORS, manifest, whoami,
   cluster and node, its error shape in place of ours. Programs sign in with
   the kit's `TokenVerifier`. People sign in at the console through Lugh, so
-  that needs Lugh's OIDC verifier for the kit's port, from a Lugh on 0.16.0.
+  that needs Lugh's OIDC verifier for the kit's port: not written yet, no
+  date; it comes in `lugh-dev` with Lugh's release on 0.16.0, and before that
+  as a client-only build of a feature branch in a private prefix (Tir Admin,
+  2026-12-23). Tir Admin tries our real manifest once the branch has the kit.
+- Two changes to the contract (`../tir-admin/docs/admin-api.md`):
+  `aonbharr:admin` includes `aonbharr:read`, applied by the service (Dannan is
+  asked to do it in the kit), and `internal` (500) is in the error table.
+  Check our routes, `openapi.json` and the stand-in against both.
 - Then the dashboard's `PathItem.version`; then capacity and the classical
   certificate settings (`a3922312` is in `5ad4c7ea`).
 
@@ -157,7 +166,7 @@ Then: the pin to the Dagda release on Dannan 0.15.0 that carries majority, fixin
 the full gate (release and one `-fsigned-char` run), `ci.sh check`,
 `LLMS.yaml` rationalised; the merge into `develop`, merged branches removed
 from both remotes (`/Users/tom/devroot/lir-develop-cluster/build/branches-order.md`);
-one Macha node by hand, telling Tom the node and how to reach it; 0.1.0 only
+the four live Macha nodes by hand, telling Tom how to reach them; 0.1.0 only
 with the coordinator's fresh yes, naming the functionality.
 
 **The listeners** (`feature/listeners`) are done but for the classical
@@ -396,9 +405,13 @@ keyed hash. Outside origins and S3 clients (SigV4, HMAC) are external.
   refusal list keeps out those that would break HTTP (framing, connection
   and caching fields the server owns). Why: "configurable per tenant" meant
   more than values. Designed and tested first, its own commit, after the add.
-- **One Macha node, by hand, without asking again**, as soon as the
-  listeners pass their gate on Dannan 0.15.0; Tom is told the node and how
-  to reach it. Nothing packaged; the admin API refuses every request until
+- **All four live Macha nodes, by hand** (Tom, directly, 2026-12-23, asked
+  whether three and which; it replaces the yes for one node), to serve Tir
+  Admin's console, once Dagda's majority release is tagged and our full gate
+  passes on it. Why: one node's loss would lose the site. A majority of four
+  is three, so a write survives one node away, as with three nodes; a tenant
+  is added or changed only with all four answering, or the missing one stood
+  down. Nothing packaged; the admin API refuses every request until
   the 0.16.0 kit.
 - **The slow lease test is mended before the add is committed.** Done:
   the fixture sets Dagda's own lease term (`LeaseOptions::absence`) to a
@@ -431,15 +444,15 @@ routes is packaged or deployed before the kit.
   Built while cores are awaited, the tenant change first. Scopes
   `aonbharr:read` and `aonbharr:admin` (read-only screens need the first,
   changes the second). CLAUDE.md names `tir-admin-ui`, by his yes.
-- **First serving is on one Macha node; the listeners still wait** (Tom,
+- **First serving is on live Macha nodes; the listeners still wait** (Tom,
   directly, 2026-12-13, asked to see Aonbharr serving that day). He chose:
   one live Macha node rather than a trial on the build Pis first; no
   loopback listener ahead of the repin ("The listeners wait" stands);
   and the tenant change finished and committed before the serving work. So
   serving comes after the repin to Dannan 0.15.0 (Tom, 2026-12-13, "Serve
   on 0.15") and the listeners. Until
-  there is a package it is a hand install on that node, with his yes in the
-  installing session and the coordinator's rules (one node, a way back,
+  there is a package it is a hand install, with his yes in the
+  installing session and the coordinator's rules (one node at a time, a way back,
   nothing that restarts Mimir).
 - **Plain HTTP on loopback is a named relaxation** (Tom, directly,
   2026-12-13). A listener bound to loopback behind the node's own TLS front
