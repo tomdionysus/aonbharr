@@ -33,6 +33,12 @@ prefix, on a feature branch; merge into our `develop` only after the
 upstream's tag; package, release and deploy nothing on an untagged pin. An
 integration fault goes to the upstream's session and the coordinator at once.
 
+**Order of work** (Tom, 2026-12-23, relayed by the coordinator: "Your Tir
+Admin plugin should be higher priority."; the reading is the coordinator's):
+the majority run in hand first, since both of the next stand on it; then the
+plugin's real API, on Dannan 0.16.0's admin kit, and serving the console;
+then everything else that is not on the critical path.
+
 **In hand: majority registers, on `feature/register-majority`** (off
 `feature/listeners`, not pushed). The code, its tests and the design note are
 written and formatted, in the working tree, not compiled and not committed:
@@ -46,8 +52,9 @@ made again write nothing). DELETE needed no change: it always commits. In order:
    `/home/tom/aonbharr/build-cbe0fbf78`; the run installs Dagda develop
    `cbe0fbf78` on Dannan 0.15.0, library only, in its `prefix/usr`. The
    older prefix, `build-dev/prefix/usr`, stays for `feature/listeners`;
-2. Lir and Lugh are told the machine, the path and the commit, and copy the
-   prefix: promised;
+2. the finished prefix is copied to all four Pis at that same path (Tom's rule,
+   relayed 2026-12-23: build dependencies everywhere); Lir, Lugh and the
+   coordinator are told when it is there, with the commit: promised;
 3. `AONBHARR_DAGDA_VERSION` moves to the version the build reports, a fresh
    configure, both libraries checked with `ldd`;
 4. red once each, by deliberate break: `majority` false (the cut-off cases),
@@ -89,7 +96,12 @@ into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
   and 0.16.0 takes names, so it is registered as `aonbharr/<message>`. We pass
   Dagda no exchange numbers, so `NodeOptions::exchange.types` changes nothing.
 - Wire 4 alone: every node of a cluster stops and starts together.
-- Then the admin kit's credential check, capacity, and the classical
+- First the admin kit (`dannan::admin`): our routes on its `Api`, its
+  `Verifier` in place of `serve::AdminCheck`, its CORS, manifest, whoami,
+  cluster and node, its error shape in place of ours. Programs sign in with
+  the kit's `TokenVerifier`. People sign in at the console through Lugh, so
+  that needs Lugh's OIDC verifier for the kit's port, from a Lugh on 0.16.0.
+- Then the dashboard's `PathItem.version`; then capacity and the classical
   certificate settings (`a3922312` is in `5ad4c7ea`).
 
 **Dagda 0.10.0 carries the large-object lifecycle** (Tom, 2026-12-23,
