@@ -51,12 +51,28 @@ made again write nothing). DELETE needed no change: it always commits.
 write short of its copies stays a 503, so the four cut-off cases in
 `names_namespace_test.cpp` stand as written; and what an upload is
 acknowledged on changes. Two cases for that are written in
-`serve_uploads_test.cpp` (`AnUploadToAMemberLongAloneIsA503AndNamesNothing`,
+`serve_uploads_test.cpp` (`AnUploadToAMemberLongAloneIsA503AndMadeAgainAfterTheHealIsA201`,
 expected red until the change, and
 `AnUploadWithOneMemberOfThreeLongAwayIsA201OnTwoCopies`); the change itself,
-in `Uploads::was_written`, is not made until the first is seen red. The new
-wording of P3.3 is with the coordinator and nothing public changes before the
-answer. This branch is not pushed until the coordinator clears it. In order:
+in `Uploads::was_written`, is not made until the first is seen red. It takes
+the set's size from the evidence (`in_set`), never working the set out again.
+P3.3's new text is agreed with the coordinator and lands with the code that
+keeps it, once green, in the specification and the public docs together:
+
+> In a cluster that keeps two or more copies of each file, an upload
+> acknowledged at `replicated` or `durable` survives the loss of any one node
+> holding it: it is acknowledged only once a majority of the file's
+> replication set, members that are away counted, has it on disk. Short of
+> that the answer is 503, which leaves nothing a later read can see as the
+> file, and the upload is safe to make again. An upload cut off leaves no
+> entry and no spool after restart.
+
+Beside it, one plain sentence until Dagda 0.9.0's register commits say how
+many disks hold them and of how many: a path's record, and so a DELETE, is
+not yet held to that majority. Dagda counts a register's majority over the
+nodes active now, so a member cut off for longer than `dead_after` commits
+alone. The finding may be named in our files (the coordinator, 2026-12-24).
+In order:
 
 1. two cores on jupiter or saturn (queued; the claim's text still says
    `bbad838c9`). Sources and `prefix-cbe.sh` are staged on both in
@@ -402,7 +418,7 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
   2026-12-24, through the coordinator: "hosts that promise survival of a node
   loss (Aonbharr) use `replicated`"). Dagda's levels do not change; a write
   short of that is kept, not dropped, and its client is told 503. How we meet
-  it is proposed to the coordinator: `durable` waits for every member present
+  it is the coordinator's and ours: `durable` waits for every member present
   and for that majority, members away counted, so it is never weaker than
   `replicated`. A path entry needs the same of its register's commit, which
   waits on what Dagda's answer reports, and a settle, which waits on Dagda's
