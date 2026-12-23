@@ -65,7 +65,15 @@ covers one node by hand; more nodes need Tom's own word. Before the install:
 - drive one member over plain loopback with the fallback and the tenant's
   headers (`build/try-node.sh` has tried neither, and only over TLS);
 - write the systemd unit;
-- have from Tir Admin the host name, headers, excepted prefixes and largest file.
+- have from Tir Admin the host name (Tom's to choose) and the final CSP.
+
+Its settings (Tir Admin, 2026-12-23): fallback `/index.html`, excepted
+`/assets/`; Content-Security-Policy (about 550 characters, growing with each
+service), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+no Permissions-Policy; `max-age=31536000, immutable` on `assets/`, `no-cache`
+on `index.html`, `config.json` and `robots.txt`; 14 files, the largest 235,625
+bytes; assets go up first, then `config.json`, then `index.html`. All of it
+fits what is written.
 
 **Next: the Dannan 0.16.0 items, on a feature branch off
 `feature/register-majority`** once that is green. Dagda's branch for it is
