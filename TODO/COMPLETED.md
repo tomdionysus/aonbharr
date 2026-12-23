@@ -9,7 +9,8 @@ their latest versions, our own stack excepted.
 
 - The dashboard, on saturn (one core): `npm audit` found 0 vulnerabilities
   before and after. TypeScript 5.9.3 to 7.1.2, Vite 7.3.8 to 8.4.5 (rolldown),
-  Playwright 1.63.0 to 1.66.1, `@types/node` 22 to 26, `@types/react` 19.3.4,
+  Playwright 1.63.0 to 1.66.1, `@types/node` 22 to 24.19.5 (the Pis run Node 24, and CI builds no
+  dashboard), `@types/react` 19.3.4,
   react-router 7.18.7 to 7.18.8. react-router 8 waits on `tir-admin-ui`, whose
   0.1.7 asks for `^7.13`. Vitest 5.1.2 is the latest. `tsc` clean, vitest 28 of
   28, the build clean; Vite 8 warns that react-router's `"use client"` may
