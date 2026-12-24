@@ -101,7 +101,7 @@ const lines = (text: string) =>
 
 const blank: TenantSettings = {
 	hosts: [],
-	durability: "durable",
+	durability: "replicated",
 	entries_max: 100000,
 	upload_max: 1073741824,
 	cache: "no-cache",

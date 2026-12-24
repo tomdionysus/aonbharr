@@ -138,7 +138,8 @@ TEST(ServeUploads, ANewPathIsA201WithItsEvidenceAndIsServed) {
   EXPECT_EQ(text_at(version, "stamp"), std::to_string(found.version.stamp)) << "a string, as a stamp is past a JSON reader's whole numbers";
   EXPECT_EQ(text_at(version, "node"), to_string(found.version.node));
   const auto& write = told.at("write").as_object();
-  EXPECT_EQ(text_at(write, "durability"), "durable");
+  EXPECT_EQ(text_at(write, "durability"), "replicated") << "what a tenant asks for unless it says otherwise";
+  EXPECT_EQ(write.at("held").to_number<uint64_t>(), 1u);
   ASSERT_EQ(write.at("copies").as_array().size(), 1u);
   const auto& copy = write.at("copies").as_array().at(0).as_object();
   EXPECT_EQ(text_at(copy, "node"), to_string(serving.cluster.nodes.id(0)));
@@ -491,11 +492,45 @@ TEST(ServeUploads, AnUploadWithOneMemberOfThreeLongAwayIsA201OnTwoCopies) {
   EXPECT_EQ(held, 2u) << made.body();
 }
 
-// P3.3 at four copies of four members: a majority is three, so one member may be away and two may not.
+// P3.3 at the default level: a majority of the set is enough while a member that has just stopped is still
+// counted as live, and the answer says how many disks hold the file. `durable` is the tenant's to choose, and
+// waits for that member, so it answers 503 meanwhile.
+TEST(ServeUploads, WithOneOfFourStillCountedAsLiveTheDefaultIsA201AndDurableIsA503) {
+  for (const bool durable : {false, true}) {
+    SCOPED_TRACE(durable ? "durable" : "the default");
+    Served setup;
+    setup.size = 4;
+    setup.replicas = 4;
+    setup.dead_after = long_counted;
+    setup.options.write_deadline = milliseconds(10000);  // answered well before the member is counted gone
+    if (durable) setup.given = keyed({{"acme", 10}}, [](Tenant& tenant) { tenant.durability = Durability::durable; });
+    Uploading serving(setup);
+    ASSERT_SERVES(serving, "acme");
+    const auto counted = [&] { return serving.cluster.nodes.node(0).context().nodes().active().size(); };
+    const auto all = counted();
+    serving.cluster.nodes.network().partition({{0, 1, 2}, {3}});
+    const auto got = serving.upload("/one-away", "hello, three");
+    EXPECT_EQ(counted(), all) << "the member is no longer counted, so this proves nothing";
+    if (durable) {
+      EXPECT_EQ(got.result_int(), 503u) << got.body();
+      continue;
+    }
+    ASSERT_EQ(got.result_int(), 201u) << got.body();
+    const auto told = object_of(got);
+    const auto& write = told.at("write").as_object();
+    EXPECT_EQ(text_at(write, "durability"), "replicated");
+    EXPECT_EQ(write.at("held").to_number<uint64_t>(), 3u) << got.body();
+    EXPECT_EQ(serving.get("/one-away").body(), "hello, three");
+  }
+}
+
+// P3.3 at four copies of four members, `durable` asked for: a majority is three, so one member that is no longer
+// counted may be away and two may not.
 TEST(ServeUploads, AtFourCopiesAnUploadNeedsThreeMembers) {
   Served setup;
   setup.size = 4;
   setup.replicas = 4;
+  setup.given = keyed({{"acme", 10}}, [](Tenant& tenant) { tenant.durability = Durability::durable; });
   Uploading serving(setup);
   ASSERT_SERVES(serving, "acme");
   const auto acknowledged = [](const Answer& answer) {

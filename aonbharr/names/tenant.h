@@ -53,7 +53,9 @@ bool is_tenant_id(std::string_view id);
 // (`*.example.org`), never alone.
 bool is_host(std::string_view host);
 
-// The least durability an upload is acknowledged at (spec 5.2); Aonbharr's own values.
+// The least durability an upload is acknowledged at (spec 5.2); Aonbharr's own values. At either, a majority of the
+// file's replication set has it on disk, members that are away counted; `durable` waits for every member of the set
+// still counted as live besides, so one that has just stopped has its uploads answered 503 until it is counted gone.
 enum class Durability : uint8_t {
   replicated = 1,
   durable = 2,
@@ -95,7 +97,7 @@ struct TenantHeader {
 
 struct Tenant {
   std::vector<std::string> hosts;  // ascending, no repeats
-  Durability durability = Durability::durable;
+  Durability durability = Durability::replicated;
   uint64_t entries_max = 0;
   uint64_t upload_max = 0;
   CachePolicy cache;                         // never inherits: it is what entries inherit

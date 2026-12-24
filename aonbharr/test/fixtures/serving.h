@@ -45,8 +45,9 @@ struct Client {
 // start() with its routes, and shut() before it stops the handlers.
 class HttpServing {
  public:
-  HttpServing(std::shared_ptr<const names::Tenants> given, size_t size, names::NamespaceOptions options = {}, size_t replicas = names::test::default_replicas)
-      : cluster(size, options, names::test::soon_dropped, replicas), current(std::move(given)), listener(cluster.world.io, config(), &cluster.time) {
+  HttpServing(std::shared_ptr<const names::Tenants> given, size_t size, names::NamespaceOptions options = {}, size_t replicas = names::test::default_replicas,
+              std::chrono::milliseconds dead_after = names::test::soon_dropped)
+      : cluster(size, options, dead_after, replicas), current(std::move(given)), listener(cluster.world.io, config(), &cluster.time) {
     if (current) cluster.names->follow(current);
   }
   void start(dannan::http::Router router, std::function<dannan::http::Response(dannan::http::Status, const std::string&)> error_body = {}) {
