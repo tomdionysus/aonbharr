@@ -83,8 +83,8 @@ real member was driven over plain loopback with the console's shape by
      start, and four real members. Next, through the claim queue on
      any build node:
      the end of `feature/keep-both`'s suite (item 3). The whole suite on
-     `feature/admin-kit` since the merge: built and run on mars from
-     `/home/tom/aonbharr/admin-kit-src`, log `/root/kit-suite.log`.
+     `feature/admin-kit` since the merge is run (2026-12-24, on mars): 432 of
+     434, the two red waiting on Dagda 0.9.0. It runs again on the tagged pins.
    - after a sync, touch every changed file on the node: rsync keeps times, so
      ninja can miss one;
    - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
@@ -183,15 +183,19 @@ real member was driven over plain loopback with the console's shape by
    `31dd64440`; on all four, read and never changed; Ath says before it
    replaces it), in `/home/tom/aonbharr/keep-both-src` on mars. First suite:
    438 of 440, and the two cases that wait on 0.9.0 are green there. The two
-   red are new and are the tests' own reads of a space nobody has written to:
-   `TheFirstTenantWaitsForAMemberThatCannotReadTheForm` (a converged read is
-   refused while a member cannot read the form) and
-   `AChangeOfNoTenantWritesNothing` (a register read with no head here is
-   unfinished, as Dagda's contract says; our answer was right). Next: read
-   without founding in both, run the two, commit. To ask Dagda: should a
-   converged read of a space with no head answer none, as its guide says of a
-   read that finds nothing? Until then the tenant loader of a new cluster with
-   such a member retries and does not load.
+   red were the tests' own reads of a space nobody has written to.
+   `AChangeOfNoTenantWritesNothing` is mended and green;
+   `TheFirstTenantWaitsForAMemberThatCannotReadTheForm` is being settled.
+   A converged read of a space with no head is refused while a member cannot
+   read the form: Dagda's fault to mend (its word, 2026-12-24), placed in 0.9.0
+   by the coordinator. It will finish with no view only when every member of
+   the roster has answered, those away included, as one that is away may have
+   written alone. Our loader is left as it is: until its first load clients
+   get 503 with Retry-After, where an empty set would answer 421 for every
+   host, which we do not know to be true. So a new cluster's first load waits
+   for every member to answer, or to leave the roster. To check at the repin:
+   0.9.0 also marks a read short and names the members it did not hear; the
+   loader and the witness must take the view of a short read when there is one.
    `heads::RegisterStampAhead` and `form_not_read` need nothing here, by
    reading: both come back as a commit that wrote nothing, with the reason.
    Dagda's leases say how they settled from 0.9.0 (contract version 9, its develop
