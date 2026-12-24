@@ -337,12 +337,28 @@ class NamesTenantIntake : public ::testing::Test {
   std::optional<std::string> written(const std::string& id, size_t on) {
     const auto head = call<dagda::HeadReadEvidence>(
         [&](auto executor, auto done) { stores.api(on).heads().read(space, dagda::HeadRead::converged, deadline, executor, done); });
-    EXPECT_TRUE(head && head->finished);
+    EXPECT_TRUE(head && head->finished) << (head ? head->why : "no answer");
     if (!head || !head->view) return std::nullopt;
     const auto read = call<dagda::RegisterRead>([&](auto executor, auto done) { stores.api(on).registers().get(space, id, deadline, executor, done); });
-    EXPECT_TRUE(read && read->finished);
+    EXPECT_TRUE(read && read->finished) << (read ? read->why : "no answer");
     if (!read || !read->value) return std::nullopt;
     return std::string(read->value->value.begin(), read->value->value.end());
+  }
+  // Whether a node holds no commit of the space: no head, or genesis (generation 1), which a founder starts
+  // with and which holds nothing. Any other read may found the space, or is refused.
+  bool unwritten(size_t on) {
+    const auto held = stores.api(on).heads().current(space);
+    EXPECT_TRUE(held.finished) << held.why;
+    return held.finished && (!held.view || held.view->generation <= 1);
+  }
+  // Each node's own generation of the space, for a failure's message.
+  std::string standing() {
+    std::string out;
+    for (size_t i = 0; i < nodes.size(); ++i) {
+      const auto held = stores.api(i).heads().current(space);
+      out += "node " + std::to_string(i) + ": " + (held.view ? "generation " + std::to_string(held.view->generation) : "no head " + held.why) + "\n";
+    }
+    return out + (waits("acme") ? "acme waits\n" : "acme is taken up\n");
   }
   void write(const std::string& id, const std::string& value) {
     const auto done = call<dagda::RegisterEvidence>([&](auto executor, auto ended) {
@@ -766,7 +782,7 @@ TEST_F(NamesTenantIntake, AChangeTakenBackBeforeItIsMadeIsNotMade) {
 TEST_F(NamesTenantIntake, AChangeBegunOnAnotherRecordIsLeftAndItsDifferencesNamed) {
   write("acme", record(serving("acme.org")));
   auto change = referrer("no-referrer");
-  change.base.emplace().front() = 1;
+  change.base.emplace().bytes.front() = 1;
   leave("acme.change", record(change));
   intake->take_up();
   ASSERT_TRUE(until([&] { return warnings() == 1; }));
@@ -990,7 +1006,7 @@ class NamesTenantIntakeApart : public NamesTenantIntake {
   // What a node holds at acme's key, every record of it.
   std::optional<dagda::heads::Register> held(size_t on) {
     auto read = call<dagda::RegisterRead>([&](auto executor, auto done) { stores.api(on).registers().get(space, "acme", deadline, executor, done); });
-    EXPECT_TRUE(read && read->finished);
+    EXPECT_TRUE(read && read->finished) << (read ? read->why : "no answer");
     if (!read || !read->value) return std::nullopt;
     read->value->siblings = std::move(read->siblings);
     return std::move(read->value);
@@ -1140,26 +1156,28 @@ TEST_F(NamesTenantIntakeApart, ASettleThatNamesOneOfTwoIsRefused) {
 }
 
 // A member of an older version cannot read two records at one key, so the first tenant waits for it: its
-// file is kept, the member is named, and the add is made once the member says it can.
+// file is kept, the member is named, and the add is made once the member says it can. Neither node says so
+// here: the second can read the form whatever it says, and would found the space when it is asked.
 TEST_F(NamesTenantIntake, TheFirstTenantWaitsForAMemberThatCannotReadTheForm) {
-  const auto reads_it = [&] {
-    for (const auto& member : nodes.node(0).context().nodes().roster())
-      if (member.id == nodes.id(1)) return (member.advert_u64(dagda::heads::forms_advert).value_or(0) & dagda::heads::forms_keep_both) != 0;
+  const auto heard_to_read = [&](size_t on, size_t of) {
+    for (const auto& member : nodes.node(on).context().nodes().roster())
+      if (member.id == nodes.id(of)) return (member.advert_u64(dagda::heads::forms_advert).value_or(0) & dagda::heads::forms_keep_both) != 0;
     return false;
   };
-  ASSERT_TRUE(until([&] { return reads_it(); }));
-  nodes.node(1).context().nodes().withdraw(dagda::heads::forms_advert);
-  ASSERT_TRUE(until([&] { return !reads_it(); }));
+  ASSERT_TRUE(until([&] { return heard_to_read(0, 1) && heard_to_read(1, 0); }));
+  for (size_t i = 0; i < 2; ++i) nodes.node(i).context().nodes().withdraw(dagda::heads::forms_advert);
+  ASSERT_TRUE(until([&] { return !heard_to_read(0, 1) && !heard_to_read(1, 0); }));
 
   leave("acme", record(serving("acme.org")));
   intake->take_up();
-  ASSERT_TRUE(until([&] { return warnings() == 1; }));
+  ASSERT_TRUE(until([&] { return warnings() == 1; })) << standing() << told();
   EXPECT_EQ(log->count(LogLevel::warn, dannan::identity::to_string(nodes.id(1))), 1u) << "it names the member; " << told();
   EXPECT_TRUE(waits("acme"));
-  EXPECT_FALSE(written("acme", 0));
+  EXPECT_TRUE(unwritten(0) && unwritten(1)) << standing();
 
-  nodes.node(1).context().nodes().advertise(dagda::heads::forms_advert, dannan::membership::u64_advert(dagda::heads::forms_keep_both));
-  ASSERT_TRUE(until([&] { return reads_it(); }));
+  for (size_t i = 0; i < 2; ++i)
+    nodes.node(i).context().nodes().advertise(dagda::heads::forms_advert, dannan::membership::u64_advert(dagda::heads::forms_keep_both));
+  ASSERT_TRUE(until([&] { return heard_to_read(0, 1) && heard_to_read(1, 0); }));
   EXPECT_TRUE(until([&] {
     retries();
     return !waits("acme");
@@ -1177,8 +1195,9 @@ class NamesTenantIntakeRequest : public NamesTenantIntake {
   // of an entry nobody holds when it is not.
   TenantWrite changing(const std::string& id, const Tenant& wanted, const Tenant& read) {
     dannan::identity::Hash256 asked{};
+    if (unwritten(1)) return {TenantWrite::Kind::change, id, wanted, [](const dannan::identity::Hash256&) { return false; }};
     const auto held = call<dagda::RegisterRead>([&](auto executor, auto done) { stores.api(1).registers().get(space, id, deadline, executor, done); });
-    EXPECT_TRUE(held && held->finished);
+    EXPECT_TRUE(held && held->finished) << (held ? held->why : "no answer");
     if (held && held->value && std::string(held->value->value.begin(), held->value->value.end()) == record(read)) asked = digest_of(*held->value);
     return {TenantWrite::Kind::change, id, wanted, [asked](const dannan::identity::Hash256& digest) { return digest == asked; }};
   }
