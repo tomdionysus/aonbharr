@@ -70,6 +70,16 @@ real member was driven over plain loopback with the console's shape by
 
 **Next, in order:**
 
+0. In hand, on `feature/admin-kit`: **the admin API's 503 before the first
+   load says why** (the coordinator asked, 2026-12-24). `in_force()` in
+   `serve/admin_api.cpp` answers only "the server is starting", while the log
+   (the first failure) and the status key `aonbharr.tenants.why` (each one)
+   carry the store's reason. To do, red first: a caller with `aonbharr:read`
+   gets the loader's own state and reason in the 503, given to the API as a
+   function by the composition root. The public 503 stays as it is: a stranger
+   is not told the members' ids. At the repin on Dagda 0.9.0, a second case,
+   red first: with a member away and nothing written, the loader's reason
+   names that member, from the read's evidence if its `why` does not.
 1. The admin kit, on `feature/admin-kit` (2026-12-24, off
    `feature/register-majority`; the findings are below):
    - done and committed (2026-12-24, `COMPLETED.md`): the kit's schemas, HEAD,
