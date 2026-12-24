@@ -62,13 +62,11 @@ real member was driven over plain loopback with the console's shape by
 
 1. The admin kit, on `feature/admin-kit` (2026-12-24, off
    `feature/register-majority`; the findings are below):
-   - in hand: the kit's schemas, HEAD, `Code::internal()` and the two time
-     settings, uncommitted in the main checkout. The suite once on the second
-     shared pair, neptune, `build-kit2/release`: 426 of 432. Two wait on Dagda
-     0.9.0; four `NodeListeners` handshake cases bound the real port 443, which
-     is in use there: a fault of the test. Its mend (loopback, any free port)
-     is written, not compiled; one core is queued on neptune. Then: that test
-     once, 13 of 13 wanted; the mend's commit; the code's; the records; push.
+   - done and committed (2026-12-24, `COMPLETED.md`): the kit's schemas, HEAD,
+     `Code::internal()` and the two time settings. Two cases stay red until
+     Dagda 0.9.0. The merge waits for Dannan's 0.16.0 and Dagda's tag on it.
+     Next: HAProxy in front of one real member (`build/try-haproxy.sh`, one
+     core), the unit's first start, then four real members.
      Tir Admin's trial in three browsers passed (2026-12-24); it did not cover
      a real Lugh, step-up, more than one member, or `aonbharr:admin` alone.
      Tom decided (relayed, 2026-12-24) that the live console waits until Lugh's

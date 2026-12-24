@@ -2,6 +2,23 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-24: the admin kit's schemas, HEAD and times, on the second pair
+
+On `feature/admin-kit`: the served document carries our routes' schemas, HEAD
+is the kit's, an unexpected failure is the kit's `Code::internal()`, and
+`admin.deadline_ms` and `admin.transfer_ms` are settings.
+
+On neptune, release, GCC, the second shared pair (Dannan `23b3ca39`, Dagda
+`48b105b7c`), a cold build. Against broken code three of the new cases were
+red as wanted; with it put back, green. The whole suite once, `-j1`: 426 of
+432. Two are the `NamesNamespace` cases that wait on Dagda 0.9.0.
+`TheAdminScopeAloneReads` passes now. The other four were `NodeListeners`
+handshake cases, which bound the real port 443, in use on that node: a fault of
+the test, which now binds loopback on any free port. After the mend that one
+file was rebuilt and `NodeListeners*` run once: 13 of 13. The whole suite has
+not run again since the mend. Not run: clang, the sanitizers, fuzz, coverage,
+the package.
+
 ## 2026-12-24: the daemon's whole start on the admin kit's branch
 
 `feature/register-majority` is merged into `feature/admin-kit` (`806bf0f`),
