@@ -752,8 +752,13 @@ hold more. The entry's digest is SHA-256 over its registers' tokens
   to the entry it was begun on;
 - the admin API's ETag and If-Match, which cover every register shown.
 
-To be proved on real members first: that a token is the same on every member
-once they have converged, a register's dot and `adopted` included.
+Members that hold the same head give the same tokens, and `adopted` is left
+out of one on purpose (Dagda, 2026-12-24). They can differ between two reforms,
+when a member that has merged keeps a register under the reform's dot: that is
+lag, so a mismatch reads as not yet converged and is tried again. A change's
+base or an If-Match may be refused across a reform though nothing else changed,
+which is safe. Dagda's other case, a register near its expiry, does not reach a
+tenant's record, which has none. The proofs still hold it on real members.
 
 **The settle.**
 
