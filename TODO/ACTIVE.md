@@ -38,7 +38,7 @@ plugin's real API, on Dannan 0.16.0's admin kit, and serving the console;
 then everything else that is not on the critical path.
 
 **Majority registers, on `feature/register-majority`** (off
-`feature/listeners`): done and committed, not pushed. 408 of 410 on Dagda
+`feature/listeners`): done and committed, not pushed. 411 of 413 on Dagda
 develop `cbe0fbf78` and Dannan 0.15.0 (`COMPLETED.md`), built on jupiter in
 `build-majority/release` from `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr`,
 which is on all four; Lir, Lugh, Louhi and the coordinator are told before it
@@ -52,18 +52,17 @@ changes. It reports 0.8.6, so `AONBHARR_DAGDA_VERSION` stays.
 - The push waits on the coordinator's answer about those two, or on 0.9.0;
   the held-word scan first. No merge into `develop` before Dagda's tag.
 
-**In hand: `storage.data.replicas`**, the copies kept of each file. In the
-working tree, not committed: the setting's test and two four-member cases
-(`WithACopyOnEveryMemberOneCutOffServesEveryFile`,
-`AtFourCopiesAnUploadNeedsThreeMembers`), none run. The code, the README,
-`LLMS.yaml` and the example configuration are in
-`build/scratch/replicas_code.rb`, to be applied only once the three are seen
-red on an incremental build on jupiter; then the three green, the suite once,
-the commit, and the result to Tir Admin (it asked for the four-member result
-and the setting).
+**`storage.data.replicas`**, the copies kept of each file, is done and
+committed there (2026-12-24, `COMPLETED.md`); Tir Admin has its answers. One
+real member was driven over plain loopback with the console's shape by
+`build/try-console.sh`.
 
-Then, in order: a real member driven over plain loopback, from
-`build/try-node.sh`; the install plan; the admin kit's branch.
+**Next, in order:** the install plan and the read-only checks it needs; the
+questions for Tom in one round; the admin kit's branch.
+
+**With Dannan** (2026-12-24, D15 in the requests): its HTTP server closes at
+once after an answer given before the body's end, and a client can see a reset
+in place of our 401, 413 or 503. No stopgap here.
 
 **The admin API's error codes.** `timed_out` and `internal` are done and Tir
 Admin is told (2026-12-24).
@@ -85,8 +84,6 @@ the site's files are Tir Admin's install plan, which goes to the coordinator
 and then to Tom. Aonbharr's own page answers 401 until the admin kit. Before
 the install:
 
-- drive one member over plain loopback with the fallback and the tenant's
-  headers (`build/try-node.sh` has tried neither, and only over TLS);
 - the first start under the systemd unit (`packaging/`, committed; its install
   tried in a DESTDIR on the cluster);
 - take the exact CSP from Tir Admin's install plan once Tom has agreed it, not
@@ -96,9 +93,10 @@ the install:
   that on 2026-12-23);
 - what a node serves without a majority is proved in the simulated cluster of
   three and told to Tir Admin (2026-12-24): it goes on serving what it holds,
-  cut off or restarted alone; a file no member in reach holds is 503. Not
-  tried with four members;
-- `storage.data.replicas` (in hand, above) at 4 on every node from the first,
+  cut off or restarted alone; a file no member in reach holds is 503. With
+  four members and four copies, one cut off serves every file, and an upload
+  succeeds with one away and is 503 with two away (simulated, 2026-12-24);
+- `storage.data.replicas` at 4 on every node from the first,
   so that each holds every file; at Dagda's default of 3 each file is missing
   from one of four, which alone answers 503 for it. Read at start: a later
   raise restarts the nodes one after another, and is judged only when all have

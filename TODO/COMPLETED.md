@@ -2,6 +2,36 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-24: the copies kept of each file, and a member on plain loopback
+
+`storage.data.replicas`, on `feature/register-majority`: the members each
+file's bytes are kept on, 3 unless set. Three new cases and a row in the flag
+table, all red first (the setting unknown; a file on three members of four;
+three copies acknowledged where four were wanted), then green:
+
+- with four copies on four members, one cut off serves every file;
+- an upload there succeeds with one member away and is 503 with two away.
+
+The upload case first crashed the test program: it walked an array inside a
+temporary already destroyed. The case was mended, not the daemon.
+
+The suite once: 411 of 413, the two red that wait on Dagda 0.9.0. jupiter,
+release, GCC, `-j1`, Dagda develop `cbe0fbf78`, Dannan 0.15.0;
+`tools/ci.sh check` clean. Not run: clang, the sanitizers, fuzz, coverage, the
+package. That a new number is applied to files already stored is read in
+Dagda's repair, not run, and members running different numbers are untested
+there too.
+
+One real member on plain loopback, driven twice by `build/try-console.sh`: the
+fallback and its exceptions, the tenant's security headers, each file's bytes
+and caching, 401 without a key, the same after a restart, and a refusal to
+start when `tls.relaxations.loopback.plain` is refused. `Cache-Control` is
+written from the policy kept, so its directives come back in our order.
+
+Found by it: in one run of the two a refused upload's client saw a connection
+reset beside its 401. Dannan's server closes with the body still arriving; read
+in its source, reported to it and to the coordinator (D15).
+
 ## 2026-12-24: handoff, the majority registers built and first run
 
 Tom ruled, through the coordinator, on writes short of their copies: a 503
