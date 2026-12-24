@@ -38,7 +38,8 @@ plugin's real API, on Dannan 0.16.0's admin kit, and serving the console;
 then everything else that is not on the critical path.
 
 **Majority registers, on `feature/register-majority`** (off
-`feature/listeners`): done and committed, not pushed. 411 of 413 on Dagda
+`feature/listeners`): done, committed and pushed to both remotes at
+`d0ffdc3` (2026-12-24). 411 of 413 on Dagda
 develop `cbe0fbf78` and Dannan 0.15.0 (`COMPLETED.md`), built on jupiter in
 `build-majority/release` from `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr`,
 which is on all four; Lir, Lugh, Louhi and the coordinator are told before it
@@ -49,8 +50,9 @@ changes. It reports 0.8.6, so `AONBHARR_DAGDA_VERSION` stays.
   `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` and the last line of
   `AMemberRestartedAloneReadsWhatItHoldsAndCommitsNothing`. P3.3 and the
   public text say so in a sentence, to be taken out then.
-- The push waits on the coordinator's answer about those two, or on 0.9.0;
-  the held-word scan first. No merge into `develop` before Dagda's tag.
+- The coordinator agreed to the push with the two red and named here
+  (2026-12-24). No merge into `develop` before Dagda's tag, and not until the
+  suite is green on it.
 
 **`storage.data.replicas`**, the copies kept of each file, is done and
 committed there (2026-12-24, `COMPLETED.md`); Tir Admin has its answers. One
@@ -61,22 +63,23 @@ real member was driven over plain loopback with the console's shape by
 
 1. The admin kit, on `feature/admin-kit` (2026-12-24, off
    `feature/register-majority`; the findings are below). In hand:
-   - the cases, written and not yet built or committed:
-     `serve_admin_api_test.cpp` goes through `admin::Api` with a fake
-     `Verifier`, none taken out, four new (a verifier that cannot say, the
-     admin scope alone, CORS, a write's own wait).
-     `TheDocumentDescribesWhatIsAnswered` still compares the served document
-     with ours, and is to be recast on what the kit serves until Dannan's
-     answer on schemas;
-   - then `serve/admin_api.*`: `AdminApi(names, tenants, write, options, log)`
-     with `add_routes(admin::Api&)`, handlers on `admin::Call`, and
-     `AdminOptions::write_wait`, the write routes' deadline, which the root
-     sets past `admin.write_deadline` so that the kit's 30 s does not cut a
-     longer one;
-   - then the pins, the witness's name, the settings (`admin.tokens`, the CORS
-     origins), the root, and the docs that name them. A core on the cluster is
-     waited for, for the first build against the 0.16.0-develop pair.
-2. The install plan: draft 1 went to the coordinator on 2026-12-24
+   - written, not yet compiled, run or committed: the cases
+     (`serve_admin_api_test.cpp` goes through `admin::Api` with a fake
+     `Verifier`, none taken out, four new: a verifier that cannot say, the
+     admin scope alone, CORS, a write's own wait), and `serve/admin_api.*` on
+     them (`add_routes(admin::Api&)`, handlers on `admin::Call`,
+     `AdminOptions::write_wait` as the write routes' deadline). The code was
+     written before the cases were seen red, so each new one is seen red once
+     against a deliberate break. `TheDocumentDescribesWhatIsAnswered` checks
+     our answers against `admin_document()`, and the kit's served document for
+     our paths and scopes only, until Dannan's answer on schemas;
+   - next: the pins (the pair reports Dannan 0.16.0 and Dagda 0.8.6), the
+     witness's question by name, the settings (`admin.tokens`, the CORS
+     origins), the root (the kit's `Api` and `TokenVerifier` in place of
+     `NoCaller`; `write_wait` set past `admin.write_deadline`; the tokens read
+     again on a reload), then the docs that name `AdminCheck`. The first build
+     is on saturn, one core.
+2. The install plan: draft 2 went to the coordinator on 2026-12-24
    (`build/live/install-plan.md`, private) and waits for its reading. It needs
    the daemon's memory measured on a build node, the first start under the
    unit, and the cluster port forwarded at every site, which Tom will do.
@@ -551,6 +554,13 @@ that browsers accept), X25519 alone for browsers (retired when those we serve
 offer the hybrid), plain HTTP on loopback (retired when the proxy speaks our
 TLS). Node-to-node is Dannan's and comes with the repin; upload keys are a
 keyed hash. Outside origins and S3 clients (SigV4, HMAC) are external.
+
+A list of key exchange groups puts `/`, never `:`, between the hybrid and
+X25519 (the coordinator, 2026-12-24, from Louhi's finding: on OpenSSL 3.5 `:`
+joins them into one tuple, and a client able to do the hybrid may settle for
+X25519). None of ours is affected: both listeners offer the suite's one group,
+and no setting names another. When `aonbharr_x25519` is built, its first case is
+that a client offering both ends on X25519MLKEM768.
 
 ### Tom's answers of 2026-12-13
 
