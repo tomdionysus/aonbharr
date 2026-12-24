@@ -90,9 +90,13 @@ real member was driven over plain loopback with the console's shape by
      carry theirs from `openapi.json`, and the served document is checked whole;
    - HEAD is answered wherever our own GET is, each read added for both, as
      Dannan's own sites do. The kit's fixed routes and its document answer 404
-     to a HEAD (RFC 9110 9.1): raised with Dannan, which has put it to
-     Tom. If taken it is for the kit's own routes alone, so ours stay added
-     for both. The shared error table is in the same round;
+     to a HEAD (RFC 9110 9.1): mended in 0.16.0 for the kit's own routes
+     alone (Tom, relayed by Dannan, 2026-12-24), so ours stay added for both;
+   - with it in 0.16.0, on Dannan's branch `feature/admin-kit-asks`, whose
+     landing commit it will send: codes for `internal`, `short_of_majority`
+     (`held`, `needed`, `members`) and `no_majority`, and an evidence object on
+     `refuse()`. Then our own `Code{"internal", ...}` in `serve/admin_api.cpp`
+     goes for the kit's, and the case for HEAD takes the kit's routes too;
    - the dashboard follows the contract's rule that `aonbharr:admin` includes
      `aonbharr:read`: the stand-in lets it read, and the sections show for
      either scope. Written with its cases, not yet run. The stand-in's
@@ -127,7 +131,7 @@ real member was driven over plain loopback with the console's shape by
        root and is served at that directory's path (`/assets/`), all of it
        immutable, as every name there carries its content's hash. With no
        `admin.web` the manifest answers `{}`, as the kit always serves the
-       route: with Tom, by Dannan, as the HEAD is (404 would be plainer);
+       route: 0.16.0 will answer 404 instead, and the README's word on it follows;
      - `http.header_bytes` stays a setting, as nginx's is one, and its default
        becomes Dannan's 64 KiB, which is past nginx's 32 KiB;
      - `/api/v1/cluster`'s id is the cluster id derived from the cluster key,
