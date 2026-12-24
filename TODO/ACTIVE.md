@@ -85,9 +85,15 @@ real member was driven over plain loopback with the console's shape by
      waits here for the second shared pair, which is to be Dannan `23b3ca39`
      (that and plan commits) with Dagda `48b105b7c`; Dagda says when it is
      copied. Then, cases first:
-     - our routes carry their parameters, request body, responses and a list's
-       `item_schema`, with `ApiOptions::schemas`, from `openapi.json`; the
-       served document is checked whole;
+     - our five routes carry their summary, parameters, request body and
+       responses from `openapi.json`, its `components` references written
+       out, as the kit's document has schemas alone; the schemas go in
+       `ApiOptions::schemas`, from a function beside `admin_document()` that the
+       root calls. The kit adds the path's captures and the `default` answer
+       itself. `RouteOptions::list` and `item_schema` are not used: the kit
+       would promise a sort by every field, and the paths sort by path alone.
+       A page's `limit` is described with the bounds in force. The served
+       document is checked whole, and every reference in it must resolve;
      - `RouteOptions::head` in place of each read added for both methods, and
        the case for HEAD takes the kit's own routes too;
      - `Code::internal()` in place of our own in `serve/admin_api.cpp`;
@@ -95,8 +101,10 @@ real member was driven over plain loopback with the console's shape by
      - no `admin.web`: `CommonOptions::manifest` left empty, so the manifest
        answers 404 and not `{}`;
      - the kit's settings carry their unit now (`admin.deadline_ms`,
-       `admin.transfer_ms`, `admin.stream_idle_ms`, `admin.stream_total_ms`):
-       ours and our docs are checked against them;
+       `admin.transfer_ms`) and are not read here: the root leaves the kit's
+       defaults, 30 s each. They become settings, as a slow client's transfer
+       is an operator's to raise. `admin.write_deadline` is ours, in seconds,
+       and stays; we have no stream;
    - Dannan's pin there is 0.16.0 (Dagda's stays 0.8.6). The build is on
      saturn, in `/home/tom/aonbharr/admin-kit-src/build-kit/release`;
    - the settings and the root (`node_admin_test.cpp`, the settings' and the
