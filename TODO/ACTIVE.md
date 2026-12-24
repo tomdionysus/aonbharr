@@ -83,10 +83,17 @@ real member was driven over plain loopback with the console's shape by
      against a deliberate break. `TheDocumentDescribesWhatIsAnswered` checks
      our answers, and those of the kit's fixed routes, against
      `admin_document()`, and the kit's served document for its paths and scopes
-     only, until Dannan's answer on schemas;
+     only. The schemas come in Dannan 0.16.0 (Tom's placing, relayed by Dannan
+     2026-12-24): optional JSON on `RouteOptions` for the parameters, the
+     request body, the responses by status with their headers and a list's item
+     schema, and component schemas on `ApiOptions`, merged into `openapi()`
+     and not validated. Dannan sends the commit when it lands; then our routes
+     carry theirs from `openapi.json`, and the served document is checked whole;
    - HEAD is answered wherever our own GET is, each read added for both, as
      Dannan's own sites do. The kit's fixed routes and its document answer 404
-     to a HEAD (RFC 9110 9.1): raised with Dannan, 2026-12-24;
+     to a HEAD (RFC 9110 9.1): raised with Dannan, which has put it to
+     Tom. If taken it is for the kit's own routes alone, so ours stay added
+     for both. The shared error table is in the same round;
    - the dashboard follows the contract's rule that `aonbharr:admin` includes
      `aonbharr:read`: the stand-in lets it read, and the sections show for
      either scope. Written with its cases, not yet run. The stand-in's
@@ -121,7 +128,7 @@ real member was driven over plain loopback with the console's shape by
        root and is served at that directory's path (`/assets/`), all of it
        immutable, as every name there carries its content's hash. With no
        `admin.web` the manifest answers `{}`, as the kit always serves the
-       route: raised with Dannan, 2026-12-24 (404 would be plainer);
+       route: with Tom, by Dannan, as the HEAD is (404 would be plainer);
      - `http.header_bytes` stays a setting, as nginx's is one, and its default
        becomes Dannan's 64 KiB, which is past nginx's 32 KiB;
      - `/api/v1/cluster`'s id is the cluster id derived from the cluster key,
