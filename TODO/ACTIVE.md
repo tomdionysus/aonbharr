@@ -19,14 +19,15 @@ All four feature branches are pushed to both remotes. No claim is held.
 claim five minutes after asking for it, and a session waiting on a job never
 sees the question. So each job runs in the background under
 `build/scratch/claimed.sh`, which reads the claim once a minute and stops the
-job when it has gone. No job runs on cores that were cleared.
+job when it has gone or is asked for (exit 9). No job runs on cores that were
+cleared. Two of our jobs on one machine are two claims, each with its own name.
 
 Uploads write content at the tenant's durability and go on to the path's
 commit when Dagda answers `met` and a majority of the set the evidence names
 holds it. The default level is `replicated` since 2026-12-24, on
 `feature/register-majority` (suite 414 of 416, the two red waiting on Dagda
-0.9.0), merged into `feature/admin-kit` and `feature/keep-both`; neither has
-been built since the merge.
+0.9.0), merged into `feature/admin-kit` and `feature/keep-both`, both built
+since.
 
 `feature/listeners` builds against `build-dev/prefix/usr` on jupiter and
 saturn (suite 399 of 399); leave that prefix for it. On that branch the
@@ -81,8 +82,9 @@ real member was driven over plain loopback with the console's shape by
      Done on 2026-12-24 (`COMPLETED.md`): D15's capture, the unit's first
      start, and four real members. Next, through the claim queue on
      any build node:
-     the first compile of `feature/keep-both` (item 3), and the whole suite
-        on `feature/admin-kit`.
+     the end of `feature/keep-both`'s suite (item 3). The whole suite on
+     `feature/admin-kit` since the merge: built and run on mars from
+     `/home/tom/aonbharr/admin-kit-src`, log `/root/kit-suite.log`.
    - after a sync, touch every changed file on the node: rsync keeps times, so
      ninja can miss one;
    - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
@@ -176,17 +178,26 @@ real member was driven over plain loopback with the console's shape by
    contract is read on `feature/keep-both` (`833c0e0c2`, 2026-12-24), and what
    changes here is in the namespace note, "Two records for one tenant": tests
    first, on `feature/keep-both` off `feature/register-majority` (its worktree
-   is `build/keep-both-tree`). Written and pushed there, and never compiled.
-   `register_map.h` differs little between that revision and Dagda's develop.
-   `heads::RegisterStampAhead` is exported there; nothing of ours catches it
-   yet, so where a commit can meet it is settled at the first compile.
-   Next: a private prefix of Dannan 0.15.0 and Dagda `31dd64440`, through the
-   queue.
+   is `build/keep-both-tree`). It compiles since 2026-12-24, against Ath's
+   private prefix `/home/tom/ath/next/prefix` (Dannan 0.15.0, Dagda
+   `31dd64440`; on all four, read and never changed; Ath says before it
+   replaces it), in `/home/tom/aonbharr/keep-both-src` on mars. First suite:
+   438 of 440, and the two cases that wait on 0.9.0 are green there. The two
+   red are new and are the tests' own reads of a space nobody has written to:
+   `TheFirstTenantWaitsForAMemberThatCannotReadTheForm` (a converged read is
+   refused while a member cannot read the form) and
+   `AChangeOfNoTenantWritesNothing` (a register read with no head here is
+   unfinished, as Dagda's contract says; our answer was right). Next: read
+   without founding in both, run the two, commit. To ask Dagda: should a
+   converged read of a space with no head answer none, as its guide says of a
+   read that finds nothing? Until then the tenant loader of a new cluster with
+   such a member retries and does not load.
+   `heads::RegisterStampAhead` and `form_not_read` need nothing here, by
+   reading: both come back as a commit that wrote nothing, with the reason.
    Dagda's leases say how they settled from 0.9.0 (contract version 9, its develop
    `73c2c9e16`): `names/tenant_intake.cpp` goes by the outcome and needs nothing;
    after `may_land` it could ask `standing()` with the proposed lease, not retry.
-   Owed: the first compile, and the suite. A
-   refused path commit is still tried again, as the store refuses one whose
+   A refused path commit is still tried again, as the store refuses one whose
    object it does not find, and the retry writes the object first.
 4. HAProxy 3.0.11 in front of one real member: done on neptune (2026-12-24,
    `COMPLETED.md`), as wanted but for D15 below. It ran the admin kit's build,
