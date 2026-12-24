@@ -67,32 +67,35 @@ real member was driven over plain loopback with the console's shape by
      `TheAdminScopeAloneReads`, which waits for a build on a Dannan past
      57a7fb25 (the second shared pair, `/root/dagda-0160b/`). The
      daemon starts on it and answers as wanted (`build/try-admin.sh`, saturn).
-     A clean build of `9834102` is on saturn at
-     `/home/tom/aonbharr/admin-kit-tip/aonbharrd`, for Tir Admin's trial of our
-     real manifest in three browsers: leave it until they say. Next: what
-     they find; the suite on the second pair. The daemon's own
+     Tir Admin drove a build of `9834102` in Chromium, Firefox and WebKit,
+     one member over loopback with a stand-in for Lugh: all eight steps passed
+     (2026-12-24). It did not cover a real Lugh, step-up, more than one
+     member, or `aonbharr:admin` alone. It asked for three mends, in hand: a
+     refused save said beside Save, our own words and a Reload for a 412, and
+     "none" for an empty Cache-Control. Next: the suite on the second pair.
+     The daemon's own
      cases (`tools_aonbharrd_test.cpp`) stop at a refused setting or a command
      and none finishes a start, so `build/try-admin.sh` is run after each
      change to the root until item 2's case is there. After a sync, touch
      every changed file on the node: rsync keeps times, so ninja can miss one;
    - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
      kit's fixed routes, against `admin_document()`, and the kit's served
-     document for its paths and scopes only. The schemas come in Dannan 0.16.0
-     (Tom's placing, relayed by Dannan 2026-12-24): optional JSON on
-     `RouteOptions` for the parameters, the request body, the responses by
-     status with their headers and a list's item schema, and component schemas
-     on `ApiOptions`, merged into `openapi()` and not validated. Dannan sends
-     the commit when it lands; then our routes carry theirs from
-     `openapi.json`, and the served document is checked whole;
-   - HEAD is answered wherever our own GET is, each read added for both, as
-     Dannan's own sites do. The kit's fixed routes and its document answer 404
-     to a HEAD (RFC 9110 9.1): mended in 0.16.0 for the kit's own routes
-     alone (Tom, relayed by Dannan, 2026-12-24), so ours stay added for both;
-   - with it in 0.16.0, on Dannan's branch `feature/admin-kit-asks`, whose
-     landing commit it will send: codes for `internal`, `short_of_majority`
-     (`held`, `needed`, `members`) and `no_majority`, and an evidence object on
-     `refuse()`. Then our own `Code{"internal", ...}` in `serve/admin_api.cpp`
-     goes for the kit's, and the case for HEAD takes the kit's routes too;
+     document for its paths and scopes only. The rest is on
+     Dannan's develop at `9fec587b` (2026-12-24, its gate 3132 of 3132), and
+     waits here for a Dagda built on it, as the second pair is on the older
+     `ae377fd7`. Then, cases first:
+     - our routes carry their parameters, request body, responses and a list's
+       `item_schema`, with `ApiOptions::schemas`, from `openapi.json`; the
+       served document is checked whole;
+     - `RouteOptions::head` in place of each read added for both methods, and
+       the case for HEAD takes the kit's own routes too;
+     - `Code::internal()` in place of our own in `serve/admin_api.cpp`;
+       `short_of_majority()` and its evidence come with Dagda 0.9.0;
+     - no `admin.web`: `CommonOptions::manifest` left empty, so the manifest
+       answers 404 and not `{}`;
+     - the kit's settings carry their unit now (`admin.deadline_ms`,
+       `admin.transfer_ms`, `admin.stream_idle_ms`, `admin.stream_total_ms`):
+       ours and our docs are checked against them;
    - Dannan's pin there is 0.16.0 (Dagda's stays 0.8.6). The build is on
      saturn, in `/home/tom/aonbharr/admin-kit-src/build-kit/release`;
    - the settings and the root (`node_admin_test.cpp`, the settings' and the
@@ -134,9 +137,11 @@ real member was driven over plain loopback with the console's shape by
        the browser relaxation is built, as Dannan 0.16.0 adds its settings;
    - the docs are in step (README, LLMS.yaml, the packaged configuration, the
      admin API's note).
-2. The install plan: draft 3 went to the coordinator on 2026-12-24
-   (`build/live/install-plan.md`, private); nothing live before its answer.
-   It proposes Dannan 0.15.0, Dagda 0.9.0 and our develop without the admin
+2. The install plan: the coordinator accepted draft 3 on 2026-12-24
+   (`build/live/install-plan.md`, private); its go-ahead is asked again on the
+   day, with everything owed below done. Every member stays needed for a
+   tenant's change there: a member cut off could bring a retired tenant back.
+   It is Dannan 0.15.0, Dagda 0.9.0 and our develop without the admin
    kit, which follows as an update once a Dagda release stands on 0.16; that
    update stops every node together. Owed before the install:
    - a case that starts the daemon from its root on the shipped
