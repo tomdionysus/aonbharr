@@ -66,6 +66,10 @@ project:
         A file is at most one store extent, 16 MiB, and is sent whole. Ranges,
         conditional requests and larger files are not built.
       - >-
+        An upload refused before its body has arrived may show as a 502 behind a
+        proxy such as HAProxy instead of its 401, and a client that connects
+        directly may lose the answer. The upload is refused all the same.
+      - >-
         Between nodes it speaks the protocol of the Dannan release it is
         built on, whose session keys come from X25519MLKEM768.
 
