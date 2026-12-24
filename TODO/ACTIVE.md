@@ -69,7 +69,22 @@ real member was driven over plain loopback with the console's shape by
      listeners' mend. The install plan's HAProxy part is held until the
      coordinator's round with Tom, as a file that lists every peer is a gap
      Tir Admin raised (2026-12-24); the trial on one member is done.
-     Next: the unit's first start, then four real members;
+     Next, in order, each through the claim queue on whichever build node has
+     a core:
+     1. D15's reset forced once with a held socket and its bytes captured, in
+        place of reruns; sent to Dannan as evidence, and its answer to the
+        coordinator (its ask, 2026-12-24);
+     2. the unit's first start. The coordinator's yes (2026-12-24), on a build
+        node only, never a live host: a board note first with the node, what is
+        added and the daemon-reloads; one core claimed; loopback and high
+        ports, read with `ss` first; the unit never enabled and no other unit
+        touched; a credential made for the trial alone; everything removed
+        after, the user included, and seen gone (`getent`, `systemctl status`,
+        `ls`); then a second note and the release;
+     3. four real members on loopback on one node, on the majority build
+        (`build-majority/release`), one stopped and then two, and the memory
+        under the site's upload, which gives the plan's `cluster.memory_bytes`.
+        Its script is not written yet;
    - after a sync, touch every changed file on the node: rsync keeps times, so
      ninja can miss one;
    - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
