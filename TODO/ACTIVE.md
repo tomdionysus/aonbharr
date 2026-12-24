@@ -74,11 +74,12 @@ nodes active now, so a member cut off for longer than `dead_after` commits
 alone. The finding may be named in our files (the coordinator, 2026-12-24).
 In order:
 
-1. two cores on jupiter or saturn (queued; the claim's text still says
-   `bbad838c9`). Sources and `prefix-cbe.sh` are staged on both in
-   `/home/tom/aonbharr/build-cbe0fbf78`; the run installs Dagda develop
-   `cbe0fbf78` on Dannan 0.15.0, library only, in its `prefix/usr`. The
-   older prefix, `build-dev/prefix/usr`, stays for `feature/listeners`;
+1. two cores on mars, held since 01:14Z on 2026-12-24 (the queue gave mars, not
+   jupiter or saturn). The sources and Dannan 0.15.0 are there in
+   `/home/tom/aonbharr/build-cbe0fbf78`, our tree beside it in
+   `/home/tom/aonbharr/aonbharr`; `prefix-cbe.sh` installs Dagda develop
+   `cbe0fbf78`, library only, in `prefix/usr`. The older prefix on jupiter and
+   saturn, `build-dev/prefix/usr`, stays for `feature/listeners`;
 2. the finished prefix is copied to all four Pis at that same path (Tom's rule,
    relayed 2026-12-23: build dependencies everywhere); Lir, Lugh, Louhi (who
    copies it) and the coordinator are told when it is there, with the commit: promised;
