@@ -57,12 +57,24 @@ committed there (2026-12-24, `COMPLETED.md`); Tir Admin has its answers. One
 real member was driven over plain loopback with the console's shape by
 `build/try-console.sh`.
 
-**Next, in order:** the install plan and the read-only checks it needs; the
-questions for Tom in one round; the admin kit's branch.
+**Next, in order:**
+
+1. The install plan, to the coordinator. The nodes were read on 2026-12-24,
+   nothing changed; the facts are in `build/live/install-facts.md`, private.
+   Alike in system, libraries and HAProxy, with ports free on all. Still to
+   read: what a member needs from Dannan to join from behind a router, since
+   the nodes are at different sites. At least one site must forward the
+   cluster port, which is Tom's to allow; the daemon's memory is to be measured.
+2. The questions for Tom in one round: the numbers of members, each register
+   space's rule, a tenant's change and every member, the port forwards.
+3. The admin kit's branch.
+4. With cores held for other work: HAProxy 3.0.11 in front of one real member
+   (Tir Admin asks for the result; nothing waits on it).
 
 **With Dannan** (2026-12-24, D15 in the requests): its HTTP server closes at
 once after an answer given before the body's end, and a client can see a reset
-in place of our 401, 413 or 503. No stopgap here.
+in place of our 401, 413 or 503. Dannan confirms it by reading, not yet by a
+test; not in 0.16.0, and it recommends 0.17.0 to Tom. No stopgap here.
 
 **The admin API's error codes.** `timed_out` and `internal` are done and Tir
 Admin is told (2026-12-24).
@@ -88,9 +100,8 @@ the install:
   tried in a DESTDIR on the cluster);
 - take the exact CSP from Tir Admin's install plan once Tom has agreed it, not
   from here (the host name is chosen; it is in the session's memory, not here);
-- one live node is at a remote site and may come and go: check read-only how it
-  is reached (it was said to have no public IPv4; the coordinator corrected
-  that on 2026-12-23);
+- one live node is at a remote site and may come and go; it was reached and
+  read like the others on 2026-12-24;
 - what a node serves without a majority is proved in the simulated cluster of
   three and told to Tir Admin (2026-12-24): it goes on serving what it holds,
   cut off or restarted alone; a file no member in reach holds is 503. With
