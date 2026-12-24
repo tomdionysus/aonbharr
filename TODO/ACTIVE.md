@@ -98,8 +98,15 @@ run): a tenant's write that is not confirmed by its deadline answers 503
 `unavailable` (`admin_api.cpp`, `Outcome::unknown`), which the shared table
 defines as "not made"; it must be `timed_out`. A write made whose record
 cannot be read back answers the same and must be 500 `internal`. Tests first,
-before the kit's API goes to it. It proposes a shared 503 `unsettled` (kept by
-too few) with optional evidence: we agreed, with changes, and it is not ruled.
+before the kit's API goes to it. The shared table (`../tir-admin/docs/admin-api.md`,
+"Errors", committed with its next gate) gains:
+
+- 503 `unsettled`: the change is kept by fewer members than it needs and may
+  take effect. For us, a tenant's write known to be held, once Dagda 0.9.0
+  says how many hold it; its optional evidence is `held`, `needed`, `members`;
+- 503 `timed_out` also when the service does not know whether it was made;
+- 409 `no_majority`: refused, made nowhere. Not ours today: "not every member
+  answered and agreed" stays `unavailable`, as it needs every member.
 
 **The console is the first site to serve**, on all four live Macha nodes, by
 hand (Tom, directly, 2026-12-23; Decisions). It needs the Dagda release with
@@ -193,7 +200,7 @@ into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
   date; it comes in `lugh-dev` with Lugh's release on 0.16.0, and before that
   as a client-only build of a feature branch in a private prefix (Tir Admin,
   2026-12-23). Tir Admin tries our real manifest once the branch has the kit.
-- Two changes to the contract (`../tir-admin/docs/admin-api.md`):
+- Two more changes to the contract (`../tir-admin/docs/admin-api.md`):
   `aonbharr:admin` includes `aonbharr:read`, applied by the service (Dannan is
   asked to do it in the kit), and `internal` (500) is in the error table.
   Check our routes, `openapi.json` and the stand-in against both.
