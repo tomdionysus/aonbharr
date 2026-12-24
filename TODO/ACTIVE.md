@@ -41,7 +41,7 @@ then everything else that is not on the critical path.
 
 **In hand: majority registers, on `feature/register-majority`** (off
 `feature/listeners`, not pushed). The code, its tests and the design note are
-in the working tree, formatted, not compiled and not committed:
+in the working tree, compiled, not yet run and not committed:
 `names::register_options()` (`names/adopt.h`) at all four opens, `settle`
 writing a put's own record again, eleven new cases (the upload's and the
 admin API's below among them) and one changed
@@ -75,15 +75,17 @@ nodes active now, so a member cut off for longer than `dead_after` commits
 alone. The finding may be named in our files (the coordinator, 2026-12-24).
 In order:
 
-1. two cores on any machine (queued again, 2026-12-24). The prefix is built and
-   on all four at `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr`: Dagda
-   develop `cbe0fbf78` on Dannan 0.15.0, library only, fixtures installed;
-   Lir, Lugh, Louhi and the coordinator are told, and are told again before it
-   changes. The older prefix on jupiter and saturn, `build-dev/prefix/usr`,
-   stays for `feature/listeners`;
-2. our tree is copied to all four; copy it again if it changes;
-3. the build reports 0.8.6, so `AONBHARR_DAGDA_VERSION` stays; a fresh
-   configure in `build-majority/release`, both libraries checked with `ldd`;
+1. done, 2026-12-24: our first build on Dagda develop `cbe0fbf78` and Dannan
+   0.15.0, on jupiter in `build-majority/release`, both libraries from
+   `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr` (`ldd`), 410 cases listed,
+   none run. That prefix is on all four; Lir, Lugh, Louhi and the coordinator
+   are told before it changes. It reports 0.8.6, so `AONBHARR_DAGDA_VERSION`
+   stays. The older prefix, `build-dev/prefix/usr`, stays for
+   `feature/listeners`;
+2. one core, jupiter first (queued); check the claim is still on the board
+   before each step: two of ours left it early (the coordinator is told);
+3. the thirteen new or changed cases run once
+   (`build/scratch/new-cases.txt`), before any code is changed;
 4. the lone member's upload seen red, then `Uploads::was_written` changed;
    red once each, by deliberate break: `majority` false (the cut-off cases),
    then `settle` answering committed as before (the put's second try). Then
