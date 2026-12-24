@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "aonbharr/names/path.h"
+#include "aonbharr/node/admin.h"
 #include "aonbharr/node/listeners.h"
 #include "aonbharr/serve/cache_control.h"
 #include "aonbharr/serve/field_text.h"
@@ -145,7 +146,7 @@ void add_settings(config::Reader& reader) {
   reader.settings.push_back({"http.header_line_bytes", Kind::value, "--http-header-line-bytes", "AONBHARR_HTTP_HEADER_LINE_BYTES",
                              "the longest request line or header line stored or keyed (default 8192)"});
   reader.settings.push_back({"http.header_bytes", Kind::value, "--http-header-bytes", "AONBHARR_HTTP_HEADER_BYTES",
-                             "the request head's bytes at most, never under http.header_line_bytes (default 32768)"});
+                             "the request head's bytes at most, never under http.header_line_bytes (default 65536)"});
   reader.settings.push_back({"uploads.writing_max", Kind::value, "--uploads-writing-max", "AONBHARR_UPLOADS_WRITING_MAX",
                              "the uploads whose objects are in memory at once while written; the rest wait on disk (default 4)"});
   reader.settings.push_back(
@@ -156,6 +157,10 @@ void add_settings(config::Reader& reader) {
       {"admin.body_bytes", Kind::value, "--admin-body-bytes", "AONBHARR_ADMIN_BODY_BYTES", "a tenant write's body at most, past it 413 (default 1 MiB)"});
   reader.settings.push_back({"admin.write_deadline", Kind::value, "--admin-write-deadline", "AONBHARR_ADMIN_WRITE_DEADLINE",
                              "seconds a tenant write waits for every member to hold it (default 30)"});
+  reader.settings.push_back({"admin.tokens", Kind::node, "", "", "the admin API's bearer tokens, for programs: [{subject, name, sha3_256, scopes}]"});
+  reader.settings.push_back(
+      {"admin.origins", Kind::list, "--admin-origins", "AONBHARR_ADMIN_ORIGINS", "the origins a browser may call the admin API from (default none)"});
+  reader.settings.push_back({"admin.web", Kind::value, "--admin-web", "AONBHARR_ADMIN_WEB", "the directory of the console's plugin as built"});
   reader.settings.push_back({"spool.path", Kind::value, "--spool-path", "AONBHARR_SPOOL_PATH", "the directory uploads wait in, the spool's alone"});
   reader.settings.push_back({"spool.limit", Kind::value, "--spool-limit", "AONBHARR_SPOOL_LIMIT", "the most bytes uploads hold in the spool"});
   reader.settings.push_back({"spool.principal_limit", Kind::value, "--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT",
@@ -219,8 +224,13 @@ NodeSettings node_settings(const config::Settings& settings) {
   }
   if (const auto visits = settings.number("admin.listing_visits", 1, most)) out.admin.listing_visits = static_cast<std::size_t>(*visits);
   if (const auto body = settings.number("admin.body_bytes", 1, most)) out.admin.body_bytes = *body;
-  // In milliseconds the deadline must fit a signed count.
-  if (const auto seconds = settings.number("admin.write_deadline", 1, most / 1000)) out.write_deadline = std::chrono::seconds(*seconds);
+  // In milliseconds, and with the grace, the deadline must fit a signed count.
+  if (const auto seconds = settings.number("admin.write_deadline", 1, most / 1000 - admin_write_grace.count()))
+    out.write_deadline = std::chrono::seconds(*seconds);
+  out.admin.write_wait = out.write_deadline + admin_write_grace;
+  out.admin_origins = settings.list("admin.origins");
+  out.admin_web = settings.path_of("admin.web");
+  (void)admin_tokens(settings);  // a token that cannot be used stops the start
   return out;
 }
 

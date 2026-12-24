@@ -15,8 +15,9 @@
 // paths (`aonbharr.paths`) and empties the directory uploads wait in (`aonbharr.uploads`), and says how
 // each stands on the node's Status (aonbharr/node/status.h). It then listens twice (`aonbharr.serve`;
 // aonbharr/node/listeners.h): the HTTPS listener serves the tenants' files and takes their uploads, and
-// the operations listener answers /health and /api/v1/. A reload reads both certificates again. It
-// refuses to start when a linked library is not the version its headers say (aonbharr/node/versions.h).
+// the operations listener is Dannan's admin kit (aonbharr/node/admin.h): /health, /ready, /api/v1/ and
+// the console's module. A reload reads both certificates and the admin tokens again. It refuses to
+// start when a linked library is not the version its headers say (aonbharr/node/versions.h).
 //
 // `aonbharrd add-tenant` leaves a new tenant for the daemon to write, and prints its upload key once
 // (aonbharr/serve/new_tenant.h). The daemon takes up what is left when it starts and when it is told
@@ -48,6 +49,7 @@
 #include "aonbharr/names/tenant_intake.h"
 #include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/names/tenant_witness.h"
+#include "aonbharr/node/admin.h"
 #include "aonbharr/node/listeners.h"
 #include "aonbharr/node/settings.h"
 #include "aonbharr/node/stand_down.h"
@@ -66,10 +68,17 @@
 #include "dagda/domain/wrap.h"
 #include "dagda/node.h"
 #include "dagda/store/local_store_files.h"
+#include "dannan/admin/api.h"
+#include "dannan/admin/common.h"
+#include "dannan/admin/dannan_routes.h"
+#include "dannan/admin/lists.h"
+#include "dannan/admin/tokens.h"
+#include "dannan/config/environment.h"
 #include "dannan/contract/time_source.h"
 #include "dannan/crypto/openssl/adapters.h"
 #include "dannan/crypto/openssl/standard.h"
 #include "dannan/http/server.h"
+#include "dannan/http/static_site.h"
 #include "dannan/identity/secure_memory.h"
 #include "dannan/listen/certificates.h"
 #include "dannan/listen/listener.h"
@@ -86,13 +95,6 @@ constexpr const char* uploads_check = "aonbharr.uploads";
 // The listeners' names are their settings' too.
 constexpr const char* https_listener = "https";
 constexpr const char* operations_listener = "operations";
-
-// Resolves no credential, so the admin API answers every request 401 until the node is given its
-// identity provider (Lugh, through Dannan's admin kit): nothing of a tenant is shown to anyone unproved.
-class NoCaller final : public aonbharr::serve::AdminCheck {
- public:
-  std::optional<aonbharr::serve::Caller> check(const dannan::http::Request&) const override { return std::nullopt; }
-};
 
 // Why this process may not leave a file in `state` for the daemon, empty when it may: the daemon
 // runs as the directory's owner, and could not read a file of anyone else's.
@@ -197,6 +199,22 @@ void read_again(dannan::Context& context, const std::string& name, std::shared_p
   if (!submitted.accepted) log.error("the certificate of " + name + " stays as it was: the workers took no more");
 }
 
+// Reads the admin API's tokens again on a worker, which waits on the disk; those in force stay when
+// they cannot be used. As read_again, the task holds the verifier.
+void tokens_again(dannan::Context& context, std::shared_ptr<dannan::admin::TokenVerifier> tokens, const dannan::status::ScopedLogger& log) {
+  if (!tokens) return;
+  const dannan::sched::WorkContext work(dannan::sched::FrameType::loader, context.time().source().now() + std::chrono::seconds(30), nullptr, "admin-tokens");
+  const auto submitted = context.workers().submit(work, [tokens = std::move(tokens), log](dannan::sched::WorkerPool::Turn&) {
+    try {
+      tokens->reload();
+      log.info("the admin API's tokens were read again: " + std::to_string(tokens->size()));
+    } catch (const std::exception& error) {
+      log.error(std::string("the admin API's tokens stay as they were: ") + error.what());
+    }
+  });
+  if (!submitted.accepted) log.error("the admin API's tokens stay as they were: the workers took no more");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -213,6 +231,9 @@ int main(int argc, char** argv) {
   const dannan::crypto::openssl::StandardSuite crypto;
   const dannan::contract::SystemWallClock wall;
   dannan::storage::PosixFileSystem disk;
+  // The admin tokens are read again at a reload as the start read them, from the same layers.
+  const dannan::config::ProcessEnvironment environment;
+  node::ConfiguredTokens configured_tokens(environment, {argv + 1, argv + argc});
   dagda::store::PosixLocalStoreFiles store_files;
   // The store's wrap ports are the suite's; its key comes from the cluster key file loaded as
   // version 1, SHA-256 and HKDF-SHA256 (dagda/domain/storage_key.h), Dagda's bridge.
@@ -240,12 +261,18 @@ int main(int argc, char** argv) {
   names::TenantLoaderOptions tenant_loader_options;
   dannan::storage::Path state_path;
   std::uint64_t extent_bytes = 0;
+  dannan::identity::NodeId cluster_id;
+  std::chrono::milliseconds clock_offset_bound{};
+  std::optional<node::ConsoleModule> console;
   std::shared_ptr<dannan::listen::Certificates> files_certificates;
   std::shared_ptr<dannan::listen::Certificates> operations_certificates;
   spec.configure = [&](const dannan::config::Settings& read, dannan::NodeConfig& config) {
     node::require_node(read, config);
     settings = node::node_settings(read);
     state_path = config.state_path;
+    cluster_id.bytes = config.key->cluster_id();  // require_node refused a node without one
+    clock_offset_bound = config.clock_offset_bound;
+    if (settings.admin_web) console = node::read_console_module(*settings.admin_web, disk);
     store_options = node::store_options(read, config);
     // The store's ports are the root's: dates on disk by the wall clock, durable writes through the
     // disk, and its pack and object files through the POSIX device.
@@ -279,8 +306,15 @@ int main(int argc, char** argv) {
   std::unique_ptr<names::TenantIntake> intake;
   std::unique_ptr<serve::Files> files;
   std::unique_ptr<serve::Uploads> uploads;
-  NoCaller no_caller;
   std::unique_ptr<serve::AdminApi> admin_api;
+  // The admin kit, in the order made: each is read by those after it.
+  std::shared_ptr<dannan::admin::TokenVerifier> tokens;
+  std::unique_ptr<dannan::admin::Api> kit;
+  std::unique_ptr<dannan::admin::DannanRoutes> dannan_routes;
+  const auto members_spec = dannan::admin::cluster_spec();
+  std::unique_ptr<dannan::admin::VectorSource<dannan::admin::ClusterMember>> members;
+  std::unique_ptr<dannan::http::StaticSite> console_site;
+  std::unique_ptr<dannan::admin::Common> common;
   std::unique_ptr<dannan::listen::StreamListener> files_accepting;
   std::unique_ptr<dannan::listen::StreamListener> operations_accepting;
   std::unique_ptr<dannan::http::Server> files_server;
@@ -302,6 +336,12 @@ int main(int argc, char** argv) {
       operations_server.reset();
       files_accepting.reset();
       operations_accepting.reset();
+      common.reset();
+      console_site.reset();
+      members.reset();
+      dannan_routes.reset();
+      kit.reset();
+      tokens.reset();
       if (admin_api) admin_api->stop();
       admin_api.reset();
       if (uploads) uploads->stop();
@@ -398,10 +438,43 @@ int main(int argc, char** argv) {
     const auto write = [&written = *intake](names::TenantWrite asked, boost::asio::any_io_executor on, std::function<void(names::TenantWritten)> done) {
       written.request(std::move(asked), std::move(on), std::move(done));
     };
-    admin_api = std::make_unique<serve::AdminApi>(*paths, current, write, no_caller, settings.admin, context.time().executor(), program.logger("aonbharr.api"));
+    admin_api = std::make_unique<serve::AdminApi>(*paths, current, write, settings.admin, program.logger("aonbharr.api"));
 
-    // Two servers, as the operations server's own paths would be taken from every tenant: the files
-    // server is given no readiness, so /health there is a tenant's.
+    const std::string version = aonbharr::version;
+    context.nodes().advertise(node::version_advert, dannan::net::Bytes(version.begin(), version.end()));
+    tokens = std::make_shared<dannan::admin::TokenVerifier>(configured_tokens, crypto.suite().hash);
+    if (tokens->size() == 0) log.info("no admin.tokens: the admin API resolves no caller, and answers 401 to all that needs one");
+    dannan::admin::ApiOptions kit_options;
+    kit_options.service = "aonbharr";
+    kit_options.version = version;
+    kit_options.cors_origins = settings.admin_origins;
+    kit_options.body_bytes = settings.admin.body_bytes;
+    kit_options.page_ceiling = settings.admin.bounds.limit_max;
+    kit_options.page_default = settings.admin.bounds.limit_default;
+    kit = std::make_unique<dannan::admin::Api>(kit_options, *tokens, context.time().source(), wall, context.time().executor(), program.logger("aonbharr.api"));
+    admin_api->add_routes(*kit);
+    dannan_routes = std::make_unique<dannan::admin::DannanRoutes>(
+        *kit, context.nodes(), context.hlc(), context.time().source(), wall, [&joined = program.node()] { return joined.votes(); }, clock_offset_bound);
+    members = std::make_unique<dannan::admin::VectorSource<dannan::admin::ClusterMember>>(
+        members_spec, [&agreed = *dannan_routes, &nodes = context.nodes()] { return node::cluster_members(agreed.members(), nodes.roster()); });
+    dannan::admin::CommonOptions common_options;
+    common_options.cluster_id = dannan::identity::to_string(cluster_id);
+    common_options.node_id = dannan::identity::to_string(context.nodes().self().id);
+    common_options.version = version;
+    if (console) {
+      dannan::http::StaticSiteOptions site;
+      site.root = console->root;
+      site.immutable_prefix = "/";
+      console_site = std::make_unique<dannan::http::StaticSite>(site, disk);
+      common_options.manifest = console->manifest;
+      common_options.module_prefix = console->prefix;
+    }
+    common = std::make_unique<dannan::admin::Common>(
+        common_options, *kit, context.time().source(), [&readiness = context.readiness()] { return node::admin_readiness(readiness); },
+        [&readiness = context.readiness()] { return node::admin_checks(readiness); }, *members, console_site.get());
+
+    // Two servers, as the operations server's own paths would be taken from every tenant. Neither is
+    // given the readiness, whose /health the server would answer itself: a tenant's there, the kit's here.
     const auto executor = program.io().get_executor();
     dannan::http::ServerOptions bounds;
     bounds.time = &context.time().source();
@@ -411,12 +484,13 @@ int main(int argc, char** argv) {
     uploads->add_routes(files_routes);
     files_server = std::make_unique<dannan::http::Server>(executor, bounds, std::move(files_routes), nullptr, program.logger("aonbharr.http"));
     dannan::http::Router operations_routes;
-    admin_api->add_routes(operations_routes);
+    kit->install(operations_routes);
+    common->install(operations_routes);
     // What the operations server refuses itself is said in the admin API's envelope.
     auto operations_bounds = bounds;
-    operations_bounds.error_body = serve::admin_core_error;
-    operations_server = std::make_shared<dannan::http::Server>(executor, operations_bounds, std::move(operations_routes), &context.readiness(),
-                                                               program.logger("aonbharr.http"));
+    operations_bounds.error_body = kit->error_body();
+    operations_server =
+        std::make_shared<dannan::http::Server>(executor, operations_bounds, std::move(operations_routes), nullptr, program.logger("aonbharr.http"));
     program.on_drain(
         [&](dannan::contract::Deadline, std::function<void()> done) { serve::drain(*files_server, *uploads, operations_server, std::move(done)); });
 
@@ -440,6 +514,7 @@ int main(int argc, char** argv) {
       if (intake) intake->take_up();
       read_again(context, https_listener, files_certificates, log);
       read_again(context, operations_listener, operations_certificates, log);
+      tokens_again(context, tokens, log);
     });
     context.readiness().set(readiness_check, dannan::status::Health::ready, "");
     log.info(std::string("aonbharrd ") + aonbharr::version + " is up: files on port " + std::to_string(files_accepting->port()) + ", operations on port " +

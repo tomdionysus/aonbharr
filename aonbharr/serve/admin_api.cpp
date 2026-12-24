@@ -25,29 +25,38 @@ namespace {
 
 namespace asio = boost::asio;
 namespace json = dannan::json;
-using dannan::http::Exchange;
-using dannan::http::Response;
+using dannan::admin::Call;
+using dannan::admin::Code;
+using dannan::http::Headers;
 using dannan::http::Status;
 using dannan::http::Verb;
 using Field = boost::beast::http::field;
-using ExchangePtr = std::shared_ptr<Exchange>;
+using CallPtr = std::shared_ptr<Call>;
 
 // Past every byte a key may hold (printable ASCII), so a directory's path and it is a place after
 // everything beneath the directory.
 inline constexpr char past_every_key = '\x7f';
 
-Response json_answer(Status status, const json::value& body) {
-  Response out;
-  out.status = status;
-  out.headers.set(Field::content_type, "application/json");
-  out.headers.set(Field::cache_control, "no-store");
-  out.body = boost::json::serialize(body);
-  return out;
+// A 503 of ours says when to ask again.
+void refuse_for_now(Call& call, const Code& code, const std::string& message) {
+  Headers headers;
+  headers.set(Field::retry_after, "1");
+  call.refuse(code, message, std::move(headers));
 }
 
-Response unavailable(std::string_view code, std::string_view message) {
-  auto out = admin_error(Status::service_unavailable, code, message);
-  out.headers.set(Field::retry_after, "1");
+Headers tagged(std::string tag) {
+  Headers headers;
+  headers.set(Field::etag, std::move(tag));
+  return headers;
+}
+
+// The fields of a write's body, for the kit to refuse any other and a missing one. Their kinds are
+// tenant_of's to check, which says what each is.
+std::vector<Call::Field> body_fields(bool with_id) {
+  std::vector<Call::Field> out;
+  if (with_id) out.push_back({"id", json::kind::null, true});
+  for (const auto name : {"hosts", "durability", "entries_max", "upload_max", "cache", "index", "fallback", "fallback_except", "headers"})
+    out.push_back({name, json::kind::null, true});
   return out;
 }
 
@@ -136,12 +145,8 @@ std::vector<std::string> texts_of(const json::object& body, std::string_view nam
   return {out.begin(), out.end()};
 }
 
-// The tenant a body asks for, every field the contract names and no other (`id` among them for a
-// NewTenant), and its id when it has one. Its keys are not given here.
-names::Tenant tenant_of(const json::object& body, bool with_id, std::size_t cache_bytes) {
-  const std::size_t fields = with_id ? 10 : 9;
-  if (body.size() != fields)
-    throw BadBody(with_id ? "a NewTenant has id and the nine settings, and nothing else" : "TenantSettings are the nine settings, and nothing else");
+// The tenant a body of body_fields() asks for. Its keys are not given here.
+names::Tenant tenant_of(const json::object& body, std::size_t cache_bytes) {
   names::Tenant out;
   out.hosts = texts_of(body, "hosts");
   const auto durability = text_of(body, "durability");
@@ -204,52 +209,23 @@ std::string resumed_from(const std::string& place) { return place.ends_with('/')
 
 }  // namespace
 
-bool Caller::holds(std::string_view scope) const { return std::find(scopes.begin(), scopes.end(), scope) != scopes.end(); }
-
 json::object admin_document() {
   auto out = json::parse(admin_document_text).value().as_object();
   out.at("info").as_object()["version"] = aonbharr::version;
   return out;
 }
 
-Response admin_error(Status status, std::string_view code, std::string_view message) {
-  return json_answer(status, json::object{{"error", json::object{{"code", code}, {"message", message}}}});
-}
-
-Response admin_core_error(Status status, const std::string& reason) {
-  switch (status) {
-    case Status::not_found:
-    case Status::method_not_allowed:
-      return admin_error(status, "not_found", reason);
-    case Status::service_unavailable:
-      return unavailable("busy", reason);
-    case Status::internal_server_error:
-      return admin_error(status, "unavailable", reason);
-    default:
-      return admin_error(status, "invalid", reason);
-  }
-}
-
-// A request's completion holds the core, so each exchange is answered whatever becomes of the API.
+// A request's completion holds the core, so each call is answered whatever becomes of the API.
 // The namespace is called with the lock held, so that it is not called once stop() has returned; the
 // call waits on nothing.
 struct AdminApi::Core : std::enable_shared_from_this<Core> {
-  Core(names::Namespace& namespace_, CurrentTenants current, RequestWrite writing, const AdminCheck& checking, AdminOptions given, asio::any_io_executor on,
-       dannan::status::ScopedLogger logger)
-      : names(namespace_),
-        tenants(std::move(current)),
-        write(std::move(writing)),
-        check(checking),
-        options(given),
-        executor(std::move(on)),
-        log(std::move(logger)) {}
+  Core(names::Namespace& namespace_, CurrentTenants current, RequestWrite writing, AdminOptions given, dannan::status::ScopedLogger logger)
+      : names(namespace_), tenants(std::move(current)), write(std::move(writing)), options(given), log(std::move(logger)) {}
 
   names::Namespace& names;
   const CurrentTenants tenants;
   const RequestWrite write;
-  const AdminCheck& check;
   const AdminOptions options;
-  const asio::any_io_executor executor;
   const dannan::status::ScopedLogger log;
   const ListShape paths = path_list();
   const ListShape tenant_shape = tenant_list();
@@ -259,7 +235,7 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
 
   // One page of a listing being read.
   struct Walk {
-    ExchangePtr exchange;
+    CallPtr call;
     std::string tenant;
     ListingQuery query;
     json::array items;
@@ -267,55 +243,35 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
     std::size_t visits = 0;
   };
 
-  template <class Call>
-  bool unless_stopped(Call&& call) {
+  template <class Then>
+  bool unless_stopped(Then&& then) {
     dannan::contract::Lock lock(mutex);
     if (stopped) return false;
-    call();
+    then();
     return true;
   }
 
-  // The caller, when it holds `scope`; otherwise the exchange is answered and nothing is given.
-  bool permitted(Exchange& exchange, std::string_view scope) const {
-    const auto caller = check.check(exchange.head());
-    if (!caller) {
-      auto out = admin_error(Status::unauthorized, "unauthorized", "a credential that resolves is needed");
-      out.headers.set(Field::www_authenticate, "Bearer realm=\"aonbharr\"");
-      exchange.respond(std::move(out));
-      return false;
-    }
-    if (!caller->holds(scope)) {
-      exchange.respond(admin_error(Status::forbidden, "forbidden", "the credential does not hold " + std::string(scope)));
-      return false;
-    }
-    return true;
-  }
-
-  void document(const ExchangePtr& exchange) const {
-    if (permitted(*exchange, read_scope)) exchange->respond(json_answer(Status::ok, admin_document()));
-  }
-
-  // The tenants in force, or none when the exchange has been answered.
-  std::shared_ptr<const names::Tenants> in_force(Exchange& exchange) {
+  // The tenants in force, or none when the call has been answered.
+  std::shared_ptr<const names::Tenants> in_force(Call& call) {
     std::shared_ptr<const names::Tenants> all;
     if (!unless_stopped([&] { all = tenants(); })) {
-      exchange.respond(unavailable("busy", "the server is stopping"));
+      refuse_for_now(call, Code::busy(), "the server is stopping");
       return nullptr;
     }
-    if (!all) exchange.respond(unavailable("busy", "the server is starting"));
+    if (!all) refuse_for_now(call, Code::busy(), "the server is starting");
     return all;
   }
 
   // The tenants are held whole, so they are sorted and filtered whole, then paged.
-  void list_tenants(const ExchangePtr& exchange) {
-    if (!permitted(*exchange, read_scope)) return;
-    const auto all = in_force(*exchange);
+  void list_tenants(const CallPtr& call) {
+    const auto all = in_force(*call);
     if (!all) return;
     ListingQuery query;
     try {
-      query = read_list_query(exchange->query(), tenant_shape, options.bounds);
+      query = read_list_query(call->exchange()->query(), tenant_shape, options.bounds);
     } catch (const BadQuery& why) {
-      return exchange->respond(admin_error(Status::bad_request, "invalid", why.what()));
+      call->refuse(Code::invalid(), why.what());
+      return;
     }
     std::vector<json::object> kept;
     for (const auto& [id, tenant] : all->records) {
@@ -332,38 +288,44 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
     json::array items;
     for (auto& item : kept) items.emplace_back(std::move(item));
     out["items"] = std::move(items);
-    exchange->respond(json_answer(Status::ok, out));
+    call->respond(Status::ok, out);
   }
 
-  void one_tenant(const ExchangePtr& exchange) {
-    if (!permitted(*exchange, read_scope)) return;
-    const auto all = in_force(*exchange);
+  void one_tenant(const CallPtr& call) {
+    const auto all = in_force(*call);
     if (!all) return;
-    const auto found = all->records.find(exchange->parameters().at("tenant"));
-    if (found == all->records.end()) return exchange->respond(admin_error(Status::not_found, "not_found", "no such tenant"));
-    auto out = json_answer(Status::ok, described(found->first, found->second));
-    out.headers.set(Field::etag, tag_of(found->second));
-    exchange->respond(std::move(out));
+    const auto found = all->records.find(call->exchange()->parameters().at("tenant"));
+    if (found == all->records.end()) {
+      call->refuse(Code::not_found(), "no such tenant");
+      return;
+    }
+    call->respond(Status::ok, described(found->first, found->second), tagged(tag_of(found->second)));
   }
 
   // A tenant write (POST, or PUT with If-Match): its body read whole and parsed, then asked of the
   // intake, whose answer is posted here.
-  void write_tenant(const ExchangePtr& exchange, bool add) {
-    if (!permitted(*exchange, admin_scope)) return;
+  void write_tenant(const CallPtr& call, bool add) {
     std::string id;
     std::function<bool(const dannan::net::Bytes&)> matches;
     if (!add) {
-      id = exchange->parameters().at("tenant");
-      if (!names::is_tenant_id(id)) return exchange->respond(admin_error(Status::not_found, "not_found", "no such tenant"));
+      id = call->exchange()->parameters().at("tenant");
+      if (!names::is_tenant_id(id)) {
+        call->refuse(Code::not_found(), "no such tenant");
+        return;
+      }
       std::vector<std::string_view> lines;
-      const auto [first, last] = exchange->head().equal_range(Field::if_match);
+      const auto [first, last] = call->exchange()->head().equal_range(Field::if_match);
       for (auto line = first; line != last; ++line) lines.push_back(line->value());
-      if (lines.empty()) return exchange->respond(admin_error(Status::precondition_required, "if_match_required", "a change needs If-Match, from GET"));
+      if (lines.empty()) {
+        call->refuse(Code::if_match_required(), "a change needs If-Match, from GET");
+        return;
+      }
       std::optional<std::vector<std::string>> tags;
       try {
         tags = tags_of(lines);
       } catch (const BadBody& why) {
-        return exchange->respond(admin_error(Status::bad_request, "invalid", why.what()));
+        call->refuse(Code::invalid(), why.what());
+        return;
       }
       // Compared strongly, so a weak tag never matches; `*` matches whatever record there is.
       matches = [tags = std::move(tags)](const dannan::net::Bytes& record) {
@@ -375,40 +337,36 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
         }
       };
     }
-    exchange->read_whole(options.body_bytes, [core = shared_from_this(), exchange, add, id = std::move(id), matches = std::move(matches)](
-                                                 std::optional<std::string> body, std::string why) mutable {
-      // Past the bound the core has answered 413, and this answer is not given.
-      if (!body) return exchange->respond(admin_error(Status::bad_request, "invalid", "the body was not read: " + why));
-      core->ask(exchange, add, std::move(id), std::move(matches), *body);
-    });
+    call->read_json(body_fields(add),
+                    [core = shared_from_this(), call, add, id = std::move(id), matches = std::move(matches)](std::optional<json::object> body) mutable {
+                      if (body) core->ask(call, add, std::move(id), std::move(matches), *body);
+                    });
   }
 
-  void ask(const ExchangePtr& exchange, bool add, std::string id, std::function<bool(const dannan::net::Bytes&)> matches, const std::string& body) {
+  void ask(const CallPtr& call, bool add, std::string id, std::function<bool(const dannan::net::Bytes&)> matches, const json::object& body) {
     names::TenantWrite asked;
     try {
-      std::string why;
-      const auto parsed = json::parse(body, &why);
-      if (!parsed || !parsed->is_object()) throw BadBody(parsed ? "the body is a JSON object" : "the body is not JSON: " + why);
-      const auto& whole = parsed->as_object();
       if (add) {
-        id = text_of(whole, "id");
+        id = text_of(body, "id");
         if (!names::is_tenant_id(id)) throw BadBody("id is lower-case letters, digits and hyphens, at most 63, not starting or ending with a hyphen");
       }
-      asked.record = tenant_of(whole, add, options.body_bytes);
+      asked.record = tenant_of(body, options.body_bytes);
       (void)names::encode(asked.record);
     } catch (const BadBody& why) {
-      return exchange->respond(admin_error(Status::bad_request, "invalid", why.what()));
+      call->refuse(Code::invalid(), why.what());
+      return;
     } catch (const names::BadTenant& why) {
-      return exchange->respond(admin_error(Status::bad_request, "invalid", why.what()));
+      call->refuse(Code::invalid(), why.what());
+      return;
     }
     asked.kind = add ? names::TenantWrite::Kind::add : names::TenantWrite::Kind::change;
     asked.tenant = id;
     asked.matches = std::move(matches);
-    auto done = [exchange, add, id](names::TenantWritten written) { answer(*exchange, add, id, written); };
-    if (!unless_stopped([&] { write(std::move(asked), executor, std::move(done)); })) exchange->respond(unavailable("busy", "the server is stopping"));
+    auto done = [call, add, id](names::TenantWritten written) { answer(*call, add, id, written); };
+    if (!unless_stopped([&] { write(std::move(asked), call->executor(), std::move(done)); })) refuse_for_now(*call, Code::busy(), "the server is stopping");
   }
 
-  static void answer(Exchange& exchange, bool add, const std::string& id, const names::TenantWritten& written) {
+  static void answer(Call& call, bool add, const std::string& id, const names::TenantWritten& written) {
     using Outcome = names::TenantWritten::Outcome;
     switch (written.outcome) {
       case Outcome::made: {
@@ -417,42 +375,49 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
           tenant = names::decode_tenant(written.record);
         } catch (const names::BadTenant&) {
           // The intake has written it; what it holds is learned with GET.
-          return exchange.respond(admin_error(Status::internal_server_error, "internal", "the write was made and its record cannot be read here"));
+          call.refuse(Code{"internal", Status::internal_server_error}, "the write was made and its record cannot be read here");
+          return;
         }
-        auto out = json_answer(add ? Status::created : Status::ok, described(id, tenant));
-        out.headers.set(Field::etag, tag_of(tenant));
-        return exchange.respond(std::move(out));
+        call.respond(add ? Status::created : Status::ok, described(id, tenant), tagged(tag_of(tenant)));
+        return;
       }
       case Outcome::duplicate:
-        return exchange.respond(admin_error(Status::conflict, "duplicate", "the id is held, by a tenant or a retired one"));
+        call.refuse(Code::duplicate(), "the id is held, by a tenant or a retired one");
+        return;
       case Outcome::absent:
-        return exchange.respond(admin_error(Status::not_found, "not_found", "no such tenant"));
+        call.refuse(Code::not_found(), "no such tenant");
+        return;
       case Outcome::changed:
-        return exchange.respond(admin_error(Status::precondition_failed, "changed", "the tenant is no longer the version If-Match names"));
+        call.refuse(Code::changed(), "the tenant is no longer the version If-Match names");
+        return;
       case Outcome::refused:
-        return exchange.respond(admin_error(Status::bad_request, "invalid", "no record can carry it"));
+        call.refuse(Code::invalid(), "no record can carry it");
+        return;
       case Outcome::busy:
-        return exchange.respond(unavailable("busy", "another write for the tenant waits"));
+        return refuse_for_now(call, Code::busy(), "another write for the tenant waits");
       case Outcome::unavailable:
-        return exchange.respond(unavailable("unavailable", "not every member answered and agreed; nothing was written"));
+        return refuse_for_now(call, Code::unavailable(), "not every member answered and agreed; nothing was written");
       case Outcome::unknown:
         break;
     }
-    exchange.respond(unavailable("timed_out", "the write is not confirmed; whether it was made is learned with GET"));
+    refuse_for_now(call, Code::timed_out(), "the write is not confirmed; whether it was made is learned with GET");
   }
 
-  void list(const ExchangePtr& exchange) {
-    if (!permitted(*exchange, read_scope)) return;
-    const auto all = in_force(*exchange);
+  void list(const CallPtr& call) {
+    const auto all = in_force(*call);
     if (!all) return;
     auto walk = std::make_shared<Walk>();
-    walk->exchange = exchange;
-    walk->tenant = exchange->parameters().at("tenant");
-    if (!all->records.contains(walk->tenant)) return exchange->respond(admin_error(Status::not_found, "not_found", "no such tenant"));
+    walk->call = call;
+    walk->tenant = call->exchange()->parameters().at("tenant");
+    if (!all->records.contains(walk->tenant)) {
+      call->refuse(Code::not_found(), "no such tenant");
+      return;
+    }
     try {
-      walk->query = read_list_query(exchange->query(), paths, options.bounds);
+      walk->query = read_list_query(call->exchange()->query(), paths, options.bounds);
     } catch (const BadQuery& why) {
-      return exchange->respond(admin_error(Status::bad_request, "invalid", why.what()));
+      call->refuse(Code::invalid(), why.what());
+      return;
     }
     if (walk->query.after) walk->from = resumed_from(*walk->query.after);
     step(walk);
@@ -460,9 +425,10 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
 
   void step(const std::shared_ptr<Walk>& walk) {
     const bool asking = unless_stopped([&] {
-      names.list(walk->tenant, walk->query.under, {walk->from}, executor, [self = shared_from_this(), walk](names::Listing got) { self->listed(walk, got); });
+      names.list(walk->tenant, walk->query.under, {walk->from}, walk->call->executor(),
+                 [self = shared_from_this(), walk](names::Listing got) { self->listed(walk, got); });
     });
-    if (!asking) walk->exchange->respond(unavailable("busy", "the server is stopping"));
+    if (!asking) refuse_for_now(*walk->call, Code::busy(), "the server is stopping");
   }
 
   void listed(const std::shared_ptr<Walk>& walk, const names::Listing& got) {
@@ -470,7 +436,7 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
     // A page that stopped before its first key has no place to go on from.
     if (!got.finished || (!whole && !got.page.next.after)) {
       log.warn(walk->tenant + ": its paths were not listed: " + (got.why.empty() ? "the deadline passed" : got.why));
-      return walk->exchange->respond(unavailable("unavailable", "the paths cannot be listed now"));
+      return refuse_for_now(*walk->call, Code::unavailable(), "the paths cannot be listed now");
     }
     const auto& under = walk->query.under;
     // A page of nothing live is still a visit, so that a run of removed paths is bounded too.
@@ -505,27 +471,39 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
   void finish(const std::shared_ptr<Walk>& walk, const std::optional<std::string>& place) const {
     json::object out{{"items", std::move(walk->items)}};
     out["next"] = place ? json::value(listing_cursor(walk->query, *place)) : json::value(nullptr);
-    walk->exchange->respond(json_answer(Status::ok, out));
+    walk->call->respond(Status::ok, out);
   }
 };
 
-AdminApi::AdminApi(names::Namespace& names, CurrentTenants tenants, RequestWrite write, const AdminCheck& check, AdminOptions options,
-                   asio::any_io_executor executor, dannan::status::ScopedLogger log)
-    : _core(std::make_shared<Core>(names, std::move(tenants), std::move(write), check, options, std::move(executor), std::move(log))) {}
+AdminApi::AdminApi(names::Namespace& names, CurrentTenants tenants, RequestWrite write, AdminOptions options, dannan::status::ScopedLogger log)
+    : _core(std::make_shared<Core>(names, std::move(tenants), std::move(write), options, std::move(log))) {}
 
 AdminApi::~AdminApi() { stop(); }
 
-void AdminApi::add_routes(dannan::http::Router& router) {
+void AdminApi::add_routes(dannan::admin::Api& api) {
+  const std::string read(read_scope), admin(admin_scope);
+  const auto said = [](std::string summary) {
+    dannan::admin::RouteOptions out;
+    out.summary = std::move(summary);
+    return out;
+  };
+  const auto writing = [&](std::string summary) {
+    auto out = said(std::move(summary));
+    out.deadline = _core->options.write_wait;
+    out.body_bytes = _core->options.body_bytes;
+    return out;
+  };
+  // HEAD wherever GET is (RFC 9110 9.1): the kit's router matches a method as it was added, and the server
+  // sends no body to a HEAD.
   for (const auto verb : {Verb::get, Verb::head}) {
-    router.add(verb, "/api/v1/tenants", [core = _core](ExchangePtr exchange) { core->list_tenants(exchange); });
-    router.add(verb, "/api/v1/tenants/{tenant}", [core = _core](ExchangePtr exchange) { core->one_tenant(exchange); });
-    router.add(verb, "/api/v1/tenants/{tenant}/paths", [core = _core](ExchangePtr exchange) { core->list(exchange); });
-    router.add(verb, "/api/v1/openapi.json", [core = _core](ExchangePtr exchange) { core->document(exchange); });
+    api.add(verb, "/api/v1/tenants", read, [core = _core](CallPtr call) { core->list_tenants(call); }, said("the tenants in force"));
+    api.add(verb, "/api/v1/tenants/{tenant}", read, [core = _core](CallPtr call) { core->one_tenant(call); }, said("one tenant, with its ETag"));
+    api.add(verb, "/api/v1/tenants/{tenant}/paths", read, [core = _core](CallPtr call) { core->list(call); }, said("one directory of a tenant's paths"));
   }
-  router.add(Verb::post, "/api/v1/tenants", [core = _core](ExchangePtr exchange) { core->write_tenant(exchange, true); });
-  router.add(Verb::put, "/api/v1/tenants/{tenant}", [core = _core](ExchangePtr exchange) { core->write_tenant(exchange, false); });
-  // The contract has no 405: a method a route does not take is no such route.
-  router.fallback([](ExchangePtr exchange, bool, std::vector<Verb>) { exchange->respond(admin_error(Status::not_found, "not_found", "no such route")); });
+  api.add(Verb::post, "/api/v1/tenants", admin, [core = _core](CallPtr call) { core->write_tenant(call, true); }, writing("add a tenant"));
+  api.add(
+      Verb::put, "/api/v1/tenants/{tenant}", admin, [core = _core](CallPtr call) { core->write_tenant(call, false); },
+      writing("change a tenant's settings, whole"));
 }
 
 void AdminApi::stop() {

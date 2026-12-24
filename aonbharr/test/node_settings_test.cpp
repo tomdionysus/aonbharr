@@ -96,6 +96,8 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"admin.listing_visits", {"--admin-listing-visits", "AONBHARR_ADMIN_LISTING_VISITS"}},
       {"admin.body_bytes", {"--admin-body-bytes", "AONBHARR_ADMIN_BODY_BYTES"}},
       {"admin.write_deadline", {"--admin-write-deadline", "AONBHARR_ADMIN_WRITE_DEADLINE"}},
+      {"admin.origins", {"--admin-origins", "AONBHARR_ADMIN_ORIGINS"}},
+      {"admin.web", {"--admin-web", "AONBHARR_ADMIN_WEB"}},
       {"spool.limit", {"--spool-limit", "AONBHARR_SPOOL_LIMIT"}},
       {"spool.principal_limit", {"--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT"}},
       {"tenant.id", {"--tenant-id", "AONBHARR_TENANT_ID"}},
@@ -197,12 +199,13 @@ TEST(NodeSettings, TheHeaderLineIsTheOperatorsUpToWhatDagdaKeys) {
   }
 }
 
-// nginx's large_client_header_buffers again: a head of 4 lines of 8 KiB, 32 KiB, by default, the
-// operator's to set (Dannan's own default is less). A head that cannot hold one whole line would refuse
+// nginx's large_client_header_buffers again: a head of at least 4 lines of 8 KiB, 32 KiB, by default,
+// which is Dannan's own, and the operator's to set. A head that cannot hold one whole line would refuse
 // what the line takes, so it is never under it, and the refusal names both.
 TEST(NodeSettings, TheRequestHeadIsTheOperatorsAndHoldsAWholeLine) {
-  EXPECT_EQ(node_settings(read({})).header_bytes, 32u * 1024);
-  EXPECT_EQ(node_settings(read({"--http-header-bytes", "65536"})).header_bytes, 65536u);
+  EXPECT_EQ(node_settings(read({})).header_bytes, dannan::http::ServerOptions{}.header_bytes);
+  EXPECT_GE(node_settings(read({})).header_bytes, 32u * 1024);
+  EXPECT_EQ(node_settings(read({"--http-header-bytes", "131072"})).header_bytes, 131072u);
   EXPECT_EQ(node_settings(read({"--http-header-line-bytes", "4096", "--http-header-bytes", "4096"})).header_bytes, 4096u);
   try {
     (void)node_settings(read({"--http-header-bytes", "8191"}));
@@ -249,9 +252,31 @@ TEST(NodeSettings, TheAdminWritesBoundsAreTheOperators) {
   const auto given = node_settings(read({"--admin-body-bytes", "4096", "--admin-write-deadline", "90"}));
   EXPECT_EQ(given.admin.body_bytes, 4096u);
   EXPECT_EQ(given.write_deadline, std::chrono::seconds(90));
+  // The route waits past the write's own deadline, so that the write's answer is the one given.
+  EXPECT_GT(unset.admin.write_wait, unset.write_deadline);
+  EXPECT_GT(given.admin.write_wait, given.write_deadline);
   EXPECT_THROW((void)node_settings(read({"--admin-body-bytes", "0"})), config::ConfigError);
   EXPECT_THROW((void)node_settings(read({"--admin-write-deadline", "0"})), config::ConfigError);
   EXPECT_THROW((void)node_settings(read({"--admin-write-deadline", "30s"})), config::ConfigError);
+}
+
+// Nothing of the console, no origin and no token unless the operator says. The tokens are the file's
+// alone: a flag or a variable would show a program's credential to whoever lists processes.
+TEST(NodeSettings, TheConsoleItsOriginsAndTheTokensAreTheOperators) {
+  const auto unset = node_settings(read({}));
+  EXPECT_TRUE(unset.admin_origins.empty());
+  EXPECT_FALSE(unset.admin_web);
+  const auto given = node_settings(read({"--admin-origins", "https://a.example", "--admin-origins", "https://b.example", "--admin-web", "/usr/share/web"}));
+  EXPECT_EQ(given.admin_origins, (std::vector<std::string>{"https://a.example", "https://b.example"}));
+  EXPECT_EQ(given.admin_web, std::filesystem::path("/usr/share/web"));
+  EXPECT_THROW((void)node_settings(read({"--admin-web", ""})), config::ConfigError);
+
+  const FakeEnvironment none({});
+  const auto reader = program_reader(none);
+  const auto* tokens = declared(reader, "admin.tokens");
+  ASSERT_NE(tokens, nullptr);
+  EXPECT_TRUE(tokens->flag.empty());
+  EXPECT_TRUE(tokens->variable.empty());
 }
 
 // The tenant's Cache-Control is read as the field is, within the operator's line.

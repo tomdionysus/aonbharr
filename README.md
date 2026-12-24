@@ -95,7 +95,7 @@ and answers 503 for the rest, so with as many replicas as members each one can
 serve every file alone. A new number is read when a member starts, and files
 already stored are then brought up to it.
 
-Files are served on port 443 (`https.listen.port`). `/health` and the API
+Files are served on port 443 (`https.listen.port`). `/health`, `/ready` and the API
 under `/api/v1/` are on a listener of their own, 127.0.0.1 port 8443 unless
 `operations.listen.address` and `operations.listen.port` say otherwise. Both
 take TLS 1.3 with the group X25519MLKEM768 and an ML-DSA-65 certificate, and
@@ -105,9 +105,24 @@ TLS front on the same host: that is the relaxation `loopback.plain`, logged
 WARN on each use and refused by `tls.relaxations.loopback.plain.refuse`. So
 the operations listener, on 127.0.0.1 by default, needs a certificate only
 when it is moved off loopback. The API asks for a bearer credential holding
-`aonbharr:read` (and `aonbharr:admin` to change anything); until the node is
-given its identity provider it resolves none, so every API request is
-answered 401. `admin.page_max` (default 1000) is the most items a page of
+`aonbharr:read`, or `aonbharr:admin`, which also changes things. Programs are
+given theirs in `admin.tokens`, in the configuration file alone, which holds
+each token's SHA3-256 and never the token (`dannan-admin token backup --scope
+aonbharr:read` makes one, and prints the token once and its entry):
+
+```yaml
+admin:
+  tokens:
+    - subject: backup
+      sha3_256: <64 hex digits>
+      scopes: ["aonbharr:read"]
+```
+
+With none, every API request that needs a credential is answered 401.
+`admin.web` is the directory of the console module's build, served beside the
+API and read when the member starts; `admin.origins` lists the origins whose
+pages may call the API, none by default.
+`admin.page_max` (default 1000) is the most items a page of
 any list holds, and `admin.listing_visits` (default 100000) the most keys one
 page of a tenant's paths visits. A tenant is added with `POST
 /api/v1/tenants` and its settings changed whole with `PUT
@@ -122,7 +137,7 @@ openssl req -x509 -newkey mldsa65 -nodes -keyout files.key -out files.pem -days 
   -subj /CN=www.example.org -addext subjectAltName=DNS:www.example.org
 ```
 
-`SIGHUP` reads both certificates again; one that cannot be used leaves the
+`SIGHUP` reads both certificates and `admin.tokens` again; one that cannot be used leaves the
 old one in place, and is logged. The data directory has to exist. Make the node's custody once, then start it,
 the passphrase in the variable named:
 

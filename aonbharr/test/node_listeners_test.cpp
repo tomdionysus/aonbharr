@@ -153,6 +153,15 @@ TEST(NodeListeners, AClientBundleNothingWouldReadIsRefused) {
   EXPECT_NE(refusal("operations", given({"/a.crt", "/a.key", "/clients.pem"})).find("operations.tls.ca"), std::string::npos);
 }
 
+// A pair for clients that cannot verify ML-DSA is a relaxation (P0), and is not taken before its
+// relaxation is built: a setting that did nothing would be taken for one that did.
+TEST(NodeListeners, AClassicalPairIsRefused) {
+  listen::CertificatePaths paths{"/a.crt", "/a.key", {}};
+  paths.classical_chain = "/ecdsa.crt";
+  paths.classical_key = "/ecdsa.key";
+  EXPECT_NE(refusal("https", given(paths)).find("https.tls.classical_certificate"), std::string::npos);
+}
+
 TEST(NodeListeners, TheAddressAndPortAreTheSettings) {
   auto settings = given({"/a.crt", "/a.key", {}});
   settings.address = "10.0.0.1";

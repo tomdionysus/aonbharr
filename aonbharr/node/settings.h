@@ -33,9 +33,8 @@
 //   http.header_line_bytes (default 8192, nginx's large_client_header_buffers line): the longest
 //     request target, Content-Type, Cache-Control and digest field taken, past it 414 or 400; the
 //     same bound reads tenant.cache. Never past Dagda's tree key bound, as a path is a key.
-//   http.header_bytes (default 32768, nginx's four such lines): the request head's bytes at most,
-//     past it 431; never under http.header_line_bytes. Ours only while Dannan's own default is under
-//     nginx's; it goes with the move to Dannan 0.16.0, whose default is past it.
+//   http.header_bytes (default Dannan's, 64 KiB, past nginx's four such lines): the request head's
+//     bytes at most, past it 431; never under http.header_line_bytes.
 //   uploads.writing_max (default 4, at least 1): the uploads whose objects are in memory at once
 //     while written (law 4); the rest wait on disk in order, so it refuses none.
 //   admin.page_max (default 1000, at least 1): the most items one page of an admin listing holds; a
@@ -45,6 +44,12 @@
 //   admin.body_bytes (default 1 MiB, at least 1): a tenant write's body at most, past it 413.
 //   admin.write_deadline (seconds, default 30, at least 1): how long a tenant write waits for every
 //     member to hold it before it is answered 503, its outcome to be learned with GET.
+//   admin.tokens: the bearer tokens the admin API resolves, for programs only, as Dannan's admin kit
+//     has them ([{subject, name, sha3_256, scopes}], made by `dannan-admin token`); from the file and
+//     secrets.yaml alone, and read again at a reload. None: every request that needs a caller is 401.
+//   admin.origins: the origins a browser may call the admin API from (CORS); none by default.
+//   admin.web: the directory of the console's plugin as built (aonbharr/node/admin.h); none by
+//     default, and then no module is served.
 //   spool.path (default "spool" under the node's state directory), spool.limit (default 1 GiB),
 //     spool.principal_limit (default 256 MiB, or the limit if that is less): where uploads wait, and
 //     the most they hold, in all and for one principal. Neither may be under one whole upload.
@@ -63,8 +68,10 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "aonbharr/names/tenant.h"
 #include "aonbharr/names/tenant_change.h"
@@ -80,6 +87,7 @@
 #include "dannan/config/config.h"
 #include "dannan/crypto/ports.h"
 #include "dannan/crypto/relaxation.h"
+#include "dannan/http/server.h"
 #include "dannan/identity/node_id.h"
 #include "dannan/node.h"
 #include "dannan/storage/file_system.h"
@@ -94,10 +102,10 @@ inline constexpr uint16_t https_default_port = 443;
 // Loopback, so that it is reached from outside the node only where an operator says so.
 inline constexpr const char* operations_default_address = "127.0.0.1";
 inline constexpr uint16_t operations_default_port = 8443;
+// How much longer than the write itself its route waits, so that the write's own answer is the one given.
+inline constexpr std::chrono::seconds admin_write_grace{5};
 inline constexpr uint64_t spool_default_bytes = uint64_t{1} << 30;
 inline constexpr uint64_t spool_principal_default_bytes = uint64_t{256} << 20;
-// nginx's large_client_header_buffers, 4 of 8 KiB.
-inline constexpr std::size_t header_default_bytes = 32 * 1024;
 
 struct NodeSettings {
   dannan::supervise::ListenerSettings https;
@@ -105,10 +113,12 @@ struct NodeSettings {
   // Plain HTTP on a loopback listener with no certificate.
   dannan::crypto::Relaxation plain_loopback;
   std::size_t header_line_bytes = serve::header_line_default_bytes;
-  std::size_t header_bytes = header_default_bytes;
+  std::size_t header_bytes = dannan::http::ServerOptions{}.header_bytes;
   std::size_t writing_max = serve::UploadsOptions{}.writing_max;
   serve::AdminOptions admin;
   std::chrono::milliseconds write_deadline = names::TenantIntakeOptions{}.request_deadline;
+  std::vector<std::string> admin_origins;
+  std::optional<dannan::storage::Path> admin_web;
 };
 
 // Adds Aonbharr's own settings to the helper's reader.

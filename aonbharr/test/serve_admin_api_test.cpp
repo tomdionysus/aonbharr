@@ -37,6 +37,10 @@
 #include "aonbharr/test/fixtures/keys.h"
 #include "aonbharr/test/fixtures/serving.h"
 #include "aonbharr/version.h"
+#include "dannan/admin/api.h"
+#include "dannan/admin/common.h"
+#include "dannan/admin/lists.h"
+#include "dannan/test/fixtures/stepped_time.h"
 
 namespace {
 
@@ -48,25 +52,40 @@ using namespace aonbharr::serve::test;
 const std::string acme = "/api/v1/tenants/acme/paths";
 const std::string reader = "Authorization: Bearer reader\r\n";
 const std::string admin = "Authorization: Bearer admin\r\n";
+const std::string admin_alone = "Authorization: Bearer admin-alone\r\n";
 const std::string nobody = "Authorization: Bearer scopeless\r\n";
+const std::string console = "https://console.example";
 
-// Grants the scopes its tokens name; any other token resolves to nothing.
-class GrantingCheck final : public AdminCheck {
+// Grants the scopes its tokens name; any other token resolves to nobody. While `failing`, it cannot
+// say, as when an issuer is out of reach.
+class GrantingVerifier final : public dannan::admin::Verifier {
  public:
-  std::optional<Caller> check(const dannan::http::Request& head) const override {
-    const auto field = head[boost::beast::http::field::authorization];
+  void verify(std::string credential, boost::asio::any_io_executor executor, std::function<void(dannan::admin::Verdict)> done) override {
     const std::map<std::string, std::vector<std::string>> tokens{
-        {"Bearer reader", {std::string(read_scope)}},
-        {"Bearer admin", {std::string(read_scope), std::string(admin_scope)}},
-        {"Bearer scopeless", {}},
+        {"reader", {std::string(read_scope)}},
+        {"admin", {std::string(read_scope), std::string(admin_scope)}},
+        {"admin-alone", {std::string(admin_scope)}},
+        {"scopeless", {}},
     };
-    const auto found = tokens.find(std::string(field));
-    if (found == tokens.end()) return std::nullopt;
-    return Caller{found->first.substr(7), std::nullopt, found->second};
+    using Kind = dannan::admin::Verdict::Kind;
+    dannan::admin::Verdict verdict;
+    const auto found = tokens.find(credential);
+    if (failing) {
+      verdict.kind = Kind::failed;
+      verdict.why = "the issuer is out of reach";
+    } else if (found != tokens.end()) {
+      verdict.kind = Kind::resolved;
+      verdict.principal.subject = found->first;
+      verdict.principal.scopes = found->second;
+    }
+    boost::asio::post(executor, [done = std::move(done), verdict = std::move(verdict)]() mutable { done(std::move(verdict)); });
   }
+
+  bool failing = false;
 };
 
-// Stands in for the intake: keeps what it is asked, and answers what the case sets, posted.
+// Stands in for the intake: keeps what it is asked, and answers what the case sets, posted; while
+// `holding`, not until the case calls release().
 struct FakeIntake {
   std::vector<TenantWrite> asked;
   std::function<TenantWritten(const TenantWrite&)> answer = [](const TenantWrite& write) {
@@ -77,9 +96,17 @@ struct FakeIntake {
     return [this](TenantWrite write, boost::asio::any_io_executor executor, std::function<void(TenantWritten)> done) {
       auto written = answer(write);
       asked.push_back(std::move(write));
-      boost::asio::post(executor, [done = std::move(done), written = std::move(written)]() mutable { done(std::move(written)); });
+      auto tell = [executor, done = std::move(done), written = std::move(written)] { boost::asio::post(executor, [done, written] { done(written); }); };
+      if (!holding) return tell();
+      held.push_back(std::move(tell));
     };
   }
+  void release() {
+    for (const auto& tell : std::exchange(held, {})) tell();
+  }
+
+  bool holding = false;
+  std::vector<std::function<void()>> held;
 };
 
 class Administering : public HttpServing {
@@ -88,11 +115,24 @@ class Administering : public HttpServing {
                          AdminOptions admin_options = {})
       : HttpServing(std::move(given), 1, options) {
     api = std::make_unique<AdminApi>(
-        *cluster.names, [this] { return current; }, intake.request(), check, admin_options, cluster.world.io.get_executor(),
-        dannan::status::ScopedLogger(log, "aonbharr.admin"));
+        *cluster.names, [this] { return current; }, intake.request(), admin_options, dannan::status::ScopedLogger(log, "aonbharr.admin"));
+    dannan::admin::ApiOptions common;
+    common.service = "aonbharr";
+    common.version = aonbharr::version;
+    common.cors_origins = {console};
+    kit =
+        std::make_unique<dannan::admin::Api>(common, verifier, cluster.time, wall, cluster.world.io.get_executor(), dannan::status::ScopedLogger(log, "admin"));
+    api->add_routes(*kit);
+    // The fixed routes, as the root has them.
+    dannan::admin::CommonOptions fixed;
+    fixed.cluster_id = "the-cluster";
+    fixed.node_id = "a-node";
+    fixed.version = aonbharr::version;
+    routes = std::make_unique<dannan::admin::Common>(
+        fixed, *kit, cluster.time, [this] { return ready; }, [] { return std::vector<dannan::admin::Check>{{"store", true, std::nullopt}}; }, members, nullptr);
     dannan::http::Router router;
-    api->add_routes(router);
-    start(std::move(router), admin_core_error);
+    kit->install(router);
+    start(std::move(router), kit->error_body());
   }
   ~Administering() {
     shut();
@@ -117,8 +157,15 @@ class Administering : public HttpServing {
   }
   std::string tag(const std::string& tenant) { return field(ask_as("/api/v1/tenants/" + tenant), Field::etag); }
 
-  GrantingCheck check;
+  GrantingVerifier verifier;
+  dannan::test::SteppedWall wall;
   FakeIntake intake;
+  dannan::admin::Readiness ready;
+  const dannan::admin::ListSpec<dannan::admin::ClusterMember> members_spec = dannan::admin::cluster_spec();
+  dannan::admin::VectorSource<dannan::admin::ClusterMember> members{
+      members_spec, [] { return std::vector<dannan::admin::ClusterMember>{{"a-node", "node.example:7452", "up", aonbharr::version}}; }};
+  std::unique_ptr<dannan::admin::Api> kit;
+  std::unique_ptr<dannan::admin::Common> routes;
   std::unique_ptr<AdminApi> api;
 };
 
@@ -421,7 +468,7 @@ TEST(ServeAdminApi, AnswersHeadAsGetAndAnythingElseIsNotFound) {
   expect_error(serving.ask_as(acme, reader, "DELETE"), 404u, "not_found", "DELETE");
   expect_error(serving.ask_as("/api/v1/nothing"), 404u, "not_found", "no route");
   // The core's own refusals are the envelope too.
-  const auto padded = serving.ask_as(acme, reader + "X-Long: " + std::string(32 * 1024, 'x') + "\r\n");
+  const auto padded = serving.ask_as(acme, reader + "X-Long: " + std::string(dannan::http::ServerOptions{}.header_bytes, 'x') + "\r\n");
   expect_error(padded, 431u, "invalid", "a head past its bound");
 }
 
@@ -435,12 +482,34 @@ TEST(ServeAdminApi, TheDocumentDescribesWhatIsAnswered) {
   ASSERT_EQ(got.result_int(), 200u);
   EXPECT_EQ(field(got, Field::content_type), "application/json");
   EXPECT_EQ(field(got, Field::cache_control), "no-store");
-  const auto document = object_of(got);
-  EXPECT_EQ(document, admin_document());
+  const auto served = object_of(got);
+  EXPECT_TRUE(text_at(served, "openapi").starts_with("3.1."));
+  EXPECT_EQ(text_at(served.at("info").as_object(), "version"), aonbharr::version);
+
+  const auto document = admin_document();
   EXPECT_TRUE(text_at(document, "openapi").starts_with("3.1."));
   EXPECT_EQ(text_at(document.at("info").as_object(), "version"), aonbharr::version);
-
   const auto& paths = document.at("paths").as_object();
+  // The served document names each route of this one, at its scope; its schemas wait on the kit, which
+  // cannot carry them yet (TODO/ACTIVE.md).
+  const auto& served_paths = served.at("paths").as_object();
+  for (const auto& [path, methods] : paths) {
+    // A path with servers of its own is from the root: /health and /ready.
+    const auto whole_path = (methods.as_object().contains("servers") ? "" : "/api/v1") + std::string(path);
+    ASSERT_TRUE(served_paths.contains(whole_path)) << whole_path;
+    for (const auto& [method, operation] : methods.as_object()) {
+      if (!operation.is_object() || !operation.as_object().contains("x-scope")) continue;
+      const auto& there = served_paths.at(whole_path).as_object();
+      ASSERT_TRUE(there.contains(method)) << whole_path << " " << method;
+      const auto& security = there.at(method).at("security").as_array();
+      if (operation.at("x-scope").as_string() == "none") {
+        EXPECT_TRUE(security.empty()) << whole_path;
+        continue;
+      }
+      ASSERT_EQ(security.size(), 1u) << whole_path << " " << method;
+      EXPECT_EQ(security.at(0).at("bearer").at(0).as_string(), operation.at("x-scope").as_string()) << whole_path << " " << method;
+    }
+  }
   ASSERT_TRUE(paths.contains("/openapi.json"));
   ASSERT_TRUE(paths.contains("/tenants/{tenant}/paths"));
   const auto& get = paths.at("/tenants/{tenant}/paths").at("get").as_object();
@@ -474,6 +543,23 @@ TEST(ServeAdminApi, TheDocumentDescribesWhatIsAnswered) {
   for (const auto& [name, unused] : directory) EXPECT_TRUE(schemas.at("PathItem").at("properties").as_object().contains(name)) << name;
   const auto& requires_of = schemas.at("PathItem").as_object();
   EXPECT_EQ(requires_of.at("required").as_array(), (json::array{"path"}));
+
+  // What every service answers alike is the kit's, in the shapes this document promises.
+  fits(object_of(serving.ask_as("/health", "")), schemas.at("Health").as_object(), "/health");
+  fits(object_of(serving.ask_as("/ready", "")), schemas.at("Ready").as_object(), "/ready");
+  fits(object_of(serving.ask_as("/api/v1/whoami")), schemas.at("Whoami").as_object(), "whoami");
+  const auto members = object_of(serving.ask_as("/api/v1/cluster"));
+  fits(members, schemas.at("Cluster").as_object(), "the cluster");
+  ASSERT_EQ(members.at("items").as_array().size(), 1u);
+  fits(members.at("items").at(0).as_object(), schemas.at("Member").as_object(), "a member");
+  const auto node = object_of(serving.ask_as("/api/v1/node"));
+  fits(node, schemas.at("Node").as_object(), "the node");
+  ASSERT_EQ(node.at("checks").as_array().size(), 1u);
+  fits(node.at("checks").at(0).as_object(), schemas.at("Check").as_object(), "a check");
+  serving.ready = {false, "the store is not open"};
+  const auto unready = serving.ask_as("/ready", "");
+  EXPECT_EQ(unready.result_int(), 503u);
+  fits(object_of(unready), schemas.at("Ready").as_object(), "/ready while it is not");
 
   const auto error = object_of(serving.ask_as(acme, nobody));
   fits(error, schemas.at("Error").as_object(), "an error");
@@ -776,6 +862,76 @@ TEST(ServeAdminApi, ABodyPastItsBoundIsRefusedAndAsksNothing) {
   Administering serving(keyed({{"acme", 100}}), {}, bounded);
   ASSERT_SERVES(serving, "acme");
   const auto got = serving.send("POST", "/api/v1/tenants", settings_body("fresh"));
-  EXPECT_EQ(got.result_int(), 413u) << got.body();
+  expect_error(got, 413u, "invalid");
   EXPECT_TRUE(serving.intake.asked.empty());
+}
+
+// The contract's "Authentication": a verifier that cannot say is 503, never 401, which would sign a
+// good caller out.
+TEST(ServeAdminApi, AVerifierThatCannotSayIsA503) {
+  Administering serving;
+  serving.verifier.failing = true;
+  expect_error(serving.ask_as(tenants_route), 503u, "unavailable");
+  expect_error(serving.send("POST", tenants_route, settings_body("fresh")), 503u, "unavailable");
+  EXPECT_TRUE(serving.intake.asked.empty());
+}
+
+// The contract's "Scopes": `<service>:admin` includes every other scope of that service.
+TEST(ServeAdminApi, TheAdminScopeAloneReads) {
+  Administering serving;
+  ASSERT_SERVES(serving, "acme");
+  for (const auto& target : {tenants_route, tenants_route + "/acme", acme}) EXPECT_EQ(serving.ask_as(target, admin_alone).result_int(), 200u) << target;
+}
+
+// The contract's "CORS": the console is on another origin, and only a listed one is answered.
+TEST(ServeAdminApi, TheConsoleReadsAcrossOriginsAndNoOtherDoes) {
+  Administering serving;
+  const auto got = serving.ask_as(tenants_route + "/acme", reader + "Origin: " + console + "\r\n");
+  ASSERT_EQ(got.result_int(), 200u) << got.body();
+  EXPECT_EQ(field(got, Field::access_control_allow_origin), console);
+  EXPECT_NE(field(got, Field::access_control_expose_headers).find("ETag"), std::string::npos) << "a change needs the tag";
+  EXPECT_EQ(field(got, Field::vary), "Origin");
+  const auto refused = serving.ask_as(tenants_route, "Origin: " + console + "\r\n");
+  expect_error(refused, 401u, "unauthorized");
+  EXPECT_EQ(field(refused, Field::access_control_allow_origin), console) << "an error is read too";
+  EXPECT_TRUE(field(serving.ask_as(tenants_route, reader + "Origin: https://other.example\r\n"), Field::access_control_allow_origin).empty());
+
+  // A preflight carries no credential.
+  const auto preflight = serving.ask_as(tenants_route + "/acme",
+                                        "Origin: " + console +
+                                            "\r\nAccess-Control-Request-Method: PUT\r\n"
+                                            "Access-Control-Request-Headers: authorization,content-type,if-match\r\n",
+                                        "OPTIONS");
+  EXPECT_EQ(preflight.result_int() / 100, 2u) << preflight.body();
+  EXPECT_EQ(field(preflight, Field::access_control_allow_origin), console);
+  EXPECT_NE(field(preflight, Field::access_control_allow_methods).find("PUT"), std::string::npos);
+}
+
+// A write may wait for its members longer than a read may take: the route waits as long as it is told,
+// then says that the write may still be made.
+TEST(ServeAdminApi, AWriteIsWaitedForAsLongAsItsRouteSays) {
+  AdminOptions patient;
+  patient.write_wait = std::chrono::seconds(90);
+  Administering serving(keyed({{"acme", 100}}), {}, patient);
+  serving.intake.holding = true;
+  const auto text = "POST " + tenants_route + " HTTP/1.1\r\nHost: node.example\r\n" + admin +
+                    "Content-Type: application/json\r\nContent-Length: " + std::to_string(settings_body("fresh").size()) + "\r\n\r\n" + settings_body("fresh");
+  const auto first = serving.connect();
+  auto reading = serving.begin(first, text);
+  ASSERT_TRUE(serving.cluster.until([&] { return serving.intake.held.size() == 1; }));
+  serving.cluster.time.advance(std::chrono::seconds(60));
+  serving.intake.release();
+  auto got = serving.finish(reading);
+  ASSERT_TRUE(got);
+  EXPECT_EQ(got->result_int(), 201u) << got->body();
+
+  const auto second = serving.connect();
+  reading = serving.begin(second, text);
+  ASSERT_TRUE(serving.cluster.until([&] { return serving.intake.held.size() == 1; }));
+  // To the route's deadline and no further: the core closes the connection a second later.
+  serving.cluster.time.advance(patient.write_wait);
+  got = serving.finish(reading);
+  ASSERT_TRUE(got);
+  expect_error(*got, 503u, "timed_out");
+  serving.intake.release();
 }

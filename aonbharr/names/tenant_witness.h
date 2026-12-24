@@ -29,8 +29,9 @@
 
 namespace aonbharr::names {
 
-// Dagda's types are below 1024, and Aonbharr's from it.
-inline constexpr dannan::net::MessageType tenant_question_type{1024};
+// The name gives the type its number on the wire, so a new name is a new message.
+inline constexpr const char* tenant_question_name = "aonbharr/tenant_question";
+inline constexpr dannan::net::MessageType tenant_question_type = dannan::net::message_type(tenant_question_name);
 
 struct TenantAsked {
   std::string failed;  // why this node could not look at the record itself; empty when it did
