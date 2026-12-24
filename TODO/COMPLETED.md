@@ -2,6 +2,17 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-24: the admin API says why the tenants are not loaded
+
+On `feature/admin-kit`, `8b5e9e4`; the coordinator asked. The 503 before the
+first load said only "the server is starting"; to a caller with
+`aonbharr:read` it now gives the loader's last failure. The public 503 stays
+bare, as the reason may name nodes. Found beside it: the loader forgot its
+last failure during each new attempt, so the status key
+`aonbharr.tenants.why` went blank; it is kept now. Three cases red, then the
+three suites touched (`ServeAdminApi`, `NodeStatus`, `NamesTenantLoader`) once:
+50 of 50. The whole suite was not run; it runs on the tagged pins.
+
 ## 2026-12-24: keep-both compiles and runs, and the admin kit's suite
 
 - **`feature/keep-both`** (Dannan 0.15.0, Dagda develop `31dd64440`, Ath's
