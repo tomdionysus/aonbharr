@@ -26,6 +26,7 @@
 #include <utility>
 #include <vector>
 
+#include "aonbharr/names/adopt.h"
 #include "aonbharr/names/namespace.h"
 #include "dagda/context.h"
 #include "dagda/test/fixtures/sim_nodes.h"
@@ -105,26 +106,51 @@ class ToldTime final : public dannan::contract::TimeSource {
 };
 inline constexpr std::size_t commit_reading = 3;  // the first commit's, of a put asked for once
 
+// How long a silent peer is still counted as active: the simulated nodes' own, and one no test's cut outlasts.
+inline constexpr std::chrono::milliseconds soon_dropped{2000};
+inline constexpr std::chrono::milliseconds long_counted{120000};
+
 // A cluster of `size` simulated stores and a namespace on node 0, following nobody yet.
 class PathsCluster {
  public:
-  explicit PathsCluster(size_t size = 1, NamespaceOptions options = {}) : world(11), nodes(world, size, faults(), 0, 0, false), stores(nodes, with_data()) {
+  explicit PathsCluster(size_t size = 1, NamespaceOptions options = {}, std::chrono::milliseconds dead_after = soon_dropped)
+      : world(11), nodes(world, size, faults(), 0, 0, false), stores(nodes, with_data(dead_after)), names_options(options) {
+    nodes.configure = [of = nodes.configure, dead_after](size_t i, dannan::NodeConfig& config) {
+      if (of) of(i, config);
+      config.dead_after = dead_after;
+    };
     nodes.start_all();
     EXPECT_TRUE(dagda::test::run_paced(world, [&] { return everyone_knows_everyone(nodes); }));
-    names = std::make_unique<Namespace>(stores.api(0), world.io.get_executor(), clock,
-                                        dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "aonbharr.names"), options,
-                                        [this](const std::map<std::string, SpaceState>& states) { told.push_back(states); });
+    make_names();
   }
   ~PathsCluster() { names->stop(); }
+
+  // Node 0 stopped and started again with its state kept, and a new namespace on it, following nobody yet.
+  void restart_first() {
+    names->stop();
+    names.reset();
+    nodes.restart(0);
+    make_names();
+  }
+
+  // Whether a node counts no other as active: later than the cut itself, as silence is judged by its length.
+  bool sees_no_peer(size_t node) {
+    const auto active = nodes.node(node).context().nodes().active();
+    return std::all_of(active.begin(), active.end(), [&](const auto& record) { return record.id == nodes.id(node); });
+  }
+  bool comes_to_see_no_peer(size_t node) {
+    return until([&] { return sees_no_peer(node); }, std::chrono::seconds(90));
+  }
 
   static NetworkFaults faults() {
     NetworkFaults out;
     out.max_delay_ms = 5;
     return out;
   }
-  static dagda::test::SimStoreOptions with_data() {
+  static dagda::test::SimStoreOptions with_data(std::chrono::milliseconds dead_after = soon_dropped) {
     dagda::test::SimStoreOptions out;
     out.keeps_backend = true;
+    out.configure = [dead_after](size_t, dagda::NodeOptions& node) { node.exchange.dead_after = dead_after; };
     return out;
   }
 
@@ -146,7 +172,10 @@ class PathsCluster {
     return "phase " + std::to_string(static_cast<int>(now.phase)) + ", entries " + std::to_string(now.entries) + ", failures " + std::to_string(now.failures) +
            ", why " + now.why;
   }
+  // The tenant's space is opened on the peers too, as every member's own namespace opens it: a peer that has
+  // not opened a space holds none of its commits.
   bool serves(const std::string& tenant) {
+    (void)open_on_peers(tenant);
     return until([&] { return state(tenant).phase == SpacePhase::serving && state(tenant).writable; });
   }
   bool counts(const std::string& tenant, uint64_t entries) {
@@ -198,19 +227,39 @@ class PathsCluster {
     return got.value_or(Listing{});
   }
 
-  // The space as a node's store holds it, beside the namespace.
+  // The space as a node's store holds it, beside the namespace; one open there already is as good.
   dagda::heads::SpaceId open(size_t node, const std::string& tenant) {
-    const auto opened = call<dagda::SpaceOpened>(world, [&](auto executor, auto done) {
-      stores.api(node).registers().open(paths_space(tenant), Context::Registers::defaults(), deadline, executor, done);
-    });
-    EXPECT_TRUE(opened && opened->opened) << (opened ? opened->why : "never answered");
+    const auto opened = call<dagda::SpaceOpened>(
+        world, [&](auto executor, auto done) { stores.api(node).registers().open(paths_space(tenant), register_options(), deadline, executor, done); });
+    EXPECT_TRUE(opened && (opened->opened || is_open_here(stores.api(node), opened->space, world.io.get_executor())))
+        << (opened ? opened->why : "never answered");
     return opened ? opened->space : dagda::heads::SpaceId{};
+  }
+  // On every node but the first, which are a majority of three without it: a space written before node 0 opens it.
+  dagda::heads::SpaceId open_on_peers(const std::string& tenant) {
+    dagda::heads::SpaceId space{};
+    for (size_t node = 1; node < nodes.size(); ++node) space = open(node, tenant);
+    return space;
   }
   void commit(size_t node, const dagda::heads::SpaceId& space, std::vector<RegisterOp> ops) {
     const auto written = call<dagda::RegisterEvidence>(
         world, [&](auto executor, auto done) { stores.api(node).registers().commit(space, std::move(ops), deadline, executor, done); });
     ASSERT_TRUE(written);
     ASSERT_TRUE(written->mutation.finished) << written->mutation.why;
+  }
+
+  // Whether a node's own store answers that a path holds `wanted`, or, for none, that it holds nothing; no answer is
+  // neither. A converged read first, as a member catching up makes: without maintenance, which these stores run
+  // without, a head a peer took is not read until one.
+  bool holds(size_t node, const dagda::heads::SpaceId& space, const std::string& path, const std::optional<Entry>& wanted) {
+    const auto head = call<dagda::HeadReadEvidence>(
+        world, [&](auto executor, auto done) { stores.api(node).heads().read(space, dagda::HeadRead::converged, deadline, executor, done); });
+    if (head && head->finished && !head->view) return !wanted;
+    const auto got =
+        call<dagda::RegisterRead>(world, [&](auto executor, auto done) { stores.api(node).registers().get(space, path, deadline, executor, done); });
+    if (!got || !got->finished) return false;
+    if (!got->value || got->value->tombstone) return !wanted;
+    return wanted && entry_of(*got->value) == *wanted;
   }
 
   // A commit handed to node 0's store and not waited for: it is made before whatever the store is
@@ -227,9 +276,8 @@ class PathsCluster {
   }
   // The space the namespace opened on node 0: a second open is refused, and names it.
   dagda::heads::SpaceId space_of(const std::string& tenant) {
-    const auto opened = call<dagda::SpaceOpened>(world, [&](auto executor, auto done) {
-      stores.api(0).registers().open(paths_space(tenant), Context::Registers::defaults(), deadline, executor, done);
-    });
+    const auto opened = call<dagda::SpaceOpened>(
+        world, [&](auto executor, auto done) { stores.api(0).registers().open(paths_space(tenant), register_options(), deadline, executor, done); });
     EXPECT_TRUE(opened);
     return opened ? opened->space : dagda::heads::SpaceId{};
   }
@@ -240,8 +288,16 @@ class PathsCluster {
   SimNodes nodes;
   dagda::test::SimStore stores;
   std::vector<std::map<std::string, SpaceState>> told;  // what the namespace's observer was told, in order
+  NamespaceOptions names_options;
   std::unique_ptr<Namespace> names;
   uint8_t entries_made = 0;
+
+ private:
+  void make_names() {
+    names = std::make_unique<Namespace>(stores.api(0), world.io.get_executor(), clock,
+                                        dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "aonbharr.names"), names_options,
+                                        [this](const std::map<std::string, SpaceState>& states) { told.push_back(states); });
+  }
 };
 
 inline dagda::store::ObjectId id_of(const Representation& object) {

@@ -412,7 +412,11 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
   }
 
   void was_written(const UploadPtr& upload, dagda::store::WriteEvidence written) {
-    if (!written.met || written.cancelled) {
+    // P3.3: a majority of the object's set, whatever the level: one that counts only the members it can see is met by
+    // one copy where this node sees no other.
+    const auto members =
+        static_cast<std::size_t>(std::count_if(written.replicas.begin(), written.replicas.end(), [](const auto& copy) { return copy.in_set; }));
+    if (!written.met || written.cancelled || written.acknowledged() < members / 2 + 1) {
       std::string copies;
       for (const auto& copy : written.replicas) copies += "; " + to_string(copy.node) + " " + dagda::store::replica_state_name(copy.state) + " " + copy.why;
       log.warn(upload->path + ": the object is short of the copies its tenant asks for" + copies);

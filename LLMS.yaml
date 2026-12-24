@@ -40,7 +40,7 @@ project:
       - Replication, storage or a cluster transport of its own. Those are Dagda's and Dannan's.
       - Members with special roles, or a separate single-node mode. One node is a cluster of one.
     principles:
-      - An upload is not acknowledged before it is as durable as it was asked to be.
+      - An upload is not acknowledged before a majority of the members chosen to keep the file has it on disk. A path's record is not yet held to that on a member long cut off.
       - A gap in a lower project is closed there, never filled here.
       - No RSA in anything a node serves, and all cryptography goes through Dannan.
       - No bound comes from its own internals. nginx is the reference for files, and a bound it lacks is a protection the operator sets.

@@ -32,6 +32,14 @@ component, and the two stored formats, versioned from 1. Decisions for Tom are a
   on the node, as Dagda closes no space. All spaces use Dagda's
   `defaults()` (HLC, 30-day tombstone window, every node): an upload to a
   path removed within 30 days is an ordinary newer write.
+- Every space of ours is opened with `majority` set beside the defaults
+  (2026-12-23), so that a write a client was told of outlives the node that
+  took it: a commit finishes only once the majority Dagda counts holds it.
+  It counts the nodes active now, so a member cut off until it counts no
+  other as active commits alone, until Dagda 0.9.0 counts the agreed
+  members. The head does not record the option:
+  it binds the node that opened with it, so all the opens take the one
+  function, `names::register_options()`.
 - **No removal that matters for access is a remove** (2026-12-11). A newer
   write says what is so now; a remove only leaves nothing.
   - An upload key is revoked by writing the tenant's record without it.
@@ -201,6 +209,9 @@ checks it.
     held when the first was judged, or none. Where the path has changed
     since, nothing is written. The upload is answered as made only if the
     record found carries its own upload id; equal content is not enough.
+    That record may be the first commit, short of a majority and standing on
+    this node alone, so it is written again as it is, expecting the version it stands
+    at, and the upload is answered by that commit.
     Anything else found, a DELETE included, is a 503 and stays as it is.
   - A commit may be accepted with fewer copies than the write named, when
     a holder has gone down since; repair restores them. The answer gives
@@ -381,7 +392,8 @@ and handed each `Tenants` snapshot by the root. Class of work: control
 - **A put** reads its path first. A path already live takes no place; a new
   one takes a place before its commit, held until a count at or past the
   commit's generation takes it in, so puts at once through one node cannot
-  pass the bound together. A commit that did not finish may yet land: the
+  pass the bound together. A commit that did not finish may stand on this
+  node, where a GET finds it, or yet land: the
   answer is `unfinished`, and the uploader keeps its claim on the object.
 - **A removed tenant**: its watch and retry are withdrawn, completions
   still to come no longer count, and the space's id is kept. If the tenant

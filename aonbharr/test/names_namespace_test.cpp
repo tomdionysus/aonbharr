@@ -188,8 +188,8 @@ TEST(NamesNamespace, FallsBackOnlyWhereNothingElseAnswers) {
 
 // "No fallback is taken for a register that cannot be read": it would hide a fault behind a page.
 TEST(NamesNamespace, HidesNoFaultBehindTheFallback) {
-  Fixture fixture(2);
-  const auto space = fixture.open(1, "acme");
+  Fixture fixture(3);
+  const auto space = fixture.open_on_peers("acme");
   fixture.commit(1, space, {RegisterOp::put("/garbage", bytes("garbage")), RegisterOp::put("/bad/index.html", bytes("garbage"))});
   auto followed = std::make_shared<Tenants>(*tenants({{"acme", 10}}));
   followed->records.at("acme").fallback = "/app.html";
@@ -225,8 +225,8 @@ TEST(NamesNamespace, ReadsAPeersWriteAndCountsIt) {
 TEST(NamesNamespace, CountsWhatASpaceAlreadyHeldAPageAtATime) {
   NamespaceOptions options;
   options.page_operations = 2;
-  Fixture fixture(2, options);
-  const auto space = fixture.open(1, "acme");
+  Fixture fixture(3, options);
+  const auto space = fixture.open_on_peers("acme");
   const auto entry = fixture.entry("shared", 1);
   std::vector<RegisterOp> ops;
   for (int i = 0; i < 5; ++i) ops.push_back(put_op("/" + std::to_string(i), entry));
@@ -238,8 +238,8 @@ TEST(NamesNamespace, CountsWhatASpaceAlreadyHeldAPageAtATime) {
 }
 
 TEST(NamesNamespace, RefusesARegisterThatIsNotAnEntry) {
-  Fixture fixture(2);
-  const auto space = fixture.open(1, "acme");
+  Fixture fixture(3);
+  const auto space = fixture.open_on_peers("acme");
   const auto entry = fixture.entry("named", 1);
   const auto value = encode(entry);
   fixture.commit(1, space, {RegisterOp::put("/garbage", bytes("garbage")), RegisterOp::put("/unnamed", dagda::store::Bytes(value.begin(), value.end()))});
@@ -319,8 +319,9 @@ TEST(NamesNamespace, AnEntryWhoseObjectNoNodeHoldsIsNotCommitted) {
 }
 
 // "Writes": a put made again after a commit that did not finish is held to what the first was
-// conditioned on. Whether the first landed is told by the upload's id, never by equal content.
-TEST(NamesNamespace, APutMadeAgainFindsItsOwnRecordAndWritesNothing) {
+// conditioned on. Whether the first landed is told by the upload's id, never by equal content. Its own
+// record is written again, as it may stand on this node alone.
+TEST(NamesNamespace, APutMadeAgainFindsItsOwnRecordAndConfirmsIt) {
   Fixture fixture;
   fixture.names->follow(tenants({{"acme", 1}}));
   ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
@@ -334,20 +335,124 @@ TEST(NamesNamespace, APutMadeAgainFindsItsOwnRecordAndWritesNothing) {
   // The first took the tenant's last place, and the second is not refused for it.
   const auto again = fixture.put("acme", "/a", entry, first.base);
   ASSERT_EQ(again.outcome, WriteOutcome::committed) << again.why;
-  EXPECT_EQ(again.version, first.version);
   EXPECT_FALSE(again.replaced);
-  EXPECT_EQ(fixture.lookup("acme", "/a").version, first.version);
+  EXPECT_EQ(fixture.lookup("acme", "/a").version, again.version);
+  EXPECT_EQ(fixture.lookup("acme", "/a").entry, std::optional<Entry>(entry));
+  EXPECT_TRUE(fixture.counts("acme", 1)) << "counted twice: " << fixture.describe("acme");
 
   const auto next = fixture.entry("hello");
   const auto over = fixture.put("acme", "/a", next);
   ASSERT_EQ(over.outcome, WriteOutcome::committed) << over.why;
   ASSERT_TRUE(over.base);
-  EXPECT_EQ(over.base->version, std::optional(first.version));
+  EXPECT_EQ(over.base->version, std::optional(again.version));
   EXPECT_TRUE(over.base->live);
   const auto over_again = fixture.put("acme", "/a", next, over.base);
   ASSERT_EQ(over_again.outcome, WriteOutcome::committed) << over_again.why;
-  EXPECT_EQ(over_again.version, over.version);
+  EXPECT_EQ(fixture.lookup("acme", "/a").version, over_again.version);
   EXPECT_TRUE(over_again.replaced);
+}
+
+// The one rule: a write is acknowledged once a majority of the members hold it, and not by finding its
+// own record on this node alone.
+TEST(NamesNamespace, APutCutOffFromItsPeersIsNotCommittedUntilAMajorityHoldsIt) {
+  Fixture fixture(3, {}, long_counted);
+  const auto space = fixture.open(1, "acme");
+  fixture.names->follow(tenants({{"acme", 1}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  const auto entry = fixture.entry("hello");
+
+  fixture.nodes.network().partition({{0}, {1, 2}});
+  const auto first = fixture.put("acme", "/a", entry);
+  EXPECT_EQ(first.outcome, WriteOutcome::unfinished);
+  EXPECT_FALSE(first.why.empty());
+  ASSERT_TRUE(first.base);
+  EXPECT_FALSE(first.base->live);
+  ASSERT_EQ(fixture.lookup("acme", "/a").entry, std::optional<Entry>(entry)) << "it does not stand here, so what follows proves nothing";
+  EXPECT_EQ(fixture.put("acme", "/a", entry, first.base).outcome, WriteOutcome::unfinished) << "its own record, here alone";
+  EXPECT_TRUE(fixture.holds(1, space, "/a", std::nullopt));
+
+  fixture.nodes.network().heal();
+  PathWrite again;
+  ASSERT_TRUE(fixture.until([&] {
+    again = fixture.put("acme", "/a", entry, first.base);
+    return again.outcome != WriteOutcome::unfinished;
+  }));
+  ASSERT_EQ(again.outcome, WriteOutcome::committed) << again.why;
+  EXPECT_FALSE(again.replaced) << "the path held nothing before this upload";
+  EXPECT_TRUE(fixture.until([&] { return fixture.holds(1, space, "/a", entry); }));
+  EXPECT_TRUE(fixture.counts("acme", 1)) << fixture.describe("acme");
+}
+
+TEST(NamesNamespace, ARemoveCutOffFromItsPeersIsNotCommittedHoweverOftenItIsAsked) {
+  Fixture fixture(3, {}, long_counted);
+  const auto space = fixture.open(1, "acme");
+  fixture.names->follow(tenants({{"acme", 10}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  const auto entry = fixture.entry("hello");
+  ASSERT_EQ(fixture.put("acme", "/a", entry).outcome, WriteOutcome::committed);
+  ASSERT_TRUE(fixture.until([&] { return fixture.holds(1, space, "/a", entry); }));
+
+  fixture.nodes.network().partition({{0}, {1, 2}});
+  EXPECT_EQ(fixture.remove("acme", "/a").outcome, WriteOutcome::unfinished);
+  EXPECT_EQ(fixture.remove("acme", "/a").outcome, WriteOutcome::unfinished) << "its own tombstone, here alone";
+  EXPECT_TRUE(fixture.holds(1, space, "/a", entry));
+
+  fixture.nodes.network().heal();
+  ASSERT_TRUE(fixture.until([&] { return fixture.remove("acme", "/a").outcome == WriteOutcome::committed; }));
+  EXPECT_TRUE(fixture.until([&] { return fixture.holds(1, space, "/a", std::nullopt); }));
+}
+
+// A cut that lasts makes no majority of the member it left alone: the others may have gone on without it.
+TEST(NamesNamespace, AMemberThatNoLongerSeesItsPeersStillCommitsNothing) {
+  Fixture fixture(3);
+  const auto space = fixture.open(1, "acme");
+  fixture.names->follow(tenants({{"acme", 10}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  const auto held = fixture.entry("held");
+  ASSERT_EQ(fixture.put("acme", "/held", held).outcome, WriteOutcome::committed);
+  ASSERT_TRUE(fixture.until([&] { return fixture.holds(1, space, "/held", held); }));
+
+  fixture.nodes.network().partition({{0}, {1, 2}});
+  ASSERT_TRUE(fixture.comes_to_see_no_peer(0));
+  EXPECT_NE(fixture.put("acme", "/a", fixture.entry("hello")).outcome, WriteOutcome::committed);
+  EXPECT_NE(fixture.remove("acme", "/held").outcome, WriteOutcome::committed);
+  EXPECT_TRUE(fixture.holds(1, space, "/a", std::nullopt));
+  EXPECT_TRUE(fixture.holds(1, space, "/held", held));
+}
+
+// One member away is no reason to refuse a write: two of three are a majority.
+TEST(NamesNamespace, AWriteIsCommittedWithOneOfThreeMembersAway) {
+  Fixture fixture(3);
+  fixture.names->follow(tenants({{"acme", 10}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  const auto entry = fixture.entry("hello");
+  fixture.nodes.network().partition({{0, 1}, {2}});
+  const auto made = fixture.put("acme", "/a", entry);
+  EXPECT_EQ(made.outcome, WriteOutcome::committed) << made.why;
+  const auto gone = fixture.remove("acme", "/a");
+  EXPECT_EQ(gone.outcome, WriteOutcome::committed) << gone.why;
+}
+
+// Any member may be left alone, and may restart so: it reads what it holds, and still acknowledges no write.
+TEST(NamesNamespace, AMemberRestartedAloneReadsWhatItHoldsAndCommitsNothing) {
+  Fixture fixture(3);
+  fixture.names->follow(tenants({{"acme", 10}}));
+  ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
+  const auto entry = fixture.entry("hello");
+  ASSERT_EQ(fixture.put("acme", "/a", entry).outcome, WriteOutcome::committed);
+  ASSERT_TRUE(fixture.stores.api(0).objects().has(id_of(entry.content)));
+
+  fixture.nodes.network().partition({{0}, {1, 2}});
+  fixture.restart_first();
+  fixture.names->follow(tenants({{"acme", 10}}));
+  ASSERT_TRUE(fixture.until([&] { return fixture.state("acme").readable; })) << fixture.describe("acme");
+  EXPECT_EQ(fixture.lookup("acme", "/a").entry, std::optional<Entry>(entry));
+  const auto read = call<dagda::store::ReadResult>(
+      fixture.world, [&](auto executor, auto done) { fixture.stores.api(0).objects().read(id_of(entry.content), {}, deadline, executor, done); });
+  ASSERT_TRUE(read && read->object) << "the bytes it holds were not read";
+  EXPECT_EQ(read->object->bytes, bytes("hello"));
+  ASSERT_TRUE(fixture.comes_to_see_no_peer(0));
+  EXPECT_NE(fixture.put("acme", "/b", entry).outcome, WriteOutcome::committed);
 }
 
 TEST(NamesNamespace, APutMadeAgainDoesNotUndoAnothersWriteOfEqualContent) {

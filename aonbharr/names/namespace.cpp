@@ -266,19 +266,18 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
   void open(const std::shared_ptr<Space>& space) {
     space->open_running = true;
     set_phase(*space, SpacePhase::opening);
-    store.registers().open(space->name, dagda::Context::Registers::defaults(), options.deadline, strand,
-                           [weak = weak_from_this(), space](dagda::SpaceOpened opened) {
-                             const auto core = weak.lock();
-                             if (!core || core->is_stopped()) return;
-                             space->open_running = false;
-                             // A refused open may be of a space open here already (an earlier open
-                             // that landed past its deadline): the watch, placed only on an open
-                             // space, tells.
-                             if (opened.opened || is_open_here(core->store, opened.space, core->strand)) space->space = opened.space;
-                             if (!space->followed) return;
-                             if (!space->space) return core->failed(space, "opening " + space->name + ": " + opened.why);
-                             core->advance(space);
-                           });
+    store.registers().open(space->name, register_options(), options.deadline, strand, [weak = weak_from_this(), space](dagda::SpaceOpened opened) {
+      const auto core = weak.lock();
+      if (!core || core->is_stopped()) return;
+      space->open_running = false;
+      // A refused open may be of a space open here already (an earlier open
+      // that landed past its deadline): the watch, placed only on an open
+      // space, tells.
+      if (opened.opened || is_open_here(core->store, opened.space, core->strand)) space->space = opened.space;
+      if (!space->followed) return;
+      if (!space->space) return core->failed(space, "opening " + space->name + ": " + opened.why);
+      core->advance(space);
+    });
   }
 
   void place_watch(const std::shared_ptr<Space>& space) {
@@ -557,23 +556,23 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
     PathBase base;
     base.live = held && !held->tombstone;
     if (held) base.version = held->version();
-    if (asked->base && asked->base->version != base.version) return settle(asked, held);
+    if (asked->base && asked->base->version != base.version) return settle(space, asked, held);
     if (!base.live && space->count + space->admitted + space->landed.size() >= space->entries_max)
       return refuse(asked, WriteOutcome::full, "the tenant holds its " + std::to_string(space->entries_max) + " paths");
     asked->op.expect = base.version ? dagda::heads::RegisterExpect::at(*base.version) : dagda::heads::RegisterExpect::absent();
     commit(space, asked, base.live ? Path::replaced : Path::added, base);
   }
 
-  // A put made again finds its path written since its first try: by that try, or by another.
-  static void settle(const std::shared_ptr<Write>& asked, const std::optional<Register>& held) {
+  // A put made again finds its path written since its first try: by that try, or by another. A record
+  // of its own may be one too few members took, so what is held is written again as it is: a commit that
+  // finishes carries the earlier one to a majority with it.
+  void settle(const std::shared_ptr<Space>& space, const std::shared_ptr<Write>& asked, const std::optional<Register>& held) {
     if (!held || held->tombstone || !is_of(asked->upload, *held))
       return refuse(asked, WriteOutcome::unavailable, "the path was written by another after this upload's first try");
-    PathWrite out;
-    out.outcome = WriteOutcome::committed;
-    out.version = held->version();
-    out.replaced = asked->base->live;
-    out.base = asked->base;
-    answer(asked, std::move(out));
+    asked->op.value = held->value;
+    asked->op.refs = held->refs;
+    asked->op.expect = dagda::heads::RegisterExpect::at(held->version());
+    commit(space, asked, Path::confirmed, asked->base);
   }
   static bool is_of(const UploadId& upload, const Register& held) {
     try {
@@ -584,7 +583,7 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
   }
 
   // What a write does to its path, as the read before it found it.
-  enum class Path : uint8_t { added, replaced, removed };
+  enum class Path : uint8_t { added, replaced, removed, confirmed };  // confirmed: this put's own record, written again
 
   void commit(const std::shared_ptr<Space>& space, const std::shared_ptr<Write>& asked, Path does, std::optional<PathBase> base) {
     const bool takes_place = does == Path::added;
@@ -606,7 +605,7 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
                                }
                                PathWrite out;
                                out.outcome = made.mutation.finished ? WriteOutcome::committed : WriteOutcome::unfinished;
-                               out.replaced = made.mutation.finished && does == Path::replaced;
+                               out.replaced = made.mutation.finished && (does == Path::replaced || (does == Path::confirmed && base->live));
                                out.base = base;
                                out.why = made.mutation.why;
                                if (const auto version = made.written.find(asked->op.key); version != made.written.end()) out.version = version->second;

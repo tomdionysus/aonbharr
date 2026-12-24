@@ -15,6 +15,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -439,6 +440,55 @@ TEST(ServeUploads, AWriteShortOfItsCopiesIsA503AndNamesNothing) {
   EXPECT_EQ(got.count(Field::retry_after), 1u);
   serving.cluster.nodes.network().heal();
   EXPECT_EQ(serving.cluster.lookup("acme", "/a").outcome, LookupOutcome::absent);
+}
+
+// P3.3: what is acknowledged outlives any one node that holds it, so one copy is never enough where the
+// content's set has more members, however long ago they went away. The tenant asks for the default. The
+// 503 leaves nothing a later read takes for the file, so the same upload made again is a new path's.
+TEST(ServeUploads, AnUploadToAMemberLongAloneIsA503AndMadeAgainAfterTheHealIsA201) {
+  Served setup;
+  setup.size = 3;
+  Uploading serving(setup);
+  ASSERT_SERVES(serving, "acme");
+  serving.cluster.nodes.network().partition({{0}, {1, 2}});
+  ASSERT_TRUE(serving.cluster.comes_to_see_no_peer(0));
+  const auto got = serving.upload("/a", "hello");
+  EXPECT_EQ(got.result_int(), 503u) << got.body();
+  EXPECT_EQ(got.count(Field::retry_after), 1u);
+  EXPECT_EQ(serving.log->count(dannan::status::LogLevel::warn, "/a: the object is short of the copies"), 1u) << "refused for another reason";
+  EXPECT_EQ(serving.cluster.lookup("acme", "/a").outcome, LookupOutcome::absent);
+  EXPECT_TRUE(serving.spool_empties());
+
+  serving.cluster.nodes.network().heal();
+  ASSERT_TRUE(serving.cluster.until([&] { return everyone_knows_everyone(serving.cluster.nodes); }, std::chrono::seconds(120)));
+  ASSERT_SERVES(serving, "acme");
+  EXPECT_EQ(serving.cluster.lookup("acme", "/a").outcome, LookupOutcome::absent);
+  const auto again = serving.upload("/a", "hello");
+  EXPECT_EQ(again.result_int(), 201u) << again.body();
+  EXPECT_EQ(serving.get("/a").body(), "hello");
+  EXPECT_TRUE(serving.spool_empties());
+}
+
+// P3.3 from the other side: one member of three long away leaves the two copies the promise needs.
+TEST(ServeUploads, AnUploadWithOneMemberOfThreeLongAwayIsA201OnTwoCopies) {
+  Served setup;
+  setup.size = 3;
+  Uploading serving(setup);
+  ASSERT_SERVES(serving, "acme");
+  serving.cluster.nodes.network().partition({{0, 1}, {2}});
+  ASSERT_TRUE(serving.cluster.comes_to_see_no_peer(2));
+  const auto counts_the_third = [&] {
+    const auto active = serving.cluster.nodes.node(0).context().nodes().active();
+    return std::any_of(active.begin(), active.end(), [&](const auto& record) { return record.id == serving.cluster.nodes.id(2); });
+  };
+  ASSERT_TRUE(serving.cluster.until([&] { return !counts_the_third(); }, std::chrono::seconds(90)));
+  const auto made = serving.upload("/a", "hello");
+  ASSERT_EQ(made.result_int(), 201u) << made.body();
+  const auto told = object_of(made);
+  size_t held = 0;
+  for (const auto& copy : told.at("write").as_object().at("copies").as_array())
+    if (text_at(copy.as_object(), "state") == "acknowledged") ++held;
+  EXPECT_EQ(held, 2u) << made.body();
 }
 
 // Law 4: the second waits on disk for the first's place in memory, and begins nothing once late.

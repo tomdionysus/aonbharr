@@ -92,14 +92,17 @@ class Fixture {
     EXPECT_TRUE(dagda::test::run_paced(world, [&] { return everyone_knows_everyone(nodes); }));
     if (open)
       for (size_t i = 1; i < size; ++i) space = opened(i, Context::Registers::defaults());
-    loader = std::make_unique<TenantLoader>(stores.api(0), world.io.get_executor(), time,
-                                            dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "aonbharr.tenants"), options,
-                                            [this](const LoaderState& state, std::shared_ptr<const Tenants> snapshot) {
-                                              told.states.push_back(state);
-                                              if (told.snapshots.empty() || told.snapshots.back() != snapshot) told.snapshots.push_back(std::move(snapshot));
-                                            });
+    make_loader(options);
   }
   ~Fixture() { loader->stop(); }
+
+  // Node 0 stopped and started again with its state kept, and a new loader on it, not started.
+  void restart_first() {
+    loader->stop();
+    loader.reset();
+    nodes.restart(0);
+    make_loader({});
+  }
 
   static NetworkFaults faults() {
     NetworkFaults out;
@@ -149,7 +152,32 @@ class Fixture {
   dagda::heads::SpaceId space{};
   Told told;
   std::unique_ptr<TenantLoader> loader;
+
+ private:
+  void make_loader(TenantLoaderOptions options) {
+    loader = std::make_unique<TenantLoader>(stores.api(0), world.io.get_executor(), time,
+                                            dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "aonbharr.tenants"), options,
+                                            [this](const LoaderState& state, std::shared_ptr<const Tenants> snapshot) {
+                                              told.states.push_back(state);
+                                              if (told.snapshots.empty() || told.snapshots.back() != snapshot) told.snapshots.push_back(std::move(snapshot));
+                                            });
+  }
 };
+
+// Any member may restart with the others away: it serves the tenants it held.
+TEST(NamesTenantLoader, LoadsWhatItHoldsWhenRestartedAlone) {
+  Fixture fixture(3);
+  fixture.commit(1, {dagda::heads::RegisterOp::put("acme", record(serving({"example.org"})))});
+  fixture.loader->start();
+  ASSERT_TRUE(fixture.until([&] { return fixture.holds("acme"); })) << fixture.describe();
+
+  fixture.nodes.network().partition({{0}, {1, 2}});
+  fixture.restart_first();
+  ASSERT_EQ(fixture.loader->current(), nullptr);
+  fixture.loader->start();
+  ASSERT_TRUE(fixture.until([&] { return fixture.loader->state().phase == LoaderPhase::loaded; })) << fixture.describe();
+  EXPECT_TRUE(fixture.holds("acme"));
+}
 
 TEST(NamesTenantLoader, LoadsTheRecordsAtStart) {
   Fixture fixture;
