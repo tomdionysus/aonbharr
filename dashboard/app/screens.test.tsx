@@ -115,6 +115,7 @@ describe("The tenants", () => {
 		expect(await screen.findByText("beta.test, www.beta.test")).toBeTruthy();
 		const held = standin.answer({ method: "GET", url: "/api/v1/tenants/beta", headers: { authorization: "Bearer reader" }, body: "" });
 		expect(JSON.parse(held.body!).hosts).toEqual(["beta.test", "www.beta.test"]);
+		expect(JSON.parse(held.body!).durability).toBe("replicated");
 	});
 
 	it("refuses a change as changed when another changed the tenant since it was read, and keeps theirs", async () => {
