@@ -422,13 +422,13 @@ TEST(NamesTenantChange, NamesTheFieldsARecordDoesNotHold) {
 TEST(NamesTenantChange, ChangesHostsDurabilityBoundsAndIndex) {
   TenantChange change;
   change.hosts = {"*.acme.org", "acme.net"};
-  change.durability = Durability::replicated;
+  change.durability = Durability::durable;
   change.entries_max = 7;
   change.upload_max = 9;
   change.index = "";
   Tenant expected = standing();
   expected.hosts = {"*.acme.org", "acme.net"};
-  expected.durability = Durability::replicated;
+  expected.durability = Durability::durable;
   expected.entries_max = 7;
   expected.upload_max = 9;
   expected.index = "";
@@ -441,7 +441,7 @@ TEST(NamesTenantChange, ChangesHostsDurabilityBoundsAndIndex) {
 TEST(NamesTenantChange, SettingsGivenWholeNameEverySettingAndKeepTheKeys) {
   Tenant wanted;
   wanted.hosts = {"acme.net"};
-  wanted.durability = Durability::replicated;
+  wanted.durability = Durability::durable;
   wanted.entries_max = 5;
   wanted.upload_max = 6;
   wanted.cache = CachePolicy{.no_store = true};

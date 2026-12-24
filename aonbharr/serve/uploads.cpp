@@ -73,7 +73,7 @@ struct Upload {
   std::string principal;  // the spool's: the tenant and the key
   names::Entry entry;
   std::optional<dannan::identity::Hash256> asked;  // the digest the client sent
-  dagda::Durability level = dagda::Durability::durable;
+  dagda::Durability level = dagda::Durability::replicated;
   uint64_t length = 0;  // sent in chunks, the most it may be until it is whole
   bool chunked = false;
   uint64_t received = 0;
@@ -462,7 +462,9 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
             {"length", upload.length},
             {"sha256", hex(upload.sha256)},
             {"version", version_of(made.version)},
-            {"write", json::object{{"durability", dagda::store::durability_name(upload.written.ack_level)}, {"copies", std::move(copies)}}}};
+            {"write", json::object{{"durability", dagda::store::durability_name(upload.written.ack_level)},
+                                   {"held", upload.written.acknowledged()},
+                                   {"copies", std::move(copies)}}}};
   }
 
   // --- Delete -----------------------------------------------------------------------------------

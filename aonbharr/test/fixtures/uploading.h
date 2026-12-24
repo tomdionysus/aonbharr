@@ -42,6 +42,7 @@ struct Served {
   UploadsOptions options = small();
   size_t size = 1;
   size_t replicas = names::test::default_replicas;
+  std::chrono::milliseconds dead_after = names::test::soon_dropped;
   uint64_t spool_principal = 2 << 20;
   uint64_t spool_overall = 4 << 20;
   names::NamespaceOptions paths = {};
@@ -51,7 +52,7 @@ struct Served {
 // disk.
 class Uploading : public HttpServing {
  public:
-  explicit Uploading(Served setup = {}) : HttpServing(setup.given, setup.size, setup.paths, setup.replicas) {
+  explicit Uploading(Served setup = {}) : HttpServing(setup.given, setup.size, setup.paths, setup.replicas, setup.dead_after) {
     const auto executor = cluster.world.io.get_executor();
     dannan::sched::WorkerPoolConfig config;
     config.threads = 3;
