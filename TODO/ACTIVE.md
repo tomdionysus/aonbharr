@@ -92,6 +92,19 @@ real member was driven over plain loopback with the console's shape by
        draining leaving, silent and departed down (the contract's rule). A
        member's version is an advert each member sets, as Dannan carries none;
      - `write_wait` is `admin.write_deadline` and 5 s; `NoCaller` goes;
+     - all of it but the wiring is one unit, `aonbharr/node/admin.h`: the
+       module's directory read (`read_console_module`), the tokens' adapter,
+       the cluster's members from `DannanRoutes::members()` and the roster,
+       `/ready` and the checks from `status::Readiness`. `/ready` is open to
+       anyone, so it names the checks that fail and never their reasons, which
+       may hold a path; `/api/v1/node` gives the reasons, to a reader;
+     - the module's site has the directory of the manifest's `entry` as its
+       root and is served at that directory's path (`/assets/`), all of it
+       immutable, as every name there carries its content's hash. With no
+       `admin.web` the manifest answers `{}`, as the kit always serves the
+       route: to be raised with Dannan (404 would be plainer);
+     - a classical certificate pair on a listener is refused at start until
+       the browser relaxation is built, as Dannan 0.16.0 adds its settings;
    - then the docs that name `AdminCheck`, README's settings, LLMS.yaml, the
      packaged configuration.
 2. The install plan: draft 2 went to the coordinator on 2026-12-24
