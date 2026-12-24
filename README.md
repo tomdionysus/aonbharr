@@ -87,6 +87,14 @@ operations:
     key: /etc/aonbharr/operations.key
 ```
 
+`storage.data.replicas` (default 3) is how many members keep each file's
+bytes, all of them when there are fewer; give every member the same number. An
+upload is acknowledged once a majority of those members have it on disk: at 3,
+two; at 4, three. A member that can reach no other serves the files it keeps
+and answers 503 for the rest, so with as many replicas as members each one can
+serve every file alone. A new number is read when a member starts, and files
+already stored are then brought up to it.
+
 Files are served on port 443 (`https.listen.port`). `/health` and the API
 under `/api/v1/` are on a listener of their own, 127.0.0.1 port 8443 unless
 `operations.listen.address` and `operations.listen.port` say otherwise. Both

@@ -491,6 +491,40 @@ TEST(ServeUploads, AnUploadWithOneMemberOfThreeLongAwayIsA201OnTwoCopies) {
   EXPECT_EQ(held, 2u) << made.body();
 }
 
+// P3.3 at four copies of four members: a majority is three, so one member may be away and two may not.
+TEST(ServeUploads, AtFourCopiesAnUploadNeedsThreeMembers) {
+  Served setup;
+  setup.size = 4;
+  setup.replicas = 4;
+  Uploading serving(setup);
+  ASSERT_SERVES(serving, "acme");
+  const auto acknowledged = [](const Answer& answer) {
+    const auto told = object_of(answer);
+    size_t held = 0;
+    for (const auto& copy : told.at("write").as_object().at("copies").as_array())
+      if (text_at(copy.as_object(), "state") == "acknowledged") ++held;
+    return held;
+  };
+  const auto counted = [&] { return serving.cluster.nodes.node(0).context().nodes().active().size(); };
+  const auto whole = serving.upload("/whole", "hello");
+  ASSERT_EQ(whole.result_int(), 201u) << whole.body();
+  EXPECT_EQ(acknowledged(whole), 4u) << whole.body();
+
+  const auto all = counted();
+  serving.cluster.nodes.network().partition({{0, 1, 2}, {3}});
+  ASSERT_TRUE(serving.cluster.until([&] { return counted() == all - 1; }, std::chrono::seconds(90)));
+  const auto made = serving.upload("/one-away", "hello, three");
+  ASSERT_EQ(made.result_int(), 201u) << made.body();
+  EXPECT_EQ(acknowledged(made), 3u) << made.body();
+
+  serving.cluster.nodes.network().partition({{0, 1}, {2, 3}});
+  ASSERT_TRUE(serving.cluster.until([&] { return counted() == all - 2; }, std::chrono::seconds(90)));
+  const auto refused = serving.upload("/two-away", "hello, two");
+  EXPECT_EQ(refused.result_int(), 503u) << refused.body();
+  EXPECT_EQ(serving.log->count(dannan::status::LogLevel::warn, "/two-away: the object is short of the copies"), 1u) << "refused for another reason";
+  EXPECT_EQ(serving.get("/one-away").body(), "hello, three") << "what is held is still served";
+}
+
 // Law 4: the second waits on disk for the first's place in memory, and begins nothing once late.
 TEST(ServeUploads, AnUploadThatWaitedPastItsDeadlineWritesNothing) {
   Served setup;

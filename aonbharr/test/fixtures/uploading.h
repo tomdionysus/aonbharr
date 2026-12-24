@@ -41,6 +41,7 @@ struct Served {
   std::shared_ptr<const names::Tenants> given = keyed({{"acme", 10}});
   UploadsOptions options = small();
   size_t size = 1;
+  size_t replicas = names::test::default_replicas;
   uint64_t spool_principal = 2 << 20;
   uint64_t spool_overall = 4 << 20;
   names::NamespaceOptions paths = {};
@@ -50,7 +51,7 @@ struct Served {
 // disk.
 class Uploading : public HttpServing {
  public:
-  explicit Uploading(Served setup = {}) : HttpServing(setup.given, setup.size, setup.paths) {
+  explicit Uploading(Served setup = {}) : HttpServing(setup.given, setup.size, setup.paths, setup.replicas) {
     const auto executor = cluster.world.io.get_executor();
     dannan::sched::WorkerPoolConfig config;
     config.threads = 3;

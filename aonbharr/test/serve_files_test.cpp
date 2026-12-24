@@ -40,8 +40,9 @@ using dannan::status::LogLevel;
 // The files of a cluster's namespace behind a real HTTP server.
 class Serving : public HttpServing {
  public:
-  explicit Serving(std::shared_ptr<const Tenants> given = tenants({{"acme", 10}}), FilesOptions options = {}, size_t size = 1)
-      : HttpServing(std::move(given), size) {
+  explicit Serving(std::shared_ptr<const Tenants> given = tenants({{"acme", 10}}), FilesOptions options = {}, size_t size = 1,
+                   size_t replicas = default_replicas)
+      : HttpServing(std::move(given), size, {}, replicas) {
     files = std::make_unique<Files>(
         cluster.stores.api(0), *cluster.names, [this] { return current; }, cluster.world.io.get_executor(), dannan::status::ScopedLogger(log, "aonbharr.serve"),
         options);
@@ -451,6 +452,34 @@ TEST(ServeFiles, AFileWhoseBytesNoMemberInReachHoldsIs503UntilOneIsBack) {
   cluster.nodes.network().partition({{0, 1}, {2, 3}});
   ASSERT_TRUE(cluster.until([&] { return !cluster.sees_no_peer(0); }));
   EXPECT_TRUE(cluster.until([&] { return serving.get("/elsewhere").body() == text; }));
+}
+
+// storage.data.replicas at the number of members: every member holds every file, so one left alone lacks none.
+TEST(ServeFiles, WithACopyOnEveryMemberOneCutOffServesEveryFile) {
+  Serving serving(tenants({{"acme", 100}}), {}, 4, 4);
+  auto& cluster = serving.cluster;
+  ASSERT_TRUE(cluster.serves("acme")) << cluster.describe("acme");
+  // At three copies of four members each file would be missing from one.
+  std::vector<Entry> written;
+  for (size_t i = 0; i < 8; ++i) {
+    written.push_back(cluster.entry("file " + std::to_string(i), 1 + i % 3));
+    serving.put("/" + std::to_string(i), written.back());
+  }
+  const auto everywhere = [&] {
+    for (const auto& entry : written)
+      for (size_t node = 0; node < 4; ++node)
+        if (!cluster.stores.api(node).objects().has(id_of(entry.content))) return false;
+    return true;
+  };
+  ASSERT_TRUE(cluster.until(everywhere));
+
+  cluster.nodes.network().partition({{0}, {1, 2, 3}});
+  ASSERT_TRUE(cluster.comes_to_see_no_peer(0));
+  for (size_t i = 0; i < written.size(); ++i) {
+    const auto got = serving.get("/" + std::to_string(i));
+    EXPECT_EQ(got.result_int(), 200u) << i;
+    EXPECT_EQ(got.body(), "file " + std::to_string(i));
+  }
 }
 
 TEST(ServeFiles, RefusesOptionsOutOfBounds) {

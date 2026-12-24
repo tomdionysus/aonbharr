@@ -137,6 +137,8 @@ void add_settings(config::Reader& reader) {
       {"storage.data.limit", Kind::value, "--storage-data-limit", "AONBHARR_STORAGE_DATA_LIMIT", "the most bytes the DATA directory holds"});
   reader.settings.push_back({"storage.data.reserve_free", Kind::value, "--storage-data-reserve-free", "AONBHARR_STORAGE_DATA_RESERVE_FREE",
                              "free bytes the DATA directory's filesystem keeps"});
+  reader.settings.push_back({"storage.data.replicas", Kind::value, "--storage-data-replicas", "AONBHARR_STORAGE_DATA_REPLICAS",
+                             "the members each file's bytes are kept on, the same on every member (default 3)"});
   dannan::supervise::add_listener_settings(reader, std::string(settings_prefix), "https", https_default_port);
   dannan::supervise::add_listener_settings(reader, std::string(settings_prefix), "operations", operations_default_port);
   dannan::supervise::add_relaxation_setting(reader, std::string(settings_prefix), plain_loopback, plain_loopback_allows);
@@ -234,6 +236,7 @@ dagda::NodeOptions store_options(const config::Settings& settings, const dannan:
   if (!path) throw config::ConfigError("storage.data.path is required: files' bytes live in the store's DATA directory");
   if (!limit) throw config::ConfigError("storage.data.limit is required with storage.data.path");
   out.pool.backends.push_back({*path, static_cast<uint64_t>(*limit), static_cast<uint64_t>(reserve.value_or(0))});
+  if (const auto replicas = settings.number("storage.data.replicas", 1, most)) out.store.replication = static_cast<std::size_t>(*replicas);
   return out;
 }
 

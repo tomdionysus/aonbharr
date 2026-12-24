@@ -119,7 +119,9 @@ interfaces:
       header line, up to Dagda's tree key bound; http.header_bytes (default
       32768, as nginx) bounds the whole request head, never under one line.
       uploads.writing_max (default 4) bounds the uploads in memory at once
-      while written; the rest wait on disk.
+      while written; the rest wait on disk. storage.data.replicas (default
+      3) is the members each file's bytes are kept on, the same on every
+      member.
     specification:
       path: aonbharr/node/settings.h
       authority: reference
