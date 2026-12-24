@@ -84,7 +84,8 @@ real member was driven over plain loopback with the console's shape by
      3. four real members on loopback on one node, on the majority build
         (`build-majority/release`), one stopped and then two, and the memory
         under the site's upload, which gives the plan's `cluster.memory_bytes`.
-        Its script is not written yet;
+        Its script is `build/try-four.sh`; the unit's is `build/try-unit.sh`,
+        D15's `build/force-reset.sh` (git-ignored, not run yet);
    - after a sync, touch every changed file on the node: rsync keeps times, so
      ninja can miss one;
    - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
