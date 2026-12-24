@@ -103,6 +103,10 @@ real member was driven over plain loopback with the console's shape by
        immutable, as every name there carries its content's hash. With no
        `admin.web` the manifest answers `{}`, as the kit always serves the
        route: to be raised with Dannan (404 would be plainer);
+     - `http.header_bytes` stays a setting, as nginx's is one, and its default
+       becomes Dannan's 64 KiB, which is past nginx's 32 KiB;
+     - `/api/v1/cluster`'s id is the cluster id derived from the cluster key,
+       which peers already show each other;
      - a classical certificate pair on a listener is refused at start until
        the browser relaxation is built, as Dannan 0.16.0 adds its settings;
    - then the docs that name `AdminCheck`, README's settings, LLMS.yaml, the
