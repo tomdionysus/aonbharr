@@ -41,7 +41,7 @@ then everything else that is not on the critical path.
 
 **In hand: majority registers, on `feature/register-majority`** (off
 `feature/listeners`, not pushed). The code, its tests and the design note are
-in the working tree, run once before the mends below (2 of 13 green) and not committed:
+in the working tree, 11 of its 13 cases green and not committed:
 `names::register_options()` (`names/adopt.h`) at all four opens, `settle`
 writing a put's own record again, eleven new cases (the upload's and the
 admin API's below among them) and one changed
@@ -81,29 +81,27 @@ In order:
    are told before it changes. It reports 0.8.6, so `AONBHARR_DAGDA_VERSION`
    stays. The older prefix, `build-dev/prefix/usr`, stays for
    `feature/listeners`;
-2. done, 2026-12-24: the thirteen cases once before the code, 2 green and 11
-   red (`COMPLETED.md`), each red explained; the fixtures mended, and the
-   upload's majority and the admin API's two codes written. None of that is
-   compiled yet;
-3. one core on jupiter (queued; check the claim is on the board before each
-   step, as two of ours left it early and the coordinator is told): sync, the
-   incremental build, the thirteen once. Expected red on `cbe0fbf78`, for
-   Dagda's count of active nodes and nothing else:
-   `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` and the last line of
+2. done, 2026-12-24: the thirteen cases, first before the code (2 green), then
+   with the fixtures mended and the upload's majority and the admin API's two
+   codes written: 11 green;
+3. two stay red, as expected and for nothing else than Dagda's count of active
+   nodes: `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` (its put and its
+   remove answer committed) and the last line of
    `AMemberRestartedAloneReadsWhatItHoldsAndCommitsNothing`. They stay as
-   written until 0.9.0 counts the agreed members; any other red is new. The
-   first one's result goes to the coordinator, as promised;
-4. red once each, by deliberate break: `majority` false (the cut-off cases),
-   then `settle` answering committed as before (the put's second try); then
-   the suite once (399 before, 410 with the eleven new cases). With those two
-   red the branch is not green and is not pushed: say so to the coordinator;
+   written until 0.9.0 counts the agreed members. The coordinator is told, and
+   asked whether the branch may be pushed with them red; without its word it
+   stays local;
+4. queued on jupiter: the suite once (399 before, 410 with the eleven new
+   cases); then red once each, by deliberate break: `majority` false (the
+   cut-off cases), `settle` answering committed as before (the put's second
+   try); then the DESTDIR install below;
 5. code and records committed apart, the held-word scan, the push to both
    remotes, the coordinator told. No merge into `develop` before Dagda's tag.
 
 **Owed to Tir Admin**, before the kit's API goes to it: a tenant's write not
 confirmed by its deadline answers 503 `timed_out`, and one made whose record
-cannot be read back 500 `internal`. Seen red, then written (`admin_api.cpp`),
-not yet run.
+cannot be read back 500 `internal`. Seen red, then written and green
+(`admin_api.cpp`), not committed.
 The shared table (`../tir-admin/docs/admin-api.md`, "Errors") has these
 (agreed 2026-12-24, on its develop at `c0675aa`):
 

@@ -31,7 +31,9 @@ and the other eight explained by reading Dagda's source at that commit:
   about a lasting cut are left red for Dagda 0.9.0.
 
 None was a fault not already known. The mends, `Uploads::was_written` and the
-admin API's two codes are written and not compiled. The suite has not run.
+admin API's two codes were then written and the thirteen run once more: 11
+green, and the two left for 0.9.0 red on those assertions alone. The suite has
+not run.
 The next steps are `ACTIVE.md`'s.
 
 ## 2026-12-23: the Tenants screen searches and sorts the whole list
