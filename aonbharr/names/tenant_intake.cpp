@@ -521,48 +521,48 @@ struct TenantIntake::Core : std::enable_shared_from_this<Core> {
   }
 
   // The members are asked first, and what they hold refuses a request with nothing written.
-  void requested(TenantWrite asked, asio::any_io_executor executor, std::function<void(TenantWritten)> completion) {
+  void requested(TenantWrite wanted, asio::any_io_executor executor, std::function<void(TenantWritten)> completion) {
     const auto say = [executor, completion](Outcome outcome, std::string why, Bytes record = {}) {
       tell(executor, completion, TenantWritten{outcome, std::move(why), std::move(record)});
     };
-    if (!is_tenant_id(asked.tenant)) return say(Outcome::refused, "a tenant id outside the grammar");
-    if (waits_for(asked.tenant)) return say(Outcome::busy, "another write for the tenant " + asked.tenant + " waits");
+    if (!is_tenant_id(wanted.tenant)) return say(Outcome::refused, "a tenant id outside the grammar");
+    if (waits_for(wanted.tenant)) return say(Outcome::busy, "another write for the tenant " + wanted.tenant + " waits");
     if (!space) {
-      // As a round does: the members cannot be asked of a space not open here.
+      // As a round does: the members cannot be wanted of a space not open here.
       store.registers().open(tenants_space, register_options(), options.deadline, strand,
-                             [weak = weak_from_this(), asked = std::move(asked), executor, completion, say](dagda::SpaceOpened opened) mutable {
+                             [weak = weak_from_this(), wanted = std::move(wanted), executor, completion, say](dagda::SpaceOpened opened) mutable {
                                const auto core = weak.lock();
                                if (!core || core->is_stopped()) return say(Outcome::unavailable, "the intake has stopped");
                                if (!opened.opened && !is_open_here(core->store, opened.space, core->strand))
                                  return say(Outcome::unavailable, "opening " + std::string(tenants_space) + ": " + opened.why);
                                core->space = opened.space;
-                               core->requested(std::move(asked), std::move(executor), std::move(completion));
+                               core->requested(std::move(wanted), std::move(executor), std::move(completion));
                              });
       return;
     }
-    const auto tenant = asked.tenant;
-    witness.ask(tenant, strand, [weak = weak_from_this(), asked = std::move(asked), executor, completion, say](TenantAsked heard) mutable {
+    const auto tenant = wanted.tenant;
+    witness.ask(tenant, strand, [weak = weak_from_this(), wanted = std::move(wanted), executor, completion, say](TenantAsked heard) mutable {
       const auto core = weak.lock();
       if (!core || core->is_stopped()) return say(Outcome::unavailable, "the intake has stopped");
-      core->prepare(std::move(asked), heard, std::move(executor), std::move(completion), say);
+      core->prepare(std::move(wanted), heard, std::move(executor), std::move(completion), say);
     });
   }
 
   template <class Say>
-  void prepare(TenantWrite asked, const TenantAsked& heard, asio::any_io_executor executor, std::function<void(TenantWritten)> completion, const Say& say) {
+  void prepare(TenantWrite wanted, const TenantAsked& heard, asio::any_io_executor executor, std::function<void(TenantWritten)> completion, const Say& say) {
     const auto why = heard.failed.empty() || !heard.answers.silent.empty() ? disagreement(heard.answers) : heard.failed;
     if (!why.empty()) return say(Outcome::unavailable, "every member of the agreed roster must answer and hold the same record, and " + why);
-    std::string name = asked.tenant;
+    std::string name = wanted.tenant;
     Bytes bytes;
     try {
-      if (asked.kind == TenantWrite::Kind::add) {
+      if (wanted.kind == TenantWrite::Kind::add) {
         if (heard.record) return say(Outcome::duplicate, "that id has a record already, in use or retired");
-        bytes = encode(asked.record);
+        bytes = encode(wanted.record);
       } else {
         if (!heard.record) return say(Outcome::absent, "there is no such tenant");
-        if (asked.matches && !asked.matches(heard.record->value)) return say(Outcome::changed, "the record held is not the one read");
+        if (wanted.matches && !wanted.matches(heard.record->value)) return say(Outcome::changed, "the record held is not the one read");
         const auto held = decode_tenant(heard.record->value);
-        auto change = whole_settings(asked.record, held);
+        auto change = whole_settings(wanted.record, held);
         if (unmet_fields(change, held).empty()) return say(Outcome::made, {}, heard.record->value);
         change.left = static_cast<int64_t>(wall.unix_ms() / 1000);
         change.base = heard.record->version();
@@ -572,14 +572,14 @@ struct TenantIntake::Core : std::enable_shared_from_this<Core> {
     } catch (const BadTenant& bad) {
       return say(Outcome::refused, bad.what());
     }
-    if (waits_for(asked.tenant)) return say(Outcome::busy, "another write for the tenant " + asked.tenant + " waits");
+    if (waits_for(wanted.tenant)) return say(Outcome::busy, "another write for the tenant " + wanted.tenant + " waits");
     auto deadline = dannan::contract::TimeWait::start(strand, time, time.now() + options.request_deadline, [weak = weak_from_this(), name] {
       const auto core = weak.lock();
       if (core) core->answer(name, {}, Outcome::unknown, "not confirmed by the deadline; its file is kept, and it is made when every member answers");
     });
     {
       dannan::contract::Lock lock(mutex);
-      pending.emplace(name, Pending{asked.tenant, bytes, std::move(executor), std::move(completion), std::move(deadline)});
+      pending.emplace(name, Pending{wanted.tenant, bytes, std::move(executor), std::move(completion), std::move(deadline)});
     }
     on_disk([&disk = files, path = directory / name, bytes] { return leave_request(disk, path, bytes); },
             [name, bytes](Core& core, Looked looked) {

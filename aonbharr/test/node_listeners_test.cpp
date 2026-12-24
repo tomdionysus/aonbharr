@@ -84,9 +84,9 @@ class Handshakes {
     std::shared_ptr<listen::Stream> made;
     bool told = false;
     _connector.adopt(_io.get_executor(), _listener.inject(_io.get_executor()).client, std::move(tls), std::chrono::seconds(10),
-                     [&](std::shared_ptr<listen::Stream> stream, std::string refused) {
+                     [&](std::shared_ptr<listen::Stream> stream, std::string reason) {
                        made = std::move(stream);
-                       why = std::move(refused);
+                       why = std::move(reason);
                        told = true;
                        _io.stop();
                      });
@@ -223,13 +223,13 @@ TEST(NodeListeners, AClientThatTakesNoPostQuantumSignatureIsRefused) {
 // A classical certificate needs its relaxation, which the listener is not given: it is refused when the
 // listener is set up, so it serves no one.
 TEST(NodeListeners, AnEcdsaCertificateServesNoClient) {
-  std::string refused;
+  std::string reason;
   try {
     Handshakes handshakes(aonbharr::test::ecdsa_key());
   } catch (const std::exception& error) {
-    refused = error.what();
+    reason = error.what();
   }
-  EXPECT_NE(refused.find("classical"), std::string::npos) << refused;
+  EXPECT_NE(reason.find("classical"), std::string::npos) << reason;
 }
 
 }  // namespace
