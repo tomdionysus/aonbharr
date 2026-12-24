@@ -110,6 +110,7 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"tenant.fallback", {"--tenant-fallback", "AONBHARR_TENANT_FALLBACK"}},
       {"tenant.fallback_except", {"--tenant-fallback-except", "AONBHARR_TENANT_FALLBACK_EXCEPT"}},
       {"tenant.cache", {"--tenant-cache", "AONBHARR_TENANT_CACHE"}},
+      {"tenant.durability", {"--tenant-durability", "AONBHARR_TENANT_DURABILITY"}},
       {"tenant.content_security_policy", {"--tenant-content-security-policy", "AONBHARR_TENANT_CONTENT_SECURITY_POLICY"}},
       {"tenant.x_content_type_options", {"--tenant-x-content-type-options", "AONBHARR_TENANT_X_CONTENT_TYPE_OPTIONS"}},
       {"tenant.cross_origin_resource_policy", {"--tenant-cross-origin-resource-policy", "AONBHARR_TENANT_CROSS_ORIGIN_RESOURCE_POLICY"}},
@@ -504,6 +505,20 @@ TEST(NodeSettings, AnEmptyValueIsAChangeThatClears) {
   EXPECT_EQ(tenant_change(read({"--tenant-id", "acme"}, FakeEnvironment({{"AONBHARR_TENANT_REFERRER_POLICY", ""}}))).change, one);
 }
 
+// Spec 5.2: `replicated` unless the tenant asks for `durable`, which it may at any time.
+TEST(NodeSettings, ATenantIsReplicatedUnlessItAsksForDurable) {
+  const std::vector<std::string> least{"--tenant-id", "acme", "--tenant-hosts", "acme.org", "--tenant-entries-max", "5", "--tenant-upload-max", "5"};
+  EXPECT_EQ(new_tenant(read(least)).tenant.durability, names::Durability::replicated);
+  auto more = least;
+  more.insert(more.end(), {"--tenant-durability", "durable"});
+  EXPECT_EQ(new_tenant(read(more)).tenant.durability, names::Durability::durable);
+  names::TenantChange one;
+  one.durability = names::Durability::durable;
+  EXPECT_EQ(tenant_change(read({"--tenant-id", "acme", "--tenant-durability", "durable"})).change, one);
+  one.durability = names::Durability::replicated;
+  EXPECT_EQ(tenant_change(read({"--tenant-id", "acme", "--tenant-durability", "replicated"})).change, one);
+}
+
 TEST(NodeSettings, AChangeThatCannotBeUsedIsRefusedByKey) {
   const std::vector<std::pair<std::string, std::vector<std::string>>> cases{
       {"nothing", {}},
@@ -515,6 +530,8 @@ TEST(NodeSettings, AChangeThatCannotBeUsedIsRefusedByKey) {
       {"tenant.fallback_except", {"--tenant-fallback-except", "assets"}},
       {"tenant.fallback_except", {"--tenant-fallback", "", "--tenant-fallback-except", "/assets/"}},
       {"tenant.cache", {"--tenant-cache", "public"}},
+      {"tenant.durability", {"--tenant-durability", "persisted"}},
+      {"tenant.durability", {"--tenant-durability", ""}},
       {"tenant.x_content_type_options", {"--tenant-x-content-type-options", "sniff"}},
       {"tenant.content_security_policy", {"--tenant-content-security-policy", std::string(names::tenant_max_bytes + 1, 'a')}},
       {"tenant.headers", {"--tenant-headers", "x-robots-tag"}},

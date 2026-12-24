@@ -202,8 +202,9 @@ is yours to remove.
 
 ## Changing a tenant
 
-What a single-page app needs of its tenant is changed by name, and what is not
-named stays as it is; an empty value clears a setting:
+What a single-page app needs of its tenant, and when its uploads are
+acknowledged, are changed by name. What is not named stays as it is, and an
+empty value clears a setting (`tenant.durability` is never empty):
 
 ```sh
 aonbharrd set-tenant --cluster-state <the node's state directory> --tenant-id example \
@@ -215,6 +216,12 @@ aonbharrd set-tenant --cluster-state <the node's state directory> --tenant-id ex
 - `tenant.fallback` is the file that answers for a path that has none, and
   `tenant.fallback_except` the path prefixes it leaves at 404.
 - `tenant.cache` is the `Cache-Control` of the files uploaded without one.
+- `tenant.durability` says when an upload is acknowledged. `replicated`, the
+  default, is once a majority of the members that keep the file have it on
+  disk, counting those that are away, so it survives the loss of any one of
+  them. `durable` waits as well for every one of those members still counted as
+  live: more copies at the answer, but uploads are answered 503 from the moment
+  a member stops until the cluster counts it as gone.
 - The other settings are headers on every answer of the tenant's. The security
   headers a single-page app needs each have a setting named after the header;
   `aonbharrd --help` lists them. `tenant.headers` adds any other, one

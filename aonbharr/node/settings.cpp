@@ -97,6 +97,14 @@ names::TenantChange shared_fields(const config::Settings& settings) {
     if (!asked.refused.empty()) throw config::ConfigError("tenant.cache cannot be used: " + asked.refused);
     out.cache = asked.policy.value_or(names::CachePolicy{});
   }
+  if (const auto durability = settings.text("tenant.durability")) {
+    if (*durability == "replicated")
+      out.durability = names::Durability::replicated;
+    else if (*durability == "durable")
+      out.durability = names::Durability::durable;
+    else
+      throw settings.refuse("tenant.durability", "replicated or durable");
+  }
   for (const auto name : names::security_headers) {
     const auto key = header_setting(name);
     const auto value = settings.text(key);
@@ -182,6 +190,9 @@ void add_settings(config::Reader& reader) {
   reader.settings.push_back(tenant_setting("tenant.fallback", Kind::value, "add-tenant, set-tenant: the file that answers for a path with none"));
   reader.settings.push_back(tenant_setting("tenant.fallback_except", Kind::list, "add-tenant, set-tenant: the path prefixes the fallback does not answer for"));
   reader.settings.push_back(tenant_setting("tenant.cache", Kind::value, "add-tenant, set-tenant: the Cache-Control of files uploaded without one"));
+  reader.settings.push_back(
+      tenant_setting("tenant.durability", Kind::value,
+                     "add-tenant, set-tenant: replicated, a majority of a file's copies on disk, or durable, every live member's too (default replicated)"));
   for (const auto name : names::security_headers)
     reader.settings.push_back(tenant_setting(header_setting(name), Kind::value, "add-tenant, set-tenant: the " + std::string(name) + " of every answer"));
   // A value may hold a comma, which a variable would split on: from YAML or the repeated flag alone.
