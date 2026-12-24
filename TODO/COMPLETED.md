@@ -23,8 +23,8 @@ tokens kept from the first read. The message was cut to the kit's own, and the
 39 cases of the settings and the root pass on it. Not covered by a break: the IoC check's change.
 
 The daemon's first start on its new root failed: the root gave the tokens'
-verifier the suite's hash, where the kit takes SHA3-256 alone, and no test goes
-through the root. Mended (`9834102`), then one real member on plain loopback
+verifier the suite's hash, where the kit takes SHA3-256 alone, and no test
+takes the daemon through a whole start. Mended (`9834102`), then one real member on plain loopback
 (`build/try-admin.sh`, saturn): the manifest, the module's bytes, 401 and 403,
 whoami, the cluster, CORS for the origin given and no other, a tenant added, a
 file put and read back, new tokens at SIGHUP, a bad entry leaving those in

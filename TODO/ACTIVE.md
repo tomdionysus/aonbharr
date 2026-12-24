@@ -70,8 +70,10 @@ real member was driven over plain loopback with the console's shape by
      A clean build of `9834102` is on saturn at
      `/home/tom/aonbharr/admin-kit-tip/aonbharrd`, for Tir Admin's trial of our
      real manifest in three browsers: leave it until they say. Next: what
-     they find; the suite on the second pair. No test goes through the root,
-     so `build/try-admin.sh` is run after each change to it. After a sync, touch
+     they find; the suite on the second pair. The daemon's own
+     cases (`tools_aonbharrd_test.cpp`) stop at a refused setting or a command
+     and none finishes a start, so `build/try-admin.sh` is run after each
+     change to the root until item 2's case is there. After a sync, touch
      every changed file on the node: rsync keeps times, so ninja can miss one;
    - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
      kit's fixed routes, against `admin_document()`, and the kit's served
@@ -132,11 +134,21 @@ real member was driven over plain loopback with the console's shape by
        the browser relaxation is built, as Dannan 0.16.0 adds its settings;
    - the docs are in step (README, LLMS.yaml, the packaged configuration, the
      admin API's note).
-2. The install plan: draft 2 went to the coordinator on 2026-12-24
-   (`build/live/install-plan.md`, private) and waits for its reading. The
-   daemon's memory is measured (78 MB at its peak, 23 MB at rest). It still
-   needs the first start under the unit, and the cluster port forwarded at
-   every site, which Tom will do.
+2. The install plan: draft 3 went to the coordinator on 2026-12-24
+   (`build/live/install-plan.md`, private); nothing live before its answer.
+   It proposes Dannan 0.15.0, Dagda 0.9.0 and our develop without the admin
+   kit, which follows as an update once a Dagda release stands on 0.16; that
+   update stops every node together. Owed before the install:
+   - a case that starts the daemon from its root on the shipped
+     `config.yaml`, with only what the file leaves to the operator beside it,
+     to healthy and a clean stop (the coordinator's ask). It goes on
+     `feature/register-majority`, which the install is built from, then here,
+     where it is seen red against the hash fault `9834102` mended;
+   - on build nodes: the unit's first start, HAProxy in front (item 4), and
+     four real members, their memory under the site's upload, which sets
+     `cluster.memory_bytes`;
+   - the cluster port forwarded at every site, which Tom will do. The nodes
+     themselves filter nothing (read 2026-12-24).
 3. On Dagda 0.9.0: the register rules Tom chose (Decisions), and the
    acknowledgement of a path's commit and a DELETE on the copies held. Dagda
    (2026-12-24): neither rule changes its design; keep-both is not on its
@@ -195,7 +207,8 @@ the install:
   needs 2 of 3 or 3 of 4, and either cluster takes writes with one member away
   and not with two; with 4 copies an upload's bytes need 3 of 4 too. A node
   still serves every file it holds, whoever is away;
-- decide again whether a tenant's add or change needs every member (the
+- decide again (asked in draft 3; Tom's "three of four" was asked about an
+  upload or a delete, not this) whether a tenant's add or change needs every member (the
   coordinator, 2026-12-23: any node may vanish, so it must not; the decision of
   2026-12-11 was for the trial). Majority commits remove its first reason, that
   a commit ended on its writer alone. The second stands: Dagda checks a
