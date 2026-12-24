@@ -79,7 +79,9 @@ real member was driven over plain loopback with the console's shape by
    function by the composition root. The public 503 stays as it is: a stranger
    is not told the members' ids. At the repin on Dagda 0.9.0, a second case,
    red first: with a member away and nothing written, the loader's reason
-   names that member, from the read's evidence if its `why` does not.
+   names that member, taken from the read's structured evidence (the field
+   Dagda's changelog NOTICE names), never by matching its reason text, so a
+   reworded message cannot break it (the coordinator's ruling, 2026-12-24).
 1. The admin kit, on `feature/admin-kit` (2026-12-24, off
    `feature/register-majority`; the findings are below):
    - done and committed (2026-12-24, `COMPLETED.md`): the kit's schemas, HEAD,
