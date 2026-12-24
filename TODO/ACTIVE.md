@@ -59,13 +59,21 @@ real member was driven over plain loopback with the console's shape by
 
 **Next, in order:**
 
-1. The admin kit's branch (below).
+1. The admin kit, on `feature/admin-kit` (2026-12-24, off
+   `feature/register-majority`; no code yet, the findings are below). First
+   the cases, seen red, then the code. A core on the cluster is waited for,
+   for the first build against the 0.16.0-develop pair.
 2. The install plan: draft 1 went to the coordinator on 2026-12-24
    (`build/live/install-plan.md`, private) and waits for its reading. It needs
    the daemon's memory measured on a build node, the first start under the
    unit, and the cluster port forwarded at every site, which Tom will do.
 3. On Dagda 0.9.0: the register rules Tom chose (Decisions), and the
-   acknowledgement of a path's commit and a DELETE on the copies held.
+   acknowledgement of a path's commit and a DELETE on the copies held. Dagda
+   (2026-12-24): neither rule changes its design; keep-both is not on its
+   develop yet and it will say when. While a member cannot read keep-both, a
+   space opens and its first commit is answered
+   `RegisterEvidence::form_not_read`: a tenant write must take that as not
+   made, and the tenants' space is founded once every member runs 0.9.0.
 4. With cores held for other work: HAProxy 3.0.11 in front of one real member
    (Tir Admin asks for the result; nothing waits on it).
 
@@ -145,8 +153,7 @@ on `index.html`, `config.json` and `robots.txt`; 14 files, the largest 235,625
 bytes; assets go up first, then `config.json`, then `index.html`. All of it
 fits what is written.
 
-**Next: the Dannan 0.16.0 items, on a feature branch off
-`feature/register-majority`** once that is green. Dagda's branch for it is
+**The Dannan 0.16.0 items, on `feature/admin-kit`.** Dagda's branch for it is
 ready: `feature/dannan-0160` at `c32134309`, on Dannan `5ad4c7ea`, holding
 everything in `cbe0fbf78`, majority included. Its whole suite is green there
 (Dagda, 2026-12-24: 1652 of 1655, the known 3 skipped). It merges
@@ -168,6 +175,23 @@ into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
   date; it comes in `lugh-dev` with Lugh's release on 0.16.0, and before that
   as a client-only build of a feature branch in a private prefix (Tir Admin,
   2026-12-23). Tir Admin tries our real manifest once the branch has the kit.
+- Read in the kit's headers and `api.cpp` against `serve/admin_api.*` and its
+  25 cases (2026-12-24):
+  - out of ours: `AdminCheck`, `Caller`, `permitted`, `admin_error`,
+    `admin_core_error`, the fallback, the body's read and its bound; the
+    cases' `GrantingCheck` becomes a fake `Verifier`, which posts its answer;
+  - the kit adds `GET /api/v1/openapi.json` itself, made from the routes, so
+    ours cannot be added beside it. To settle: whether it can carry our
+    schemas; if not, that is asked of Dannan, and `openapi.json` stays the
+    text the dashboard and the cases are checked against;
+  - `Call::if_match` wants the version now current. Ours is compared by the
+    intake with the record the members hold, so our reading of If-Match stays;
+  - a route needs its exact scope, so `aonbharr:admin` does not yet include
+    `aonbharr:read`: Dannan's to do, and a token holds both until then;
+  - HEAD is added beside each GET; the kit answers 404 where there is no
+    route, as we do; our 503s add their own Retry-After;
+  - still to read: `common.h` and `lists.h` (whoami, cluster, node, manifest,
+    paging) and what the root needs for the tokens.
 - Two more changes to the contract (`../tir-admin/docs/admin-api.md`):
   `aonbharr:admin` includes `aonbharr:read`, applied by the service (Dannan is
   asked to do it in the kit), and `internal` (500) is in the error table.
