@@ -585,6 +585,18 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
   // What a write does to its path, as the read before it found it.
   enum class Path : uint8_t { added, replaced, removed, confirmed };  // confirmed: this put's own record, written again
 
+  // Why a commit did not finish, with how many members hold it where it is short of a majority, and
+  // those that cannot read the space's form where that refused it. Empty for one that finished.
+  static std::string why_unfinished(const dagda::RegisterEvidence& made) {
+    if (made.mutation.finished) return {};
+    std::string out = made.mutation.why;
+    if (made.mutation.short_of_majority)
+      out += "; it was seen on " + std::to_string(made.mutation.held) + " of " + std::to_string(made.mutation.members) + " members, and " +
+             std::to_string(made.mutation.needed) + " are needed";
+    for (const auto& member : made.form_not_read) out += "; " + dannan::identity::to_string(member) + " cannot read this space's form";
+    return out;
+  }
+
   void commit(const std::shared_ptr<Space>& space, const std::shared_ptr<Write>& asked, Path does, std::optional<PathBase> base) {
     const bool takes_place = does == Path::added;
     const auto rest = left(asked->until);
@@ -607,7 +619,7 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
                                out.outcome = made.mutation.finished ? WriteOutcome::committed : WriteOutcome::unfinished;
                                out.replaced = made.mutation.finished && (does == Path::replaced || (does == Path::confirmed && base->live));
                                out.base = base;
-                               out.why = made.mutation.why;
+                               out.why = why_unfinished(made);
                                if (const auto version = made.written.find(asked->op.key); version != made.written.end()) out.version = version->second;
                                out.evidence = std::move(made.mutation);
                                answer(asked, std::move(out));

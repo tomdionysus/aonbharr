@@ -364,7 +364,7 @@ TEST(NamesNamespace, APutCutOffFromItsPeersIsNotCommittedUntilAMajorityHoldsIt) 
   fixture.nodes.network().partition({{0}, {1, 2}});
   const auto first = fixture.put("acme", "/a", entry);
   EXPECT_EQ(first.outcome, WriteOutcome::unfinished);
-  EXPECT_FALSE(first.why.empty());
+  EXPECT_NE(first.why.find("on 1 of 3 members, and 2 are needed"), std::string::npos) << first.why;
   ASSERT_TRUE(first.base);
   EXPECT_FALSE(first.base->live);
   ASSERT_EQ(fixture.lookup("acme", "/a").entry, std::optional<Entry>(entry)) << "it does not stand here, so what follows proves nothing";
@@ -431,6 +431,11 @@ TEST(NamesNamespace, AWriteIsCommittedWithOneOfThreeMembersAway) {
   EXPECT_EQ(made.outcome, WriteOutcome::committed) << made.why;
   const auto gone = fixture.remove("acme", "/a");
   EXPECT_EQ(gone.outcome, WriteOutcome::committed) << gone.why;
+  for (const auto& write : {made, gone}) {
+    EXPECT_EQ(write.evidence.members, 3u) << "the one away counts";
+    EXPECT_EQ(write.evidence.held, 2u);
+    EXPECT_EQ(write.evidence.needed, 2u);
+  }
 }
 
 // Any member may be left alone, and may restart so: it reads what it holds, and still acknowledges no write.
