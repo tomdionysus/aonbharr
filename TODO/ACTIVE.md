@@ -13,7 +13,14 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 0.15.0, Dagda 0.8.6, tir-admin-ui 0.1.7). The last handoff is at the top of
 `COMPLETED.md`. `develop` waits for the Dagda release that carries
 `RegisterOptions::majority` before the merge (Tom: "Wait for Dagda").
-`feature/listeners` is pushed to both remotes. No cluster claim is held.
+All four feature branches are pushed to both remotes. Running: the
+four-member trial at `cluster.memory_bytes` 512 MiB, one core, claim `four`.
+
+**Jobs on the build nodes** (the coordinator, 2026-12-24): the board clears a
+claim five minutes after asking for it, and a session waiting on a job never
+sees the question. So each job runs in the background under
+`build/scratch/claimed.sh`, which reads the claim once a minute and stops the
+job when it has gone. No job runs on cores that were cleared.
 
 Uploads write content at the tenant's durability and go on to the path's
 commit when Dagda answers `met` and a majority of the set the evidence names
@@ -41,8 +48,8 @@ then everything else that is not on the critical path.
 
 **Majority registers, on `feature/register-majority`** (off
 `feature/listeners`): done, committed and pushed to both remotes
-(2026-12-24). 411 of 413 on Dagda
-develop `cbe0fbf78` and Dannan 0.15.0 (`COMPLETED.md`), built on jupiter in
+(2026-12-24). 414 of 416 on Dagda
+develop `cbe0fbf78` and Dannan 0.15.0 (`COMPLETED.md`), built on neptune (`majority-src`) in
 `build-majority/release` from `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr`,
 which is on all four; Lir, Lugh, Louhi and the coordinator are told before it
 changes. It reports 0.8.6, so `AONBHARR_DAGDA_VERSION` stays.
@@ -73,13 +80,13 @@ real member was driven over plain loopback with the console's shape by
      coordinator's round with Tom, as a file that lists every peer is a gap
      Tir Admin raised (2026-12-24); the trial on one member is done.
      Done on 2026-12-24 (`COMPLETED.md`): D15's capture, the unit's first
-     start, and four real members, in part. Next, through the claim queue on
+     start, and four real members. Next, through the claim queue on
      any build node:
-1. `build/try-four.sh` with `cluster.memory_bytes` at 512 MiB: at 768 MiB
-   it ran to its last comparisons (`COMPLETED.md`). The figure for the
-   install plan is chosen from the two.
-2. the first compile of `feature/keep-both` (item 3), and the whole suite
-   on `feature/admin-kit`.
+     1. `build/try-four.sh` with `cluster.memory_bytes` at 512 MiB: at 768 MiB
+        it ran to its last comparisons (`COMPLETED.md`). The figure for the
+        install plan is chosen from the two.
+     2. the first compile of `feature/keep-both` (item 3), and the whole suite
+        on `feature/admin-kit`.
    - after a sync, touch every changed file on the node: rsync keeps times, so
      ninja can miss one;
    - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
@@ -575,7 +582,7 @@ member is with the coordinator.
   `durable` asked for on 2026-12-14). `durable` waits for every member of the
   file's set still counted as live, so with four copies on four nodes a
   stopped node had every upload answered 503 until it was counted gone: seen
-  at once and 23 s after a clean stop, the first with three of four copies on
+  at once and for 31 s after a clean stop (Dannan's `dead_after` is 30 s), the first with three of four copies on
   disk. `replicated` needs the majority alone, absent members counted, which is
   what P3.3 promises. A tenant may still choose `durable`, by
   `tenant.durability`; the documents say what each promises, the upload's
