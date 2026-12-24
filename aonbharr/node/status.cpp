@@ -83,6 +83,11 @@ void publish_tenants(dannan::status::Surface& surface, const names::LoaderState&
   surface.publish("aonbharr.tenants.conflicts_first", first_of(conflicts, say_conflict));
 }
 
+std::string tenants_not_loaded(const names::LoaderState& state) {
+  const std::string out = "the tenants are not loaded yet";
+  return state.why.empty() ? out : out + ": " + shown(state.why, status_text_max);
+}
+
 void publish_paths(dannan::status::Surface& surface, const std::map<std::string, names::SpaceState>& states) {
   std::uint64_t readable = 0;
   std::uint64_t writable = 0;

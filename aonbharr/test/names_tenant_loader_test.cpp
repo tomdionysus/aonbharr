@@ -357,6 +357,14 @@ TEST(NamesTenantLoader, RetriesAFailureOnTheInjectedTime) {
   // The first wait is one second; the second two.
   fixture.time.advance(std::chrono::seconds(1));
   ASSERT_TRUE(fixture.until([&] { return fixture.loader->state().failures == 2; }));
+  // The last failure is still said while the next attempt is made, which may last its whole deadline.
+  std::size_t attempts = 0;
+  for (const auto& state : fixture.told.states) {
+    if (state.failures != 1 || state.phase == LoaderPhase::retrying) continue;
+    ++attempts;
+    EXPECT_FALSE(state.why.empty()) << fixture.describe();
+  }
+  EXPECT_GT(attempts, 0u) << fixture.describe();
   fixture.time.advance(std::chrono::seconds(1));
   fixture.until([] { return false; }, std::chrono::milliseconds(300));
   EXPECT_EQ(fixture.loader->state().failures, 2u);

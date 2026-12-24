@@ -33,6 +33,9 @@ inline constexpr std::size_t status_text_max = 2048;  // bytes of one value
 // `aonbharr.tenants.*`: the loader's state and the snapshot in force, null before the first load,
 // when only the loader's own keys are published.
 void publish_tenants(dannan::status::Surface& surface, const names::LoaderState& state, const names::Tenants* snapshot);
+// Why no tenants are in force, for an administrator: the loader's last failure as it gave it, which
+// may name nodes, so it is not for the public.
+std::string tenants_not_loaded(const names::LoaderState& state);
 
 // `aonbharr.paths.*`: totals over every tenant followed, and the first that cannot be read.
 void publish_paths(dannan::status::Surface& surface, const std::map<std::string, names::SpaceState>& states);

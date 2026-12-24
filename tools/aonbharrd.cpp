@@ -440,7 +440,8 @@ int main(int argc, char** argv) {
     const auto write = [&written = *intake](names::TenantWrite asked, boost::asio::any_io_executor on, std::function<void(names::TenantWritten)> done) {
       written.request(std::move(asked), std::move(on), std::move(done));
     };
-    admin_api = std::make_unique<serve::AdminApi>(*paths, current, write, settings.admin, program.logger("aonbharr.api"));
+    const auto not_loaded = [&loader = *tenants] { return node::tenants_not_loaded(loader.state()); };
+    admin_api = std::make_unique<serve::AdminApi>(*paths, current, not_loaded, write, settings.admin, program.logger("aonbharr.api"));
 
     const std::string version = aonbharr::version;
     context.nodes().advertise(node::version_advert, dannan::net::Bytes(version.begin(), version.end()));

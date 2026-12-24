@@ -70,6 +70,15 @@ TEST(NodeStatus, SaysWhereTheLoaderIsBeforeAnythingIsLoaded) {
   EXPECT_EQ(surface.snapshot().values.count("aonbharr.tenants.loaded"), 0u);
 }
 
+// The admin API's 503 before the first load: an operator's way to the node to bring back.
+TEST(NodeStatus, SaysWhyNoTenantsAreLoadedAsTheLoaderGaveIt) {
+  EXPECT_EQ(tenants_not_loaded(LoaderState{LoaderPhase::opening, 0, ""}), "the tenants are not loaded yet");
+  const auto failed = tenants_not_loaded(LoaderState{LoaderPhase::retrying, 3, "reading the head: not heard: node-3\n"});
+  EXPECT_TRUE(names(failed, "the tenants are not loaded yet")) << failed;
+  EXPECT_TRUE(names(failed, "reading the head: not heard: node-3?")) << failed;
+  EXPECT_LE(tenants_not_loaded(LoaderState{LoaderPhase::retrying, 1, std::string(100000, 'x')}).size(), status_text_max + 100);
+}
+
 TEST(NodeStatus, NamesTheTenantsRefusedAndBothTenantsOfAHostInConflict) {
   Surface surface;
   auto tenants = loaded({{"acme", with_host("www.example.com")}, {"other", with_host("www.example.com")}, {"third", with_host("third.example.com")}});

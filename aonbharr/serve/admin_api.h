@@ -88,8 +88,12 @@ class AdminApi {
   // The tenants in force, null before the first load. Called on any thread.
   using CurrentTenants = std::function<std::shared_ptr<const names::Tenants>()>;
 
-  // `names` and what `tenants` and `write` call outlive this one's stop().
-  AdminApi(names::Namespace& names, CurrentTenants tenants, RequestWrite write, AdminOptions options, dannan::status::ScopedLogger log);
+  // Why there are none, in words for a caller who holds the read scope. Called on any thread, with a
+  // lock held: waits on nothing.
+  using NotLoaded = std::function<std::string()>;
+
+  // `names` and what `tenants`, `not_loaded` and `write` call outlive this one's stop().
+  AdminApi(names::Namespace& names, CurrentTenants tenants, NotLoaded not_loaded, RequestWrite write, AdminOptions options, dannan::status::ScopedLogger log);
   // Stops it, if it was not.
   ~AdminApi();
   AdminApi(const AdminApi&) = delete;
