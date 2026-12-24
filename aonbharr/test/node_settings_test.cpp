@@ -96,6 +96,8 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"admin.listing_visits", {"--admin-listing-visits", "AONBHARR_ADMIN_LISTING_VISITS"}},
       {"admin.body_bytes", {"--admin-body-bytes", "AONBHARR_ADMIN_BODY_BYTES"}},
       {"admin.write_deadline", {"--admin-write-deadline", "AONBHARR_ADMIN_WRITE_DEADLINE"}},
+      {"admin.deadline_ms", {"--admin-deadline-ms", "AONBHARR_ADMIN_DEADLINE_MS"}},
+      {"admin.transfer_ms", {"--admin-transfer-ms", "AONBHARR_ADMIN_TRANSFER_MS"}},
       {"admin.origins", {"--admin-origins", "AONBHARR_ADMIN_ORIGINS"}},
       {"admin.web", {"--admin-web", "AONBHARR_ADMIN_WEB"}},
       {"spool.limit", {"--spool-limit", "AONBHARR_SPOOL_LIMIT"}},
@@ -258,6 +260,23 @@ TEST(NodeSettings, TheAdminWritesBoundsAreTheOperators) {
   EXPECT_THROW((void)node_settings(read({"--admin-body-bytes", "0"})), config::ConfigError);
   EXPECT_THROW((void)node_settings(read({"--admin-write-deadline", "0"})), config::ConfigError);
   EXPECT_THROW((void)node_settings(read({"--admin-write-deadline", "30s"})), config::ConfigError);
+}
+
+// An admin request's own time, and what its body and answer take on the wire past it: the kit's settings,
+// under its names and in its unit, at its defaults unless the operator says. A slow client is the
+// operator's to allow for. Neither may be zero, or nothing would be answered, nor too long to be a time.
+TEST(NodeSettings, TheAdminRequestsTimesAreTheOperators) {
+  const auto unset = node_settings(read({}));
+  EXPECT_EQ(unset.admin_deadline, dannan::admin::ApiOptions{}.deadline);
+  EXPECT_EQ(unset.admin_transfer, dannan::admin::ApiOptions{}.transfer);
+  const auto given = node_settings(read({"--admin-deadline-ms", "1500", "--admin-transfer-ms", "600000"}));
+  EXPECT_EQ(given.admin_deadline, std::chrono::milliseconds(1500));
+  EXPECT_EQ(given.admin_transfer, std::chrono::minutes(10));
+  // A write's route has a time of its own.
+  EXPECT_EQ(given.admin.write_wait, unset.admin.write_wait);
+  for (const std::string flag : {"--admin-deadline-ms", "--admin-transfer-ms"})
+    for (const std::string value : {"0", "-1", "30s", "9223372036854775807"})
+      EXPECT_THROW((void)node_settings(read({flag, value})), config::ConfigError) << flag << " " << value;
 }
 
 // Nothing of the console, no origin and no token unless the operator says. The tokens are the file's

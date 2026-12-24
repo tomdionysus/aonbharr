@@ -157,6 +157,10 @@ void add_settings(config::Reader& reader) {
       {"admin.body_bytes", Kind::value, "--admin-body-bytes", "AONBHARR_ADMIN_BODY_BYTES", "a tenant write's body at most, past it 413 (default 1 MiB)"});
   reader.settings.push_back({"admin.write_deadline", Kind::value, "--admin-write-deadline", "AONBHARR_ADMIN_WRITE_DEADLINE",
                              "seconds a tenant write waits for every member to hold it (default 30)"});
+  reader.settings.push_back({"admin.deadline_ms", Kind::value, "--admin-deadline-ms", "AONBHARR_ADMIN_DEADLINE_MS",
+                             "milliseconds an admin request other than a tenant write may take (default 30000)"});
+  reader.settings.push_back({"admin.transfer_ms", Kind::value, "--admin-transfer-ms", "AONBHARR_ADMIN_TRANSFER_MS",
+                             "milliseconds an admin request's body and answer may take on the wire besides (default 30000)"});
   reader.settings.push_back({"admin.tokens", Kind::node, "", "", "the admin API's bearer tokens, for programs: [{subject, name, sha3_256, scopes}]"});
   reader.settings.push_back(
       {"admin.origins", Kind::list, "--admin-origins", "AONBHARR_ADMIN_ORIGINS", "the origins a browser may call the admin API from (default none)"});
@@ -228,6 +232,8 @@ NodeSettings node_settings(const config::Settings& settings) {
   if (const auto seconds = settings.number("admin.write_deadline", 1, most / 1000 - admin_write_grace.count()))
     out.write_deadline = std::chrono::seconds(*seconds);
   out.admin.write_wait = out.write_deadline + admin_write_grace;
+  if (const auto wait = settings.number("admin.deadline_ms", 1, admin_wait_most.count())) out.admin_deadline = std::chrono::milliseconds(*wait);
+  if (const auto wait = settings.number("admin.transfer_ms", 1, admin_wait_most.count())) out.admin_transfer = std::chrono::milliseconds(*wait);
   out.admin_origins = settings.list("admin.origins");
   out.admin_web = settings.path_of("admin.web");
   (void)admin_tokens(settings);  // a token that cannot be used stops the start

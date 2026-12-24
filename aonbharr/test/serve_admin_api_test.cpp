@@ -54,6 +54,7 @@ const std::string reader = "Authorization: Bearer reader\r\n";
 const std::string admin = "Authorization: Bearer admin\r\n";
 const std::string admin_alone = "Authorization: Bearer admin-alone\r\n";
 const std::string nobody = "Authorization: Bearer scopeless\r\n";
+const std::string tenants_route = "/api/v1/tenants";
 const std::string console = "https://console.example";
 
 // Grants the scopes its tokens name; any other token resolves to nobody. While `failing`, it cannot
@@ -120,6 +121,7 @@ class Administering : public HttpServing {
     common.service = "aonbharr";
     common.version = aonbharr::version;
     common.cors_origins = {console};
+    common.schemas = admin_schemas();
     kit =
         std::make_unique<dannan::admin::Api>(common, verifier, cluster.time, wall, cluster.world.io.get_executor(), dannan::status::ScopedLogger(log, "admin"));
     api->add_routes(*kit);
@@ -467,6 +469,20 @@ TEST(ServeAdminApi, AnswersHeadAsGetAndAnythingElseIsNotFound) {
   EXPECT_TRUE(head.body().empty());
   expect_error(serving.ask_as(acme, reader, "DELETE"), 404u, "not_found", "DELETE");
   expect_error(serving.ask_as("/api/v1/nothing"), 404u, "not_found", "no route");
+  // Every GET of the kit's too, each to whoever may GET it.
+  serving.put({"/a"});
+  for (const std::string& target : {tenants_route, tenants_route + "/acme", acme, std::string("/api/v1/openapi.json"), std::string("/api/v1/whoami"),
+                                    std::string("/api/v1/cluster"), std::string("/api/v1/node"), std::string("/health"), std::string("/ready")}) {
+    const auto get = serving.ask_as(target);
+    const auto headed = serving.ask_as(target, reader, "HEAD");
+    EXPECT_EQ(get.result_int(), 200u) << target;
+    EXPECT_EQ(headed.result_int(), 200u) << target;
+    EXPECT_TRUE(headed.body().empty()) << target;
+    EXPECT_EQ(field(headed, Field::content_type), field(get, Field::content_type)) << target;
+    EXPECT_EQ(field(headed, Field::etag), field(get, Field::etag)) << target;
+  }
+  expect_error(serving.ask_as("/api/v1/openapi.json", nobody), 403u, "forbidden");
+  EXPECT_EQ(serving.ask_as(acme, nobody, "HEAD").result_int(), 403u);
   // The core's own refusals are the envelope too.
   const auto padded = serving.ask_as(acme, reader + "X-Long: " + std::string(dannan::http::ServerOptions{}.header_bytes, 'x') + "\r\n");
   expect_error(padded, 431u, "invalid", "a head past its bound");
@@ -490,8 +506,7 @@ TEST(ServeAdminApi, TheDocumentDescribesWhatIsAnswered) {
   EXPECT_TRUE(text_at(document, "openapi").starts_with("3.1."));
   EXPECT_EQ(text_at(document.at("info").as_object(), "version"), aonbharr::version);
   const auto& paths = document.at("paths").as_object();
-  // The served document names each route of this one, at its scope; its schemas wait on the kit, which
-  // cannot carry them yet (TODO/ACTIVE.md).
+  // The served document names each route of this one, at its scope; what it says of ours is the next case's.
   const auto& served_paths = served.at("paths").as_object();
   for (const auto& [path, methods] : paths) {
     // A path with servers of its own is from the root: /health and /ready.
@@ -568,7 +583,106 @@ TEST(ServeAdminApi, TheDocumentDescribesWhatIsAnswered) {
 
 namespace {
 
-const std::string tenants_route = "/api/v1/tenants";
+// Every reference within `value`, in the order met.
+void references_in(const json::value& value, std::vector<std::string>& out) {
+  if (value.is_array())
+    for (const auto& each : value.as_array()) references_in(each, out);
+  if (!value.is_object()) return;
+  for (const auto& [name, each] : value.as_object()) {
+    if (name == "$ref" && each.is_string())
+      out.emplace_back(each.as_string());
+    else
+      references_in(each, out);
+  }
+}
+
+// What `reference` names within `document`, or null: "#/" and names joined by '/' (RFC 6901, none escaped here).
+const json::value* named_by(const json::object& document, const std::string& reference) {
+  if (!reference.starts_with("#/")) return nullptr;
+  const json::object* at = &document;
+  for (std::size_t from = 2;;) {
+    const auto slash = reference.find('/', from);
+    const auto* found = at->if_contains(reference.substr(from, slash - from));
+    if (!found || slash == std::string::npos) return found;
+    if (!found->is_object()) return nullptr;
+    at = &found->as_object();
+    from = slash + 1;
+  }
+}
+
+}  // namespace
+
+// A program reads the served document alone: what it says of our routes is what openapi.json says, and
+// whatever it refers to is within it (OpenAPI 3.1 4.8.23, the Reference Object).
+TEST(ServeAdminApi, TheServedDocumentIsWholeOnItsOwn) {
+  AdminOptions bounded;
+  bounded.bounds.limit_max = 50;
+  bounded.bounds.limit_default = 7;
+  Administering serving(keyed({{"acme", 100}}), {}, bounded);
+  const auto served = object_of(serving.ask_as("/api/v1/openapi.json"));
+  std::vector<std::string> references;
+  references_in(json::value(served), references);
+  EXPECT_FALSE(references.empty());
+  for (const auto& reference : references) EXPECT_TRUE(named_by(served, reference)) << reference << " names nothing in the document";
+
+  const auto document = admin_document();
+  const auto& schemas = served.at("components").at("schemas").as_object();
+  for (const auto& [name, schema] : document.at("components").at("schemas").as_object()) {
+    ASSERT_TRUE(schemas.contains(name)) << name;
+    // The shape of an error is the kit's to say.
+    if (name != "Error") {
+      EXPECT_EQ(schemas.at(name), schema) << name;
+    }
+  }
+
+  const auto route = [&](const json::object& from, const std::string& path, const std::string& method) {
+    return from.at("paths").at(path).at(method).as_object();
+  };
+  const std::vector<std::tuple<std::string, std::string, std::string, std::vector<std::string>>> ours{
+      {"/tenants", "get", "200", {"limit", "cursor", "sort", "filter", "q"}},
+      {"/tenants", "post", "201", {}},
+      {"/tenants/{tenant}", "get", "200", {"tenant"}},
+      {"/tenants/{tenant}", "put", "200", {"tenant", "If-Match"}},
+      {"/tenants/{tenant}/paths", "get", "200", {"tenant", "under", "limit", "cursor", "sort", "filter", "q"}},
+  };
+  for (const auto& [path, method, status, wanted] : ours) {
+    const auto what = method + " " + path;
+    const auto there = route(served, "/api/v1" + path, method);
+    const auto here = route(document, path, method);
+    EXPECT_EQ(text_at(there, "summary"), text_at(here, "summary")) << what;
+    std::vector<std::string> names;
+    if (const auto* parameters = there.if_contains("parameters"))
+      for (const auto& parameter : parameters->as_array()) {
+        const auto& each = parameter.as_object();
+        names.push_back(text_at(each, "name"));
+        if (names.back() != "limit") continue;
+        // The bounds in force, not openapi.json's; a limit past the most is cut, so none is refused.
+        EXPECT_EQ(each.at("schema").at("default").to_number<int>(), 7) << what;
+        EXPECT_FALSE(each.at("schema").as_object().contains("maximum")) << what;
+        EXPECT_NE(text_at(each, "description").find("50"), std::string::npos) << what;
+      }
+    EXPECT_EQ(names, wanted) << what;
+    EXPECT_EQ(there.contains("requestBody"), here.contains("requestBody")) << what;
+    if (here.contains("requestBody") && there.contains("requestBody")) {
+      EXPECT_EQ(there.at("requestBody"), here.at("requestBody")) << what;
+    }
+    ASSERT_TRUE(there.at("responses").as_object().contains(status)) << what;
+    EXPECT_EQ(there.at("responses").at(status), here.at("responses").at(status)) << what;
+    EXPECT_TRUE(there.at("responses").as_object().contains("default")) << what;
+  }
+}
+
+// The contract's manifest: a service with no plugin says so, and a console on a listed origin can read it.
+TEST(ServeAdminApi, WithNoConsoleModuleTheManifestIsNotFound) {
+  Administering serving;
+  const auto got = serving.ask_as("/.well-known/tir-admin.json", "Origin: " + console + "\r\n");
+  EXPECT_EQ(got.result_int(), 404u) << got.body();
+  EXPECT_EQ(text_at(object_of(got).at("error").as_object(), "code"), "not_found");
+  EXPECT_EQ(field(got, Field::access_control_allow_origin), console);
+  EXPECT_EQ(field(got, Field::cache_control), "no-cache") << "a console looks again";
+}
+
+namespace {
 
 std::vector<std::string> ids_of(const Answer& answer) {
   std::vector<std::string> out;

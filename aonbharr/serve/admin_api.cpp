@@ -207,6 +207,36 @@ std::optional<std::vector<std::string>> tags_of(const std::vector<std::string_vi
 // past a file.
 std::string resumed_from(const std::string& place) { return place.ends_with('/') ? place + past_every_key : place; }
 
+// What openapi.json says of a route, for the document the kit serves. That one's `components` holds
+// schemas alone, so a parameter referred to is written out; the kit adds the path's captures and the
+// `default` answer itself, so neither is given.
+dannan::admin::RouteOptions route_options(const json::object& document, std::string_view path, std::string_view method, const ListingBounds& bounds) {
+  const auto& route = document.at("paths").at(path).at(method).as_object();
+  dannan::admin::RouteOptions out;
+  out.summary = std::string(route.at("summary").as_string());
+  if (const auto* parameters = route.if_contains("parameters")) {
+    for (const auto& given : parameters->as_array()) {
+      auto parameter = given.as_object();
+      if (const auto* reference = parameter.if_contains("$ref")) {
+        const std::string whole(reference->as_string());
+        parameter = document.at("components").at("parameters").at(whole.substr(whole.rfind('/') + 1)).as_object();
+      }
+      if (parameter.at("name").as_string() == "limit") {
+        // As this member is configured, not by default. One past the most is cut, so no maximum is stated.
+        auto& schema = parameter.at("schema").as_object();
+        schema.erase("maximum");
+        schema["default"] = static_cast<uint64_t>(bounds.limit_default);
+        parameter["description"] = "A limit above " + std::to_string(bounds.limit_max) + " is cut to it";
+      }
+      out.parameters.push_back(std::move(parameter));
+    }
+  }
+  if (const auto* body = route.if_contains("requestBody")) out.request_body = body->as_object();
+  for (const auto& [status, response] : route.at("responses").as_object())
+    if (status != "default") out.responses[status] = response;
+  return out;
+}
+
 }  // namespace
 
 json::object admin_document() {
@@ -214,6 +244,8 @@ json::object admin_document() {
   out.at("info").as_object()["version"] = aonbharr::version;
   return out;
 }
+
+json::object admin_schemas() { return admin_document().at("components").at("schemas").as_object(); }
 
 // A request's completion holds the core, so each call is answered whatever becomes of the API.
 // The namespace is called with the lock held, so that it is not called once stop() has returned; the
@@ -375,7 +407,7 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
           tenant = names::decode_tenant(written.record);
         } catch (const names::BadTenant&) {
           // The intake has written it; what it holds is learned with GET.
-          call.refuse(Code{"internal", Status::internal_server_error}, "the write was made and its record cannot be read here");
+          call.refuse(Code::internal(), "the write was made and its record cannot be read here");
           return;
         }
         call.respond(add ? Status::created : Status::ok, described(id, tenant), tagged(tag_of(tenant)));
@@ -482,28 +514,24 @@ AdminApi::~AdminApi() { stop(); }
 
 void AdminApi::add_routes(dannan::admin::Api& api) {
   const std::string read(read_scope), admin(admin_scope);
-  const auto said = [](std::string summary) {
-    dannan::admin::RouteOptions out;
-    out.summary = std::move(summary);
+  const auto document = admin_document();
+  // HEAD wherever GET is (RFC 9110 9.1).
+  const auto reading = [&](std::string_view path) {
+    auto out = route_options(document, path, "get", _core->options.bounds);
+    out.head = true;
     return out;
   };
-  const auto writing = [&](std::string summary) {
-    auto out = said(std::move(summary));
+  const auto writing = [&](std::string_view path, std::string_view method) {
+    auto out = route_options(document, path, method, _core->options.bounds);
     out.deadline = _core->options.write_wait;
     out.body_bytes = _core->options.body_bytes;
     return out;
   };
-  // HEAD wherever GET is (RFC 9110 9.1): the kit's router matches a method as it was added, and the server
-  // sends no body to a HEAD.
-  for (const auto verb : {Verb::get, Verb::head}) {
-    api.add(verb, "/api/v1/tenants", read, [core = _core](CallPtr call) { core->list_tenants(call); }, said("the tenants in force"));
-    api.add(verb, "/api/v1/tenants/{tenant}", read, [core = _core](CallPtr call) { core->one_tenant(call); }, said("one tenant, with its ETag"));
-    api.add(verb, "/api/v1/tenants/{tenant}/paths", read, [core = _core](CallPtr call) { core->list(call); }, said("one directory of a tenant's paths"));
-  }
-  api.add(Verb::post, "/api/v1/tenants", admin, [core = _core](CallPtr call) { core->write_tenant(call, true); }, writing("add a tenant"));
-  api.add(
-      Verb::put, "/api/v1/tenants/{tenant}", admin, [core = _core](CallPtr call) { core->write_tenant(call, false); },
-      writing("change a tenant's settings, whole"));
+  api.add(Verb::get, "/api/v1/tenants", read, [core = _core](CallPtr call) { core->list_tenants(call); }, reading("/tenants"));
+  api.add(Verb::get, "/api/v1/tenants/{tenant}", read, [core = _core](CallPtr call) { core->one_tenant(call); }, reading("/tenants/{tenant}"));
+  api.add(Verb::get, "/api/v1/tenants/{tenant}/paths", read, [core = _core](CallPtr call) { core->list(call); }, reading("/tenants/{tenant}/paths"));
+  api.add(Verb::post, "/api/v1/tenants", admin, [core = _core](CallPtr call) { core->write_tenant(call, true); }, writing("/tenants", "post"));
+  api.add(Verb::put, "/api/v1/tenants/{tenant}", admin, [core = _core](CallPtr call) { core->write_tenant(call, false); }, writing("/tenants/{tenant}", "put"));
 }
 
 void AdminApi::stop() {
