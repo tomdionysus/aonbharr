@@ -325,7 +325,8 @@ about 29 head spaces, by Dannan's cap of 64 adverts. We open one paths space a
 tenant and one for the tenants' records, so a cluster holds under 30 tenants,
 where nginx has no such bound: a defect by the capability principle, mended
 below us. On Dagda's 0.9.0 a space past the bound opens, commits and converges
-by notice, and says so in `SpaceOpened::adverts_refused`, which we must log.
+by notice, and says so in `SpaceOpened::adverts_refused`, which the tenant
+loader logs on `feature/keep-both`.
 The aggregate advert that lifts the bound is the coordinator's to place with
 Tom. The console alone is one tenant, so its install does not wait.
 
@@ -522,9 +523,14 @@ member is with the coordinator.
 
 ## Decisions
 
+- **A node that has not loaded the tenants says so** (2026-12-24): 503 with
+  Retry-After until the first whole load ends, never an empty set taken
+  meanwhile. Why: an empty set answers 421 for every host, which says that no
+  tenant has it, and a member that is away may hold one. Its cost: the first
+  load of a new cluster waits for every member of the roster (item 3).
 - **A path keeps the later write; a tenant's record keeps both** (Tom,
   2026-12-24, asked directly), for writes made on both sides of a split, with
-  Dagda 0.9.0's register rules. Nothing is built on it yet.
+  Dagda 0.9.0's register rules. Built on `feature/keep-both`, unmerged.
   - Paths take `later_write_wins`, by name. Why: it is PUT's ordinary meaning
     and nobody has to step in. Its cost: a write answered 503, kept by too
     few, can win at the heal over an earlier one answered 201.
