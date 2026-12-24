@@ -1,6 +1,6 @@
 # Aonbharr - Active Work
 
-Last updated: 2026-12-23. `COMPLETED.md` is the record. The history was
+Last updated: 2026-12-24. `COMPLETED.md` is the record. The history was
 rewritten on 2026-12-14 to Tom's address (`COMPLETED.md`); commit ids here
 are the new ones, and `build/before-author-fix.bundle` keeps the old. The specification
 is [`2026-12-06-spec.md`](2026-12-06-spec.md); the asks of the other
@@ -84,7 +84,8 @@ In order:
    copies it) and the coordinator are told when it is there, with the commit: promised;
 3. `AONBHARR_DAGDA_VERSION` moves to the version the build reports, a fresh
    configure, both libraries checked with `ldd`;
-4. red once each, by deliberate break: `majority` false (the cut-off cases),
+4. the lone member's upload seen red, then `Uploads::was_written` changed;
+   red once each, by deliberate break: `majority` false (the cut-off cases),
    then `settle` answering committed as before (the put's second try). Then
    green, then the suite once (399 before, 409 with the ten new cases).
    `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` is expected red on
@@ -138,15 +139,15 @@ the install:
   A value above the nodes is clamped, and `replicated` waits for a majority of
   the set (Dagda, 2026-12-23). Dagda still owes: whether a raise repairs what
   is stored, and whether nodes that differ can drop a copy;
-- the numbers for Tom, once Dagda's design is settled: how many of three and of four may be
-  away. "Three of four", told to Tom, was withdrawn on 2026-12-23;
+- the numbers for Tom, once Dagda's design is settled: how many of three and
+  of four may be away. "Three of four", told to Tom, was withdrawn on 2026-12-23;
 - decide again whether a tenant's add or change needs every member (the
   coordinator, 2026-12-23: any node may vanish, so it must not; the decision of
   2026-12-11 was for the trial). Majority commits remove its first reason, that
   a commit ended on its writer alone. The second stands: Dagda checks a
   condition on the writer's view only (`RegisterExpect`). Keeping tenants'
-  records under Dannan's Agreement is a design question the coordinator has
-  put on hold until the ruling: not started. Never got round by a stand-down;
+  records under Dannan's Agreement is a design question the coordinator put
+  on hold until Dagda's design for writes kept apart is settled: not started. Never got round by a stand-down;
 - write the install plan and send it to the coordinator before the first node.
   Its rules: read-only checks first; one node at a time; an armed way back; a
   board note before each; no reboot; nothing that restarts Mimir; Lugh's
