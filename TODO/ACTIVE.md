@@ -18,8 +18,12 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 Uploads write content at the tenant's durability and go on to the path's
 commit when Dagda answers `met` and a majority of the set the evidence names
 holds it. In hand on `feature/register-majority`: the default moves from
-`durable` to `replicated` (Decisions). The code, tests and documents are
-written and not yet compiled.
+`durable` to `replicated` (Decisions). Its new cases were seen red
+on the old code (5) and are green on the new, 137 of 138 named; the one left
+used `replicated` as the value that is not the default, and it and the admin
+API's cases now use `durable`. Uncommitted in `build/majority-tree` until the
+suite has run once: the claim on jupiter went off the board at about 20:06Z,
+before its time, and a new wait is in the queue.
 
 `feature/listeners` builds against `build-dev/prefix/usr` on jupiter and
 saturn (suite 399 of 399); leave that prefix for it. On that branch the
