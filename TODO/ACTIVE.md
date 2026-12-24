@@ -81,12 +81,12 @@ real member was driven over plain loopback with the console's shape by
      kit's fixed routes, against `admin_document()`, and the kit's served
      document for its paths and scopes only. The rest is on
      Dannan's develop at `9fec587b` (2026-12-24, its gate 3132 of 3132), and
-     waits here for the second shared pair, which is to be Dannan `23b3ca39`
-     (that and plan commits) with Dagda `48b105b7c`; Dagda says when it is
-     copied. Written on 2026-12-24 with its cases, uncommitted in the main
+     the second shared pair carries it: `/root/dagda-0160b` on jupiter, saturn
+     and neptune, Dannan `23b3ca39` with Dagda `48b105b7c` (2026-12-24, the
+     coordinator's yes to move given; the counts go to it). Written on 2026-12-24 with its cases, uncommitted in the main
      checkout and compiled by nothing yet, as the first pair lacks these names.
-     On the second pair: the cases against the old `serve/admin_api.cpp` with
-     the schemas' function alone, wanted red; then the suite once:
+     Next, queued: the new cases against breaks of the code, wanted red, then
+     green (`pair2_build.sh`, two cores); then the suite once, on one:
      - our five routes carry their summary, parameters, request body and
        responses from `openapi.json`, its `components` references written
        out, as the kit's document has schemas alone; the schemas go in
