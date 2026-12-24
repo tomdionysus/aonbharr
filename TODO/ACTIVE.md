@@ -127,6 +127,14 @@ real member was driven over plain loopback with the console's shape by
        kit's names and unit and at its defaults, as a slow client is an
        operator's to allow for. `admin.write_deadline` is ours, in seconds,
        and stays; we have no stream, so the stream settings are not declared;
+   - at the repin on the tagged 0.16.0 (the coordinator, 2026-12-24; nothing
+     before): `dannan::sched::WorkerPoolConfig::schedule` returns a cancel,
+     never empty: `std::function<void()>(std::chrono::milliseconds after,
+     std::function<void()> task)`, safe from any thread, after the task ran
+     and twice; once cancelled the task never runs and what it holds is
+     dropped. Only our tests set it: `test/fixtures/uploading.h:59`,
+     `names_tenant_intake_test.cpp:172`, `serve_spool_opener_test.cpp:42`,
+     `serve_spool_test.cpp:67` and `:356`;
    - Dannan's pin there is 0.16.0 (Dagda's stays 0.8.6). The build is on
      saturn, in `/home/tom/aonbharr/admin-kit-src/build-kit/release`;
    - the settings and the root (`node_admin_test.cpp`, the settings' and the
