@@ -267,7 +267,8 @@ export class StandIn {
 		return { status, headers: { "cache-control": "no-store", "content-type": "application/json", ...headers }, body: JSON.stringify(body) };
 	}
 
-	// Every route under /api/v1/ needs a scope: reading aonbharr:read, changing aonbharr:admin.
+	// Every route under /api/v1/ needs a scope: reading aonbharr:read, changing aonbharr:admin, which
+	// includes every other scope of the service.
 	private _allow(asked: Asked, scope: string) {
 		const credential = asked.headers["authorization"];
 		const unauthorized = new Refused(401, "unauthorized", "no credential, or one that does not resolve", { "www-authenticate": 'Bearer realm="aonbharr"' });
@@ -278,7 +279,7 @@ export class StandIn {
 			scopes = token === undefined ? undefined : this._options.tokens[token];
 		}
 		if (scopes === undefined) throw unauthorized;
-		if (!scopes.includes(scope)) throw new Refused(403, "forbidden", `the credential lacks ${scope}`);
+		if (!scopes.includes(scope) && !scopes.includes(admin_scope)) throw new Refused(403, "forbidden", `the credential lacks ${scope}`);
 		return scopes;
 	}
 

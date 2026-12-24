@@ -21,9 +21,12 @@ import { admin_scope, AonbharrApi, read_scope, security_headers, type Tenant, ty
 // The service name the library reads scopes by: aonbharr:read and aonbharr:admin.
 const service = "aonbharr";
 
+// Either lets its holder read: aonbharr:admin includes aonbharr:read.
+const reading = [read_scope, admin_scope];
+
 const SECTIONS = [
-	{ to: "/", label: "Overview", scope: read_scope },
-	{ to: "/tenants", label: "Tenants", scope: read_scope },
+	{ to: "/", label: "Overview", scope: reading },
+	{ to: "/tenants", label: "Tenants", scope: reading },
 	...dannanSections(service),
 ];
 
