@@ -178,8 +178,13 @@ real member was driven over plain loopback with the console's shape by
    made, and the tenants' space is founded once every member runs 0.9.0. Its
    contract is read on `feature/keep-both` (`833c0e0c2`, 2026-12-24), and what
    changes here is in the namespace note, "Two records for one tenant": tests
-   first, on a branch off `feature/register-majority`, compiled once a prefix
-   with keep-both exists.
+   first, on `feature/keep-both` off `feature/register-majority` (its worktree
+   is `build/keep-both-tree`), compiled once a prefix with keep-both exists.
+   Written there, not compiled: the record served out of several
+   (`standing_tenant`) and the holding's format 4 with an entry's digest. Next
+   there: the two spaces' options, the witness, the change's format 4, the
+   intake, the loader, the admin API's tag, the path's acknowledgement on the
+   copies held.
 4. HAProxy 3.0.11 in front of one real member: done on neptune (2026-12-24,
    `COMPLETED.md`), as wanted but for D15 below. It ran the admin kit's build,
    not the one to be installed.
