@@ -65,6 +65,10 @@ real member was driven over plain loopback with the console's shape by
    - done and committed (2026-12-24, `COMPLETED.md`): the kit's schemas, HEAD,
      `Code::internal()` and the two time settings. Two cases stay red until
      Dagda 0.9.0. The merge waits for Dannan's 0.16.0 and Dagda's tag on it.
+     The whole suite runs once more before any merge, as it has not since the
+     listeners' mend. The install plan's HAProxy part is held until the
+     coordinator's round with Tom, as a file that lists every peer is a gap
+     Tir Admin raised (2026-12-24); the trial on one member goes on.
      Next: HAProxy in front of one real member (`build/try-haproxy.sh`, one
      core), the unit's first start, then four real members.
      Tir Admin's trial in three browsers passed (2026-12-24); it did not cover
