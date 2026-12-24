@@ -14,7 +14,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Outlet, type RouteObject, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
-import { AdminShell, dannanRoutes, dannanSections, DataTable, DetailPanel, Messages, Overview, useAct, useApi, useCursorPages, useLoad, when } from "tir-admin-ui";
+import { AdminShell, ApiError, dannanRoutes, dannanSections, DataTable, DetailPanel, Messages, Overview, useAct, useApi, useCursorPages, useLoad, when } from "tir-admin-ui";
 
 import { admin_scope, AonbharrApi, read_scope, security_headers, type Tenant, type TenantSettings, type Whoami } from "./api";
 
@@ -112,8 +112,9 @@ const blank: TenantSettings = {
 };
 
 // The settings as a form: lists one to a line, a header left empty is not sent; headers past the
-// security ones are lines of `Name: value`, the name kept in lower case.
-function SettingsForm({ start, busy, submit, children }: { start: TenantSettings; busy: boolean; submit: (settings: TenantSettings) => void; children?: ReactNode }) {
+// security ones are lines of `Name: value`, the name kept in lower case. Why a save was refused is said
+// beside Save, where the person is: the form is longer than a window.
+function SettingsForm({ start, busy, submit, refused, children }: { start: TenantSettings; busy: boolean; submit: (settings: TenantSettings) => void; refused?: ReactNode; children?: ReactNode }) {
 	const [hosts, setHosts] = useState(start.hosts.join("\n"));
 	const [durability, setDurability] = useState(start.durability);
 	const [entries, setEntries] = useState(String(start.entries_max));
@@ -175,7 +176,7 @@ function SettingsForm({ start, busy, submit, children }: { start: TenantSettings
 			</label>
 			<label className="field wide">
 				Cache-Control by default
-				<input className="mono" value={cache} onChange={event => setCache(event.target.value)} />
+				<input className="mono" value={cache} onChange={event => setCache(event.target.value)} placeholder="none" />
 			</label>
 			<label className="field">
 				Index name
@@ -199,6 +200,7 @@ function SettingsForm({ start, busy, submit, children }: { start: TenantSettings
 				Other headers, one Name: value to a line
 				<textarea className="mono" value={others} onChange={event => setOthers(event.target.value)} rows={3} />
 			</label>
+			{refused && <div className="field wide">{refused}</div>}
 			<div className="form-actions">
 				<button type="submit" className="btn primary" disabled={busy}>
 					Save
@@ -215,14 +217,33 @@ function TenantScreen() {
 	const { value, error: loadError, reload } = useLoad(() => api.tenant(id), [api, id]);
 	const { act, error, message, busy } = useAct(reload);
 	const [editing, setEditing] = useState(false);
+	const [overtaken, setOvertaken] = useState(false);
 	const admin = whoami?.scopes.includes(admin_scope) ?? false;
 	const tenant = value?.value;
 
 	const save = (settings: TenantSettings) =>
 		void act(async () => {
-			await api.change_tenant(id, settings, value?.etag ?? "");
+			setOvertaken(false);
+			try {
+				await api.change_tenant(id, settings, value?.etag ?? "");
+			} catch (error) {
+				if (!(error instanceof ApiError) || error.status !== 412) throw error;
+				setOvertaken(true);
+				throw new Error("Somebody else changed this tenant after you opened it, so your change was not saved. Reload to see the tenant as it is now, then make your change again.");
+			}
 			setEditing(false);
 		}, "Saved");
+
+	// Reads the tenant again, and with it clears what was last said.
+	const read_again = () => {
+		setOvertaken(false);
+		void act(async () => {});
+	};
+
+	const toggle = () => {
+		if (editing) read_again();
+		setEditing(!editing);
+	};
 
 	return (
 		<Page
@@ -233,15 +254,34 @@ function TenantScreen() {
 						Paths
 					</Link>
 					{admin && tenant && (
-						<button type="button" className="btn" onClick={() => setEditing(!editing)}>
+						<button type="button" className="btn" onClick={toggle}>
 							{editing ? "Cancel" : "Change"}
 						</button>
 					)}
 				</>
 			}
 		>
-			<Messages loadError={loadError} error={error} message={message} />
-			{tenant && editing && <SettingsForm key={value.etag} start={tenant} busy={busy} submit={save} />}
+			<Messages loadError={loadError} message={message} />
+			{tenant && editing && (
+				<SettingsForm
+					key={value.etag}
+					start={tenant}
+					busy={busy}
+					submit={save}
+					refused={
+						error && (
+							<>
+								<Messages error={error} />
+								{overtaken && (
+									<button type="button" className="btn" disabled={busy} onClick={read_again}>
+										Reload
+									</button>
+								)}
+							</>
+						)
+					}
+				/>
+			)}
 			{tenant && !editing && (
 				<>
 					<DetailPanel
@@ -250,7 +290,7 @@ function TenantScreen() {
 							{ label: "Uploads acknowledged when", value: tenant.durability },
 							{ label: "Most entries", value: tenant.entries_max },
 							{ label: "Largest upload", value: `${tenant.upload_max} bytes` },
-							{ label: "Cache-Control by default", value: tenant.cache, mono: true },
+							{ label: "Cache-Control by default", value: tenant.cache || "none", mono: tenant.cache !== "" },
 							{ label: "Index name", value: tenant.index || "none" },
 							{ label: "Fallback file", value: tenant.fallback || "none" },
 							{ label: "Left at 404 by the fallback", value: tenant.fallback_except.join(", ") || "nothing" },
@@ -294,9 +334,9 @@ function NewTenant() {
 		}, "Added");
 	return (
 		<Page title="Add a tenant">
-			<Messages error={error} message={message} />
+			<Messages message={message} />
 			<p className="notice">An id is never used again, once retired as well: choose it with care.</p>
-			<SettingsForm start={blank} busy={busy} submit={add}>
+			<SettingsForm start={blank} busy={busy} submit={add} refused={error && <Messages error={error} />}>
 				<label className="field">
 					Id
 					<input value={id} onChange={event => setId(event.target.value)} pattern="[a-z0-9]([a-z0-9\-]{0,61}[a-z0-9])?" required />

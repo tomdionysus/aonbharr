@@ -8,7 +8,7 @@
 // The screens in a real browser against a fresh stand-in each, the stand-in being held to the
 // contract by standin.test.ts: the Overview of the node, its checks and the members; the tenants and
 // one tenant; finding and ordering them over the whole list, not the page shown ("Lists"); adding one; a change refused as changed, not made over another's, when another changed
-// the tenant meanwhile (admin-api.md, "Changes"); what changes offered only with aonbharr:admin; and
+// the tenant meanwhile (admin-api.md, "Changes"), said in the form beside Save and mended by reading theirs; what changes offered only with aonbharr:admin; and
 // a tenant's paths a directory at a time, up and down.
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -143,9 +143,36 @@ describe("The tenants", () => {
 		expect(changed.status).toBe(200);
 
 		fireEvent.click(screen.getByRole("button", { name: "Save" }));
-		expect(await screen.findByText(/has changed since it was read/)).toBeTruthy();
+		// At the foot of a long form, where the person is.
+		const refused = await screen.findByRole("alert");
+		expect(refused.textContent).toMatch(/somebody else changed this tenant/i);
+		expect(refused.closest("form")).toBe(screen.getByRole("button", { name: "Save" }).closest("form"));
+		expect((screen.getByLabelText("Hosts, one to a line") as HTMLTextAreaElement).value).toBe("mine.test");
 		const after = standin.answer({ method: "GET", url: "/api/v1/tenants/acme", headers: as_admin, body: "" });
 		expect(JSON.parse(after.body!).hosts).toEqual(["theirs.test"]);
+
+		fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+		await waitFor(() => expect((screen.getByLabelText("Hosts, one to a line") as HTMLTextAreaElement).value).toBe("theirs.test"));
+		expect(screen.queryByRole("alert")).toBeNull();
+		fireEvent.change(screen.getByLabelText("Hosts, one to a line"), { target: { value: "mine.test" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		expect(await screen.findByText("Saved")).toBeTruthy();
+	});
+
+	it("says beside Save why a tenant was not added", async () => {
+		dashboard(fresh(), "/tenants/new");
+		fireEvent.change(await screen.findByLabelText("Id"), { target: { value: "acme" } });
+		fireEvent.change(screen.getByLabelText("Hosts, one to a line"), { target: { value: "beta.test" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		expect((await screen.findByRole("alert")).closest("form")).toBe(screen.getByRole("button", { name: "Save" }).closest("form"));
+	});
+
+	it("says none for a tenant with no Cache-Control of its own", async () => {
+		const standin = fresh();
+		const body = { id: "plain", hosts: ["plain.test"], durability: "durable", entries_max: 1, upload_max: 1, cache: "", index: "index.html", fallback: "/index.html", fallback_except: ["/assets/"], headers: {} };
+		expect(standin.answer({ method: "POST", url: "/api/v1/tenants", headers: { authorization: "Bearer admin" }, body: JSON.stringify(body) }).status).toBe(201);
+		dashboard(standin, "/tenants/plain");
+		expect((await screen.findByText("Cache-Control by default")).parentElement!.textContent).toContain("none");
 	});
 
 	it("offers adding and changing only to one who holds aonbharr:admin", async () => {
