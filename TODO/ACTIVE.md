@@ -84,7 +84,11 @@ real member was driven over plain loopback with the console's shape by
      Dannan's develop at `9fec587b` (2026-12-24, its gate 3132 of 3132), and
      waits here for the second shared pair, which is to be Dannan `23b3ca39`
      (that and plan commits) with Dagda `48b105b7c`; Dagda says when it is
-     copied. Then, cases first:
+     copied. Written on 2026-12-24 with its cases, uncommitted in the main
+     checkout and compiled by nothing yet, as the first pair lacks these names.
+     On the second pair: the cases against the old `serve/admin_api.cpp` with
+     the schemas' function alone, wanted red; then the suite once. Until the
+     start case has run on saturn, none of it is synced there:
      - our five routes carry their summary, parameters, request body and
        responses from `openapi.json`, its `components` references written
        out, as the kit's document has schemas alone; the schemas go in
@@ -100,11 +104,10 @@ real member was driven over plain loopback with the console's shape by
        `short_of_majority()` and its evidence come with Dagda 0.9.0;
      - no `admin.web`: `CommonOptions::manifest` left empty, so the manifest
        answers 404 and not `{}`;
-     - the kit's settings carry their unit now (`admin.deadline_ms`,
-       `admin.transfer_ms`) and are not read here: the root leaves the kit's
-       defaults, 30 s each. They become settings, as a slow client's transfer
-       is an operator's to raise. `admin.write_deadline` is ours, in seconds,
-       and stays; we have no stream;
+     - `admin.deadline_ms` and `admin.transfer_ms` are settings here, under the
+       kit's names and unit and at its defaults, as a slow client is an
+       operator's to allow for. `admin.write_deadline` is ours, in seconds,
+       and stays; we have no stream, so the stream settings are not declared;
    - Dannan's pin there is 0.16.0 (Dagda's stays 0.8.6). The build is on
      saturn, in `/home/tom/aonbharr/admin-kit-src/build-kit/release`;
    - the settings and the root (`node_admin_test.cpp`, the settings' and the
