@@ -102,7 +102,8 @@ enum class WriteOutcome : uint8_t {
   committed,    // `version` is what the path holds
   full,         // a new path past the tenant's entries_max; nothing was written
   unavailable,  // nothing was written: `why`
-  unfinished,   // a majority of the members did not take the commit, or not in time; it may stand or yet land: `why`
+  unfinished,   // a majority of the agreed members did not take the commit, or not in time, and it may stand or yet land; or
+                // the store refused it, as for an object it does not find, and writing that again may mend it: `why`
 };
 
 // What a put found at its path, and its commit was conditioned on: a version, a removed path's
