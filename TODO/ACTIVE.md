@@ -71,23 +71,17 @@ real member was driven over plain loopback with the console's shape by
      `/home/tom/aonbharr/admin-kit-tip/aonbharrd`, for Tir Admin's trial of our
      real manifest in three browsers: leave it until they say. Next: what
      they find; the suite on the second pair. No test goes through the root,
-     so `build/try-admin.sh` is run after each change to it. After a sync, touch every changed file
-     on the node: rsync keeps times, so ninja can miss one. The cases
-     (`serve_admin_api_test.cpp` goes through `admin::Api` with a fake
-     `Verifier`, none taken out, four new: a verifier that cannot say, the
-     admin scope alone, CORS, a write's own wait), and `serve/admin_api.*` on
-     them (`add_routes(admin::Api&)`, handlers on `admin::Call`,
-     `AdminOptions::write_wait` as the write routes' deadline). The code was
-     written before the cases were seen red, so each new one is seen red once
-     against a deliberate break. `TheDocumentDescribesWhatIsAnswered` checks
-     our answers, and those of the kit's fixed routes, against
-     `admin_document()`, and the kit's served document for its paths and scopes
-     only. The schemas come in Dannan 0.16.0 (Tom's placing, relayed by Dannan
-     2026-12-24): optional JSON on `RouteOptions` for the parameters, the
-     request body, the responses by status with their headers and a list's item
-     schema, and component schemas on `ApiOptions`, merged into `openapi()`
-     and not validated. Dannan sends the commit when it lands; then our routes
-     carry theirs from `openapi.json`, and the served document is checked whole;
+     so `build/try-admin.sh` is run after each change to it. After a sync, touch
+     every changed file on the node: rsync keeps times, so ninja can miss one;
+   - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
+     kit's fixed routes, against `admin_document()`, and the kit's served
+     document for its paths and scopes only. The schemas come in Dannan 0.16.0
+     (Tom's placing, relayed by Dannan 2026-12-24): optional JSON on
+     `RouteOptions` for the parameters, the request body, the responses by
+     status with their headers and a list's item schema, and component schemas
+     on `ApiOptions`, merged into `openapi()` and not validated. Dannan sends
+     the commit when it lands; then our routes carry theirs from
+     `openapi.json`, and the served document is checked whole;
    - HEAD is answered wherever our own GET is, each read added for both, as
      Dannan's own sites do. The kit's fixed routes and its document answer 404
      to a HEAD (RFC 9110 9.1): mended in 0.16.0 for the kit's own routes
@@ -97,14 +91,8 @@ real member was driven over plain loopback with the console's shape by
      (`held`, `needed`, `members`) and `no_majority`, and an evidence object on
      `refuse()`. Then our own `Code{"internal", ...}` in `serve/admin_api.cpp`
      goes for the kit's, and the case for HEAD takes the kit's routes too;
-   - the dashboard follows the contract's rule that `aonbharr:admin` includes
-     `aonbharr:read`: the stand-in lets it read, and the sections show for
-     either scope. Its gate passes (mars, `tools/ci.sh dashboard`, 32 of 32),
-     and both cases were seen red against a break. The stand-in's
-     `/health`, `/ready` and fixed routes were already as the kit answers;
-   - Dannan's pin is 0.16.0 (Dagda's stays 0.8.6), the witness's question goes
-     by name. The build is on saturn, one core, sources in
-     `/home/tom/aonbharr/admin-kit-src`, log `build-kit/build.log`;
+   - Dannan's pin there is 0.16.0 (Dagda's stays 0.8.6). The build is on
+     saturn, in `/home/tom/aonbharr/admin-kit-src/build-kit/release`;
    - the settings and the root (`node_admin_test.cpp`, the settings' and the
      listeners' cases), as settled on 2026-12-24:
      - `admin.tokens`, a `Setting::Kind::node` read by `admin::tokens_from`, a
@@ -145,9 +133,9 @@ real member was driven over plain loopback with the console's shape by
    - the docs are in step (README, LLMS.yaml, the packaged configuration, the
      admin API's note).
 2. The install plan: draft 2 went to the coordinator on 2026-12-24
-   (`build/live/install-plan.md`, private) and waits for its reading. It needs
-   the daemon's memory measured on a build node, the first start under the
-   unit, and the cluster port forwarded at every site, which Tom will do.
+   (`build/live/install-plan.md`, private) and waits for its reading. The
+   daemon's memory is measured (78 MB at its peak, 23 MB at rest). It still
+   needs the first start under the unit, and the cluster port forwarded at every site, which Tom will do.
 3. On Dagda 0.9.0: the register rules Tom chose (Decisions), and the
    acknowledgement of a path's commit and a DELETE on the copies held. Dagda
    (2026-12-24): neither rule changes its design; keep-both is not on its
@@ -250,7 +238,7 @@ into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
   release on 0.16.0, and before that as a client-only build of a feature
   branch in a private prefix (Tir Admin, 2026-12-23). Until then programs
   alone sign in, by the kit's `TokenVerifier`. Tir Admin tries our real
-  manifest once the branch has the kit.
+  manifest now, with a token (item 1 above).
 - What stays ours beside the kit, and why (read in its headers and `api.cpp`):
   the reading of If-Match, as `Call::if_match` wants the version now current
   and the intake compares with the record the members hold; both listings, as a
