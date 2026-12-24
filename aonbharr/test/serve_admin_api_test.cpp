@@ -123,7 +123,7 @@ class Administering : public HttpServing {
 };
 
 // A tenant's settings, whole, as the contract's TenantSettings; `id` makes it a NewTenant.
-std::string settings_body(const std::string& id = {}, const std::string& durability = "replicated", const std::string& cache = "max-age=60") {
+std::string settings_body(const std::string& id = {}, const std::string& durability = "durable", const std::string& cache = "max-age=60") {
   return std::string("{") + (id.empty() ? "" : "\"id\":\"" + id + "\",") + "\"hosts\":[\"b.example\",\"a.example\"],\"durability\":\"" + durability +
          "\",\"entries_max\":5000,\"upload_max\":1048576,\"cache\":\"" + cache +
          "\",\"index\":\"home.html\",\"fallback\":\"/index.html\",\"fallback_except\":[\"/api/\"],"
@@ -134,7 +134,7 @@ std::string settings_body(const std::string& id = {}, const std::string& durabil
 Tenant settings_record() {
   Tenant out;
   out.hosts = {"a.example", "b.example"};
-  out.durability = Durability::replicated;
+  out.durability = Durability::durable;
   out.entries_max = 5000;
   out.upload_max = 1048576;
   out.cache.max_age = 60;
@@ -519,7 +519,7 @@ bool by_text(const json::value& a, const json::value& b) { return a.as_string() 
 // openapi.json, `/tenants` (GET) and the Tenant and UploadKey schemas; "Lists" (the default order).
 TEST(ServeAdminApi, ListsTheTenantsInIdOrderWithTheirSettings) {
   Administering serving(keyed({{"other", 7}, {"acme", 100}}, [](Tenant& tenant) {
-    tenant.durability = Durability::replicated;
+    tenant.durability = Durability::durable;
     tenant.cache = CachePolicy{.immutable = true, .max_age = 60};
     tenant.fallback = "/index.html";
     tenant.fallback_except = {"/api"};
@@ -544,7 +544,7 @@ TEST(ServeAdminApi, ListsTheTenantsInIdOrderWithTheirSettings) {
   EXPECT_EQ(names, required) << "exactly the Tenant's fields";
   EXPECT_EQ(text_at(acme_item, "id"), "acme");
   EXPECT_EQ(acme_item.at("hosts").as_array(), (json::array{"acme.org"}));
-  EXPECT_EQ(text_at(acme_item, "durability"), "replicated");
+  EXPECT_EQ(text_at(acme_item, "durability"), "durable");
   EXPECT_EQ(acme_item.at("entries_max").to_number<uint64_t>(), 100u);
   EXPECT_EQ(acme_item.at("upload_max").to_number<uint64_t>(), 1u << 20);
   EXPECT_EQ(text_at(acme_item, "cache"), cache_control(CachePolicy{.immutable = true, .max_age = 60}));
@@ -637,7 +637,7 @@ TEST(ServeAdminApi, ATenantIsAddedAndAnsweredWithItsTag) {
   EXPECT_EQ(asked.record, settings_record());
   const auto whole = object_of(got);
   EXPECT_EQ(text_at(whole, "id"), "fresh");
-  EXPECT_EQ(text_at(whole, "durability"), "replicated");
+  EXPECT_EQ(text_at(whole, "durability"), "durable");
   EXPECT_EQ(text_at(whole, "cache"), "max-age=60");
   EXPECT_EQ(text_at(whole.at("headers").as_object(), "x-frame-options"), "DENY");
   EXPECT_TRUE(whole.at("upload_keys").as_array().empty());
