@@ -102,7 +102,7 @@ enum class WriteOutcome : uint8_t {
   committed,    // `version` is what the path holds
   full,         // a new path past the tenant's entries_max; nothing was written
   unavailable,  // nothing was written: `why`
-  unfinished,   // the commit did not finish by the deadline and may yet land: `why`
+  unfinished,   // a majority of the members did not take the commit, or not in time; it may stand or yet land: `why`
 };
 
 // What a put found at its path, and its commit was conditioned on: a version, a removed path's
@@ -165,8 +165,9 @@ class Namespace {
   //
   // The commit is conditioned on what the path was read to hold. Another's write between the two is
   // read again, a bounded number of times, and then answered unavailable. `base` is for putting the
-  // same entry again after an answer of unfinished, and is the one that answer gave: the path holding
-  // this upload's own record is committed, and anything else but the base is unavailable.
+  // same entry again after an answer of unfinished, and is the one that answer gave: a path holding
+  // this upload's own record is written with it again, as the first commit may stand on this node
+  // alone, and anything else but the base is unavailable.
   void put(const std::string& tenant, const std::string& path, const Entry& entry, std::optional<PathBase> base, boost::asio::any_io_executor executor,
            std::function<void(PathWrite)> done);
   // Removes what `path` holds. Any thread; waits on nothing.

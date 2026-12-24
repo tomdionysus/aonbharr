@@ -455,8 +455,7 @@ struct TenantIntake::Core : std::enable_shared_from_this<Core> {
   }
 
   void open(std::shared_ptr<const Left> left) {
-    store.registers().open(tenants_space, dagda::Context::Registers::defaults(), options.deadline, strand,
-                           guarded([left](Core& core, dagda::SpaceOpened opened) {
+    store.registers().open(tenants_space, register_options(), options.deadline, strand, guarded([left](Core& core, dagda::SpaceOpened opened) {
                              if (!opened.opened && !is_open_here(core.store, opened.space, core.strand))
                                return core.failed("opening " + std::string(tenants_space) + ": " + opened.why);
                              core.space = opened.space;
@@ -530,7 +529,7 @@ struct TenantIntake::Core : std::enable_shared_from_this<Core> {
     if (waits_for(asked.tenant)) return say(Outcome::busy, "another write for the tenant " + asked.tenant + " waits");
     if (!space) {
       // As a round does: the members cannot be asked of a space not open here.
-      store.registers().open(tenants_space, dagda::Context::Registers::defaults(), options.deadline, strand,
+      store.registers().open(tenants_space, register_options(), options.deadline, strand,
                              [weak = weak_from_this(), asked = std::move(asked), executor, completion, say](dagda::SpaceOpened opened) mutable {
                                const auto core = weak.lock();
                                if (!core || core->is_stopped()) return say(Outcome::unavailable, "the intake has stopped");

@@ -31,6 +31,13 @@ to be, and a purge that has returned is never undone by a node that missed
 it. It is bounded in every resource and every wait: every parser of what a
 client or an origin sends, every queue, cache and buffer, and every deadline.
 
+For an upload that means a majority of the members chosen to keep the file,
+those that are away counted, has its bytes on disk before the answer is a
+success; short of that the answer is 503 and the upload is safe to make
+again. The record of its path, and so a DELETE, is not yet held to the same:
+a member cut off from its peers long enough to count none of them as active
+commits a record alone.
+
 The laws and disciplines below are how that principle is kept.
 
 ## Conceptual principles

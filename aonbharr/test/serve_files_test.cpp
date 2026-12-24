@@ -15,6 +15,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
@@ -377,6 +378,79 @@ TEST(ServeFiles, AnObjectNothingPresentCanGiveIsA503AndLogged) {
   EXPECT_EQ(field(got, Field::retry_after), "1");
   EXPECT_EQ(serving.log->count(LogLevel::warn, "/lost"), 1u) << serving.log->text();
   EXPECT_EQ(serving.ask("HEAD", "/lost").result_int(), 200u);
+}
+
+// "Reads, writes and bounds": a read asks no majority. A member that has lost its peers answers as it did
+// before, with the tenant's headers and the fallback, from what it holds.
+TEST(ServeFiles, AMemberCutOffFromItsPeersAnswersAsBefore) {
+  auto given = std::make_shared<Tenants>(*tenants({{"acme", 10}}));
+  given->records.at("acme").headers = {{"content-security-policy", "default-src 'self'"}};
+  given->records.at("acme").fallback = "/index.html";
+  Serving serving(given, {}, 3);
+  auto& cluster = serving.cluster;
+  ASSERT_TRUE(cluster.serves("acme")) << cluster.describe("acme");
+  auto app = cluster.entry("the app");
+  app.cache.no_cache = true;
+  serving.put("/index.html", app);
+  // Written by another member: three copies of three members put one here.
+  const auto script = cluster.entry("the script", 1);
+  serving.put("/assets/a.js", script);
+  ASSERT_TRUE(cluster.until([&] { return cluster.stores.api(0).objects().has(id_of(script.content)); }));
+
+  const std::vector<std::pair<std::string, std::string>> asked = {
+      {"GET", "/"}, {"HEAD", "/"}, {"GET", "/assets/a.js"}, {"HEAD", "/assets/a.js"}, {"GET", "/users/7"}};
+  std::vector<Answer> before;
+  for (const auto& [method, path] : asked) {
+    before.push_back(serving.ask(method, path));
+    ASSERT_EQ(before.back().result_int(), 200u) << method << " " << path;
+  }
+
+  cluster.nodes.network().partition({{0}, {1, 2}});
+  ASSERT_TRUE(cluster.comes_to_see_no_peer(0));
+  for (size_t i = 0; i < asked.size(); ++i) {
+    const auto what = asked[i].first + " " + asked[i].second;
+    const auto got = serving.ask(asked[i].first, asked[i].second);
+    EXPECT_EQ(got.result_int(), 200u) << what;
+    EXPECT_EQ(got.body(), before[i].body()) << what;
+    EXPECT_EQ(std::string(got["Content-Security-Policy"]), "default-src 'self'") << what;
+    for (const auto name : {Field::content_type, Field::content_length, Field::etag, Field::cache_control})
+      EXPECT_EQ(field(got, name), field(before[i], name)) << what << ": " << http::to_string(name);
+  }
+}
+
+// A file's bytes are on three members of four. The fourth, alone, says to ask again, never that there is no
+// such file, and gives it once one peer is back.
+TEST(ServeFiles, AFileWhoseBytesNoMemberInReachHoldsIs503UntilOneIsBack) {
+  Serving serving(tenants({{"acme", 100}}), {}, 4);
+  auto& cluster = serving.cluster;
+  ASSERT_TRUE(cluster.serves("acme")) << cluster.describe("acme");
+  const auto holders = [&](const Entry& entry) {
+    size_t count = 0;
+    for (size_t node = 0; node < 4; ++node) count += cluster.stores.api(node).objects().has(id_of(entry.content));
+    return count;
+  };
+  std::string text;
+  for (size_t i = 0; i < 64 && text.empty(); ++i) {
+    const auto tried = "file " + std::to_string(i);
+    const auto entry = cluster.entry(tried, 1);
+    ASSERT_TRUE(cluster.until([&] { return holders(entry) >= 3; })) << tried;
+    if (cluster.stores.api(0).objects().has(id_of(entry.content))) continue;
+    serving.put("/elsewhere", entry);
+    text = tried;
+  }
+  ASSERT_FALSE(text.empty()) << "every file was placed here, so this proves nothing";
+
+  cluster.nodes.network().partition({{0}, {1, 2, 3}});
+  ASSERT_TRUE(cluster.comes_to_see_no_peer(0));
+  const auto got = serving.get("/elsewhere");
+  EXPECT_EQ(got.result_int(), 503u);
+  EXPECT_EQ(field(got, Field::retry_after), "1");
+
+  // One peer holding it is enough: of the three others, every one does.
+  cluster.nodes.network().heal();
+  cluster.nodes.network().partition({{0, 1}, {2, 3}});
+  ASSERT_TRUE(cluster.until([&] { return !cluster.sees_no_peer(0); }));
+  EXPECT_TRUE(cluster.until([&] { return serving.get("/elsewhere").body() == text; }));
 }
 
 TEST(ServeFiles, RefusesOptionsOutOfBounds) {

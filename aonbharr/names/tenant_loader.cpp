@@ -149,7 +149,7 @@ struct TenantLoader::Core : std::enable_shared_from_this<Core> {
   void open() {
     busy = true;
     set_state(LoaderPhase::opening);
-    store.registers().open(tenants_space, dagda::Context::Registers::defaults(), options.deadline, strand, guarded([](Core& core, dagda::SpaceOpened opened) {
+    store.registers().open(tenants_space, register_options(), options.deadline, strand, guarded([](Core& core, dagda::SpaceOpened opened) {
                              core.busy = false;
                              if (!opened.opened && !is_open_here(core.store, opened.space, core.strand))
                                return core.failed("opening " + std::string(tenants_space) + ": " + opened.why);
