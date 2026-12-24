@@ -108,6 +108,15 @@ struct Tenant {
   bool operator==(const Tenant&) const = default;
 };
 
+// A retired tenant's record: no hosts and no keys. Its id is never used again.
+bool is_retired(const Tenant& tenant);
+
+// The one tenant to serve where a key holds several records, written on the two sides of a split and
+// not settled yet, given greatest first. A retired one beats any other; otherwise it is the greatest,
+// with only the upload keys that every record holds alike: a key withdrawn on either side stays
+// withdrawn. `records` is not empty.
+Tenant standing_tenant(const std::vector<Tenant>& records);
+
 // Throws BadTenant for a record format 3 cannot carry.
 dannan::net::Bytes encode(const Tenant& tenant);
 // Throws BadTenant for anything but exactly one format 3 record of at most tenant_max_bytes.

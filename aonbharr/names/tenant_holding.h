@@ -11,8 +11,9 @@
 // question a tenant's change puts to every member (names/tenant_intake.h). A commit's evidence is its
 // writer's alone, so only the members can say that they hold what was written.
 //
-// The answer carries the record's version and its digest, so that two records never count as one, and
-// a digest of the agreed roster the answerer keeps: each node keeps its own, and one with a shorter
+// A tenant's key may hold more than one record, written on the two sides of a split and not settled
+// yet. The answer carries one digest of all it holds, so that members agree only when they hold the
+// same, and a digest of the agreed roster the answerer keeps: each node keeps its own, and one with a shorter
 // roster than its peers would ask too few. It never carries the record. A member that has not caught
 // up names the peers it lags and those it did not hear from, so that a refusal says where it lies.
 // Each answer names the members its node has stood down (node/stand_down.h): those are not asked,
@@ -28,29 +29,25 @@
 #include <set>
 #include <span>
 #include <string>
+#include <vector>
 
 #include "dagda/context.h"
-#include "dagda/heads/register_map.h"
 #include "dannan/identity/crypto.h"
 #include "dannan/identity/node_id.h"
 #include "dannan/net/codec.h"
 
 namespace aonbharr::names {
 
-inline constexpr uint8_t tenant_holding_format = 3;
+inline constexpr uint8_t tenant_holding_format = 4;
 
-// One record as a member holds it.
-struct HeldTenant {
-  dagda::heads::RegisterVersion version;
-  dannan::identity::Hash256 digest;  // of the record's bytes
-
-  bool operator==(const HeldTenant&) const = default;
-};
+// The digest of what a tenant's key holds, from the token of each of its registers
+// (dagda::heads::RegisterMap::tokens): the same for the same registers, in any order.
+dannan::identity::Hash256 entry_digest(std::vector<dannan::identity::Hash256> tokens);
 
 struct TenantHolding {
-  dannan::identity::Hash256 roster;  // roster_digest() of the answerer's agreed roster
-  bool current = false;              // it had caught up with its own peers when it looked
-  std::optional<HeldTenant> held;    // none: no record; always none when not current
+  dannan::identity::Hash256 roster;               // roster_digest() of the answerer's agreed roster
+  bool current = false;                           // it had caught up with its own peers when it looked
+  std::optional<dannan::identity::Hash256> held;  // entry_digest(); none: no record, and always none when not current
   // Not current: the peers it lags, holders alive and ahead that repair brings it level with, and
   // those it did not hear from, which says nothing of the data. Always empty when current.
   std::set<dannan::identity::NodeId> lags;
@@ -83,12 +80,12 @@ dannan::identity::Hash256 roster_digest(const std::set<dannan::identity::NodeId>
 
 // Throws BadTenant for what is not a tenant's id.
 dannan::net::Bytes encode_tenant_question(const std::string& tenant);
-// The tenant asked about. Throws BadTenant for anything but exactly one format 3 question.
+// The tenant asked about. Throws BadTenant for anything but exactly one format 4 question.
 std::string decode_tenant_question(std::span<const uint8_t> bytes);
 
 // Throws BadTenant for a record held by one that is not current, or peers named by one that is.
 dannan::net::Bytes encode(const TenantHolding& holding);
-// Throws BadTenant for anything but exactly one format 3 answer.
+// Throws BadTenant for anything but exactly one format 4 answer.
 TenantHolding decode_tenant_holding(std::span<const uint8_t> bytes);
 
 }  // namespace aonbharr::names

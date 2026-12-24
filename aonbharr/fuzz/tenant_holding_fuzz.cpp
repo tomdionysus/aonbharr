@@ -45,7 +45,7 @@ std::vector<dannan::net::Bytes> seeds() {
   none.current = true;
   TenantHolding held;
   held.current = true;
-  held.held = HeldTenant{};
+  held.held.emplace();
   return {encode_tenant_question("acme"), encode(behind), encode(lagging), encode(none), encode(held)};
 }
 
