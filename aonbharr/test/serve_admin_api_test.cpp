@@ -677,6 +677,7 @@ TEST(ServeAdminApi, AChangeIsOfTheRecordIfMatchNamesAndAnsweredWithItsTag) {
   EXPECT_TRUE(serving.intake.asked.back().matches(encode(settings_record())));
 }
 
+// The contract's "Errors": `unavailable` says that nothing was made, `timed_out` that it may still be.
 TEST(ServeAdminApi, EachOutcomeOfTheIntakeIsItsStatus) {
   using Outcome = TenantWritten::Outcome;
   Administering serving;
@@ -685,7 +686,7 @@ TEST(ServeAdminApi, EachOutcomeOfTheIntakeIsItsStatus) {
   const std::vector<std::tuple<Outcome, unsigned, std::string>> cases{
       {Outcome::duplicate, 409u, "duplicate"}, {Outcome::absent, 404u, "not_found"}, {Outcome::changed, 412u, "changed"},
       {Outcome::refused, 400u, "invalid"},     {Outcome::busy, 503u, "busy"},        {Outcome::unavailable, 503u, "unavailable"},
-      {Outcome::unknown, 503u, "unavailable"},
+      {Outcome::unknown, 503u, "timed_out"},
   };
   for (const auto& [outcome, status, code] : cases) {
     serving.intake.answer = [outcome = outcome](const TenantWrite&) { return TenantWritten{outcome, "because", {}}; };
@@ -697,6 +698,21 @@ TEST(ServeAdminApi, EachOutcomeOfTheIntakeIsItsStatus) {
       EXPECT_EQ(field(got, Field::retry_after).empty(), status != 503u) << context;
       EXPECT_TRUE(field(got, Field::etag).empty()) << context;
     }
+  }
+}
+
+// The write was made, so no 503: a client would take it as one to make again.
+TEST(ServeAdminApi, AWriteMadeWhoseRecordCannotBeReadIsA500) {
+  Administering serving;
+  ASSERT_SERVES(serving, "acme");
+  serving.intake.answer = [](const TenantWrite&) { return TenantWritten{TenantWritten::Outcome::made, {}, bytes("garbage")}; };
+  const auto if_match = admin + "If-Match: " + serving.tag("acme") + "\r\n";
+  for (const bool post : {true, false}) {
+    const auto got =
+        post ? serving.send("POST", "/api/v1/tenants", settings_body("fresh")) : serving.send("PUT", "/api/v1/tenants/acme", settings_body(), if_match);
+    expect_error(got, 500u, "internal", post ? "POST" : "PUT");
+    EXPECT_TRUE(field(got, Field::retry_after).empty());
+    EXPECT_TRUE(field(got, Field::etag).empty());
   }
 }
 
