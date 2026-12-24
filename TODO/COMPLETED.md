@@ -42,6 +42,19 @@ suite was not run again after the mend, which is in the root alone.
 
 Not run: clang, the sanitizers, fuzz, coverage and the package.
 
+## 2026-12-24: the daemon's whole start, in a test
+
+On `feature/register-majority`:
+`Aonbharrd.StartsOnTheShippedConfigurationAnswersHealthAndStopsCleanly` makes
+the custody as the README's steps for the service do, starts `aonbharrd` on the
+generated `packaging/config.yaml` with only what the file leaves to an
+operator, asks `/health` until it is 200, and wants exit 0 on SIGTERM. Seen red
+with the file's custody credential misnamed. `/health` is 503 from the
+listeners' opening until the store is writable, under a second here: as
+intended, and what a proxy's check should expect. The `Aonbharrd` cases are 13
+of 13 on jupiter, run once; the whole suite was not rerun, as nothing outside
+the tests changed.
+
 ## 2026-12-24: the copies kept of each file, and a member on plain loopback
 
 `storage.data.replicas`, on `feature/register-majority`: the members each

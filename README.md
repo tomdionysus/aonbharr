@@ -186,7 +186,8 @@ kept. The running daemon writes the tenant to the cluster when it is sent
 `SIGHUP`, and otherwise when it next starts. It needs every member of the
 cluster to answer; until then the tenant waits, and the journal names the member
 to bring back. The journal says that the tenant is added once every member holds
-it.
+it. So no tenant is added or changed while a member is away; files are served
+and uploads taken all the same.
 
 A tenant's id is used once, and stays taken after the tenant is retired. Adding
 an id that is taken changes nothing: the journal says so, and the waiting file
