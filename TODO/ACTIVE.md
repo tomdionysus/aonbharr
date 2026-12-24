@@ -52,8 +52,18 @@ changes. It reports 0.8.6, so `AONBHARR_DAGDA_VERSION` stays.
 - The push waits on the coordinator's answer about those two, or on 0.9.0;
   the held-word scan first. No merge into `develop` before Dagda's tag.
 
-In order, meanwhile: the `replication` setting, tests first (below); a real
-member driven over plain loopback; the install plan; the admin kit's branch.
+**In hand: `storage.data.replicas`**, the copies kept of each file. In the
+working tree, not committed: the setting's test and two four-member cases
+(`WithACopyOnEveryMemberOneCutOffServesEveryFile`,
+`AtFourCopiesAnUploadNeedsThreeMembers`), none run. The code, the README,
+`LLMS.yaml` and the example configuration are in
+`build/scratch/replicas_code.rb`, to be applied only once the three are seen
+red on an incremental build on jupiter; then the three green, the suite once,
+the commit, and the result to Tir Admin (it asked for the four-member result
+and the setting).
+
+Then, in order: a real member driven over plain loopback, from
+`build/try-node.sh`; the install plan; the admin kit's branch.
 
 **The admin API's error codes.** `timed_out` and `internal` are done and Tir
 Admin is told (2026-12-24).
@@ -88,20 +98,12 @@ the install:
   three and told to Tir Admin (2026-12-24): it goes on serving what it holds,
   cut off or restarted alone; a file no member in reach holds is 503. Not
   tried with four members;
-- a setting for the copies kept of each file. Dagda keeps 3 by default
-  (`DistributedStoreOptions::replication`, the host's to set; we pass none), so
-  of four nodes each file is missing from one, which alone answers 503 for it.
-  The console's nodes should each hold every file. Read in Dagda's code, on
-  another branch than the one we build (`feature/register-gc`): each
-  node ranks owners and repairs by its own value, up to the nodes present.
-  A value above the nodes is clamped, and `replicated` waits for a majority of
-  the set (Dagda, 2026-12-23). Answered from its code, 2026-12-24: the value is
-  read at start, so each node takes a new one at its restart, and repair then
-  brings what is stored up to it (its test does so from 1 to 2). While nodes
-  differ a node at the lower value may drop a copy the others count, once that
-  many owners hold it: wasted transfer, no loss seen, untested. So the
-  console's nodes start at 4 from the first; a later raise restarts them one
-  after another, and is judged only when all have it;
+- `storage.data.replicas` (in hand, above) at 4 on every node from the first,
+  so that each holds every file; at Dagda's default of 3 each file is missing
+  from one of four, which alone answers 503 for it. Read at start: a later
+  raise restarts the nodes one after another, and is judged only when all have
+  it. While nodes differ, one at the lower value may drop a copy the others
+  count: wasted transfer, no loss seen, untested (Dagda, 2026-12-24);
 - the numbers for Tom: how many of three and of four may be away. From Dagda's
   answers (2026-12-24, read, not run): in 0.9.0 a register's majority is of the
   agreed members, dead and stood-down ones counted until retired, so a write
@@ -415,6 +417,12 @@ nothing is built on it:
   `replicated`. A path entry needs the same of its register's commit, which
   waits on what Dagda's answer reports, and a settle, which waits on Dagda's
   draft.
+- **The copies kept of each file are the operator's, `storage.data.replicas`,
+  with no most of ours** (2026-12-24): 3 by default, Dagda's own number, at
+  least 1. Dagda keeps no more than there are members, so a limit here would
+  only be ours. Named as Macha names it (`replicas`). A node's setting and not
+  the cluster's, since Dagda reads it at start on each node; the documents say
+  it must be the same on every member.
 - **A directory is sorted on another field by an index of Dagda's** (Tom,
   2026-12-14): not a scan of the whole directory per page, and not path
   order only. Asked of Dagda as G10; until it lands, a sort on any field
@@ -426,7 +434,9 @@ nothing is built on it:
   `RegisterOptions::majority` on the names tree and the tenant registers;
   a commit short of it is not acknowledged, and nor is a put made again
   that finds that commit standing on this node alone (2026-12-23): it is
-  written again, so that a majority holds it before the client is told. Of
+  written again, so that a majority holds it before the client is told. What
+  is written again is the record found, unchanged, at its version: the retry
+  confirms the first put and makes no new one (2026-12-24). Of
   two members both are needed: with one away every write is a 503.
 - **The header-line bound is one setting, applied where we store or key**
   (the coordinator, 2026-12-13, rule 3): `http.header_line_bytes`, nginx's
