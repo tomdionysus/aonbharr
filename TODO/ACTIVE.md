@@ -99,12 +99,13 @@ run): a tenant's write that is not confirmed by its deadline answers 503
 defines as "not made"; it must be `timed_out`. A write made whose record
 cannot be read back answers the same and must be 500 `internal`. Tests first,
 before the kit's API goes to it. Neither waits on
-anything. Proposed by Tir Admin for the shared table and with the coordinator,
-not agreed yet, so nothing is built on it:
+anything. The shared table (`../tir-admin/docs/admin-api.md`, "Errors") gains, agreed by
+the coordinator on 2026-12-24:
 
-- 503 `unsettled`: the change is kept by fewer members than it needs and may
+- 503 `short_of_majority`: the change is kept by fewer members than it needs and may
   take effect. For us, a tenant's write known to be held, once Dagda 0.9.0
-  says how many hold it; its optional evidence is `held`, `needed`, `members`;
+  says how many hold it; its optional evidence is `held`, `needed` and
+  `members`, the number `needed` is judged against;
 - 503 `timed_out` also when the service does not know whether it was made;
 - 409 `no_majority`: refused, made nowhere. Not ours today: "not every member
   answered and agreed" stays `unavailable`, as it needs every member.
