@@ -180,6 +180,8 @@ real member was driven over plain loopback with the console's shape by
    changes here is in the namespace note, "Two records for one tenant": tests
    first, on `feature/keep-both` off `feature/register-majority` (its worktree
    is `build/keep-both-tree`), compiled once a prefix with keep-both exists.
+   The tenants' half is written there, uncompiled and unpushed; next are the
+   paths' commits and DELETE on `held` and `needed`, then the note's proofs.
    Written there, not compiled: the record served out of several
    (`standing_tenant`) and the holding's format 4 with an entry's digest. Next
    there: the two spaces' options, the witness, the change's format 4, the
@@ -516,7 +518,7 @@ member is with the coordinator.
     that step is ours to build. Proposed: a retired record beats any other;
     otherwise a value is served, each node warns, and the operator's next
     change settles it, naming every token; the witness compares whole entries.
-    The design, not built, is the namespace note's "Two records for one
+    The design is the namespace note's "Two records for one
     tenant".
 - **The cluster port is forwarded at every site** (Tom, 2026-12-24), not at
   one: a member that restarts can then join through any other, so no site is
