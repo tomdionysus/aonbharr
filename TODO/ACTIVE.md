@@ -60,12 +60,22 @@ real member was driven over plain loopback with the console's shape by
 **Next, in order:**
 
 1. The admin kit, on `feature/admin-kit` (2026-12-24, off
-   `feature/register-majority`; no code yet, the findings are below). First
-   the cases: `serve_admin_api_test.cpp`'s fixture goes through `admin::Api`
-   with a fake `Verifier`, new ones for what the kit adds, seen red. Then
-   `serve/admin_api.*`, the settings (`admin.tokens`, the CORS origins) and
-   the root. A core on the cluster is waited for, for the first build against
-   the 0.16.0-develop pair.
+   `feature/register-majority`; the findings are below). In hand:
+   - the cases, written and not yet built or committed:
+     `serve_admin_api_test.cpp` goes through `admin::Api` with a fake
+     `Verifier`, none taken out, four new (a verifier that cannot say, the
+     admin scope alone, CORS, a write's own wait).
+     `TheDocumentDescribesWhatIsAnswered` still compares the served document
+     with ours, and is to be recast on what the kit serves until Dannan's
+     answer on schemas;
+   - then `serve/admin_api.*`: `AdminApi(names, tenants, write, options, log)`
+     with `add_routes(admin::Api&)`, handlers on `admin::Call`, and
+     `AdminOptions::write_wait`, the write routes' deadline, which the root
+     sets past `admin.write_deadline` so that the kit's 30 s does not cut a
+     longer one;
+   - then the pins, the witness's name, the settings (`admin.tokens`, the CORS
+     origins), the root, and the docs that name them. A core on the cluster is
+     waited for, for the first build against the 0.16.0-develop pair.
 2. The install plan: draft 1 went to the coordinator on 2026-12-24
    (`build/live/install-plan.md`, private) and waits for its reading. It needs
    the daemon's memory measured on a build node, the first start under the
