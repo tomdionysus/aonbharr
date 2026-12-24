@@ -366,6 +366,53 @@ TEST(NamesTenantLoader, RetriesAFailureOnTheInjectedTime) {
   EXPECT_EQ(fixture.loader->state().phase, LoaderPhase::retrying);
 }
 
+// Two members changed the tenant while they were cut off from each other: it is served, and named with
+// how many records it holds, until one write settles them.
+TEST(NamesTenantLoader, NamesATenantThatHoldsTwoRecordsUntilTheyAreSettled) {
+  Fixture fixture(3);
+  fixture.commit(1, {dagda::heads::RegisterOp::put("acme", record(serving({"example.org"})))});
+  const auto caught = call<dagda::CaughtUp>(fixture.world, [&](auto executor, auto done) {
+    fixture.stores.api(2).heads().caught_up(fixture.space, dagda::heads::Freshness::fresh, deadline, executor, done);
+  });
+  ASSERT_TRUE(caught && caught->caught_up);
+  fixture.nodes.network().partition({{0, 1}, {2}});
+  fixture.commit(1, {dagda::heads::RegisterOp::put("acme", record(serving({"one.org"})))});
+  fixture.commit(2, {dagda::heads::RegisterOp::put("acme", record(serving({"two.org"})))});
+  fixture.nodes.network().heal();
+
+  fixture.loader->start();
+  ASSERT_TRUE(fixture.until(
+      [&] {
+        const auto now = fixture.loader->current();
+        return now && !now->unsettled.empty();
+      },
+      std::chrono::seconds(120)))
+      << fixture.describe();
+  const auto now = fixture.loader->current();
+  ASSERT_EQ(now->unsettled.size(), 1u);
+  EXPECT_EQ(now->unsettled.front().id, "acme");
+  EXPECT_EQ(now->unsettled.front().records, 2u);
+  EXPECT_TRUE(now->records.contains("acme")) << "served meanwhile";
+
+  auto read = call<dagda::RegisterRead>(
+      fixture.world, [&](auto executor, auto done) { fixture.stores.api(0).registers().get(fixture.space, "acme", deadline, executor, done); });
+  ASSERT_TRUE(read && read->value);
+  read->value->siblings = std::move(read->siblings);
+  const auto tokens = dagda::heads::RegisterMap::tokens(*read->value);
+  ASSERT_EQ(tokens.size(), 2u);
+  ASSERT_TRUE(fixture.until([&] {
+    const auto settled = call<dagda::RegisterEvidence>(fixture.world, [&](auto executor, auto done) {
+      fixture.stores.api(1).registers().commit(
+          fixture.space, {dagda::heads::RegisterOp::put("acme", record(serving({"one.org"})), {}, {}, dagda::heads::RegisterExpect::settling(tokens))},
+          deadline, executor, done);
+    });
+    return settled && settled->mutation.finished;
+  })) << "once this member holds both";
+  EXPECT_TRUE(fixture.until([&] { return fixture.loader->current()->unsettled.empty(); })) << fixture.describe();
+  EXPECT_EQ(fixture.loader->current()->hosts.select("one.org"), std::optional<std::string>("acme"));
+  EXPECT_EQ(fixture.loader->current()->hosts.select("two.org"), std::nullopt);
+}
+
 // An open that outlives its deadline may yet land, and a space opens once on a node, so every later
 // open is refused: the tenants are loaded all the same.
 TEST(NamesTenantLoader, LoadsASpaceThatIsOpenAlready) {

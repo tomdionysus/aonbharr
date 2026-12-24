@@ -20,6 +20,8 @@
 // request is answered by what becomes of its file; what the members hold refuses it before anything
 // is written; a change is made to the record If-Match named and keeps the keys; one write waits for a
 // tenant at a time; past its deadline, or at stop, a written request is unknown and its file stays.
+// And of "Two records for one tenant" there: what both sides of a split wrote is held until a change
+// settles it; a retired tenant stays retired, whichever side retired it and however it is asked.
 
 #include <gtest/gtest.h>
 
@@ -980,6 +982,161 @@ TEST_F(NamesTenantIntakeOfThree, AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite
   })) << told();
   EXPECT_TRUE(until([&] { return log->count(LogLevel::info, "is added") == 1; }));
   EXPECT_EQ(written("acme"), record(serving("acme.org")));
+}
+
+// Both nodes write the tenant while they are cut off from each other.
+class NamesTenantIntakeApart : public NamesTenantIntake {
+ protected:
+  // What a node holds at acme's key, every record of it.
+  std::optional<dagda::heads::Register> held(size_t on) {
+    auto read = call<dagda::RegisterRead>([&](auto executor, auto done) { stores.api(on).registers().get(space, "acme", deadline, executor, done); });
+    EXPECT_TRUE(read && read->finished);
+    if (!read || !read->value) return std::nullopt;
+    read->value->siblings = std::move(read->siblings);
+    return std::move(read->value);
+  }
+  size_t records(size_t on) {
+    const auto there = held(on);
+    return there ? 1 + there->siblings.size() : 0;
+  }
+  std::optional<dagda::RegisterEvidence> put(size_t on, const Tenant& tenant, dagda::heads::RegisterExpect expect) {
+    const auto bytes = encode(tenant);
+    return call<dagda::RegisterEvidence>([&](auto executor, auto done) {
+      stores.api(on).registers().commit(space, {dagda::heads::RegisterOp::put("acme", dagda::store::Bytes(bytes.begin(), bytes.end()), {}, {}, expect)},
+                                        deadline, executor, done);
+    });
+  }
+  // The tenant is added, then written as `first` on the first node and as `second` on the other.
+  void write_apart(const Tenant& first, const Tenant& second) {
+    ASSERT_NO_FATAL_FAILURE(add_acme());
+    const auto before = held(0);
+    ASSERT_TRUE(before);
+    const auto over = dagda::heads::RegisterExpect::settling(dagda::heads::RegisterMap::tokens(*before));
+    nodes.network().partition({{0}, {1}});
+    const auto here = put(0, first, over);
+    ASSERT_TRUE(here && here->mutation.outcome) << "it stands on its node, short of a majority";
+    const auto there = put(1, second, over);
+    ASSERT_TRUE(there && there->mutation.outcome);
+    nodes.network().heal();
+    ASSERT_TRUE(until([&] { return acquainted(); }, seconds(120)));
+    ASSERT_TRUE(until([&] { return records(0) == 2 && records(1) == 2; }, seconds(120))) << "neither record is lost";
+  }
+  Tenant served() {
+    const auto there = held(0);
+    EXPECT_TRUE(there);
+    return there ? tenant_entry(*there).tenant : Tenant{};
+  }
+  static Tenant retired() {
+    auto tenant = serving("acme.org");
+    tenant.hosts.clear();
+    return tenant;
+  }
+  // One side retired the tenant and the other changed it: no change makes it live, and one that asks
+  // for its retirement settles it.
+  void stays_retired(const Tenant& first, const Tenant& second) {
+    ASSERT_NO_FATAL_FAILURE(write_apart(first, second));
+    EXPECT_TRUE(served().hosts.empty());
+    TenantChange back;
+    back.hosts = {"acme.org"};
+    leave("acme.change", record(back));
+    intake->take_up();
+    ASSERT_TRUE(until([&] { return warnings() == 1; }));
+    EXPECT_TRUE(waits("acme.change"));
+    EXPECT_EQ(records(1), 2u) << "nothing was written; " << told();
+
+    ASSERT_TRUE(disk.remove(directory / "acme.change").ok());
+    TenantChange retire;
+    retire.hosts.emplace();
+    leave("acme.change", record(retire));
+    intake->take_up();
+    ASSERT_TRUE(until([&] {
+      retries();
+      return !waits("acme.change");
+    })) << told();
+    ASSERT_TRUE(until([&] { return records(0) == 1 && records(1) == 1; }));
+    EXPECT_TRUE(served().hosts.empty());
+  }
+};
+
+TEST_F(NamesTenantIntakeApart, AChangeSettlesTwoRecordsIntoOne) {
+  const auto first = applied(referrer("no-referrer"), serving("acme.org"));
+  ASSERT_NO_FATAL_FAILURE(write_apart(first, serving("acme.net")));
+  const auto before = served();
+  TenantChange change;
+  change.fallback = "/index.html";
+  leave("acme.change", record(change));
+  intake->take_up();
+  ASSERT_TRUE(until([&] {
+    retries();
+    return !waits("acme.change");
+  })) << told();
+  EXPECT_EQ(written("acme"), record(applied(change, before)));
+  EXPECT_EQ(records(0), 1u);
+  EXPECT_EQ(records(1), 1u);
+}
+
+// The change asks for nothing that is not served, and the tenant is not settled until it is written.
+TEST_F(NamesTenantIntakeApart, AChangeThatAsksForWhatIsServedSettlesToo) {
+  ASSERT_NO_FATAL_FAILURE(write_apart(serving("acme.org"), serving("acme.net")));
+  const auto before = served();
+  TenantChange change;
+  change.hosts = before.hosts;
+  leave("acme.change", record(change));
+  intake->take_up();
+  ASSERT_TRUE(until([&] {
+    retries();
+    return !waits("acme.change");
+  })) << told();
+  EXPECT_EQ(written("acme"), record(before));
+  EXPECT_EQ(records(0), 1u);
+  EXPECT_EQ(records(1), 1u);
+}
+
+TEST_F(NamesTenantIntakeApart, ATenantRetiredHereAndChangedThereStaysRetired) { stays_retired(retired(), serving("acme.net")); }
+TEST_F(NamesTenantIntakeApart, ATenantChangedHereAndRetiredThereStaysRetired) { stays_retired(serving("acme.net"), retired()); }
+
+// Of one record too: a tenant that was retired is not brought back by giving it a host.
+TEST_F(NamesTenantIntakeApart, ARetiredTenantIsNotGivenAHost) {
+  ASSERT_NO_FATAL_FAILURE(add_acme());
+  write("acme", record(retired()));
+  TenantChange back;
+  back.hosts = {"acme.org"};
+  leave("acme.change", record(back));
+  intake->take_up();
+  ASSERT_TRUE(until([&] { return warnings() == 1; }));
+  EXPECT_TRUE(waits("acme.change"));
+  EXPECT_EQ(written("acme"), record(retired()));
+}
+
+// Settled by another since: what the change was begun on is not there, though a record of it is.
+TEST_F(NamesTenantIntakeApart, AChangeBegunOnTwoRecordsIsNotMadeToTheOneTheyBecame) {
+  ASSERT_NO_FATAL_FAILURE(write_apart(serving("acme.org"), serving("acme.net")));
+  const auto two = held(1);
+  ASSERT_TRUE(two);
+  auto change = referrer("no-referrer");
+  change.base = digest_of(*two);
+  const auto settled = put(1, serving("acme.net"), dagda::heads::RegisterExpect::settling(dagda::heads::RegisterMap::tokens(*two)));
+  ASSERT_TRUE(settled && settled->mutation.finished);
+  leave("acme.change", record(change));
+  intake->take_up();
+  ASSERT_TRUE(until([&] { return warnings() == 1; }));
+  EXPECT_EQ(log->count(LogLevel::warn, "was written by another since this change was begun"), 1u) << told();
+  EXPECT_TRUE(waits("acme.change"));
+  EXPECT_EQ(written("acme"), record(serving("acme.net")));
+}
+
+// The store's half of it: a settle is made of all the records its writer read, or not at all.
+TEST_F(NamesTenantIntakeApart, ASettleThatNamesOneOfTwoIsRefused) {
+  ASSERT_NO_FATAL_FAILURE(write_apart(serving("acme.org"), serving("acme.net")));
+  const auto two = held(1);
+  ASSERT_TRUE(two);
+  auto tokens = dagda::heads::RegisterMap::tokens(*two);
+  ASSERT_EQ(tokens.size(), 2u);
+  tokens.resize(1);
+  const auto refused = put(1, serving("acme.net"), dagda::heads::RegisterExpect::settling(tokens));
+  ASSERT_TRUE(refused);
+  EXPECT_TRUE(refused->conflict);
+  EXPECT_EQ(records(1), 2u);
 }
 
 // The admin API's writes, asked of the intake on the first node.
