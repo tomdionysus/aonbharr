@@ -175,7 +175,11 @@ real member was driven over plain loopback with the console's shape by
    develop yet and it will say when. While a member cannot read keep-both, a
    space opens and its first commit is answered
    `RegisterEvidence::form_not_read`: a tenant write must take that as not
-   made, and the tenants' space is founded once every member runs 0.9.0.
+   made, and the tenants' space is founded once every member runs 0.9.0. Its
+   contract is read on `feature/keep-both` (`833c0e0c2`, 2026-12-24), and what
+   changes here is in the namespace note, "Two records for one tenant": tests
+   first, on a branch off `feature/register-majority`, compiled once a prefix
+   with keep-both exists.
 4. HAProxy 3.0.11 in front of one real member: done on neptune (2026-12-24,
    `COMPLETED.md`), as wanted but for D15 below. It ran the admin kit's build,
    not the one to be installed.
@@ -298,9 +302,10 @@ goes to the coordinator, then to Tom.
 about 29 head spaces, by Dannan's cap of 64 adverts. We open one paths space a
 tenant and one for the tenants' records, so a cluster holds under 30 tenants,
 where nginx has no such bound: a defect by the capability principle, mended
-below us. Dagda's 0.9.0 refuses at open what would pass it; the aggregate
-advert that lifts it is the coordinator's to place with Tom. The console alone
-is one tenant, so its install does not wait.
+below us. On Dagda's 0.9.0 a space past the bound opens, commits and converges
+by notice, and says so in `SpaceOpened::adverts_refused`, which we must log.
+The aggregate advert that lifts the bound is the coordinator's to place with
+Tom. The console alone is one tenant, so its install does not wait.
 
 Next, in order:
 
@@ -505,8 +510,9 @@ member is with the coordinator.
     header must not be undone in silence. An administrator settles it, and
     that step is ours to build. Proposed: a retired record beats any other;
     otherwise a value is served, each node warns, and the operator's next
-    change settles it, naming every token; the witness compares whole entries,
-    and `create`, `replace` and `judge` in the intake learn `settling`.
+    change settles it, naming every token; the witness compares whole entries.
+    The design, not built, is the namespace note's "Two records for one
+    tenant".
 - **The cluster port is forwarded at every site** (Tom, 2026-12-24), not at
   one: a member that restarts can then join through any other, so no site is
   special. The forwards are Tom's to make; UPnP stays off.
