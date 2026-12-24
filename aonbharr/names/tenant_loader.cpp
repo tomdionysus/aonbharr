@@ -112,10 +112,12 @@ struct TenantLoader::Core : std::enable_shared_from_this<Core> {
     return stopped;
   }
 
+  // An attempt after a failure still says that failure, until it succeeds or fails anew.
   void set_state(LoaderPhase phase, std::string why = {}) {
     LoaderState next{phase, retry.consecutive_failures(), std::move(why)};
     {
       dannan::contract::Lock lock(mutex);
+      if (next.failures > 0 && next.why.empty()) next.why = state_now.why;
       if (stopped || state_now == next) return;
       state_now = next;
     }

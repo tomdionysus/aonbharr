@@ -116,7 +116,8 @@ class Administering : public HttpServing {
                          AdminOptions admin_options = {})
       : HttpServing(std::move(given), 1, options) {
     api = std::make_unique<AdminApi>(
-        *cluster.names, [this] { return current; }, intake.request(), admin_options, dannan::status::ScopedLogger(log, "aonbharr.admin"));
+        *cluster.names, [this] { return current; }, [this] { return not_loaded; }, intake.request(), admin_options,
+        dannan::status::ScopedLogger(log, "aonbharr.admin"));
     dannan::admin::ApiOptions common;
     common.service = "aonbharr";
     common.version = aonbharr::version;
@@ -162,6 +163,7 @@ class Administering : public HttpServing {
   GrantingVerifier verifier;
   dannan::test::SteppedWall wall;
   FakeIntake intake;
+  std::string not_loaded = "the tenants are not loaded yet: node-3 has not answered";
   dannan::admin::Readiness ready;
   const dannan::admin::ListSpec<dannan::admin::ClusterMember> members_spec = dannan::admin::cluster_spec();
   dannan::admin::VectorSource<dannan::admin::ClusterMember> members{
@@ -822,6 +824,9 @@ TEST(ServeAdminApi, TheTenantsNeedTheReadScopeAndWaitForTheirLoad) {
     const auto early = serving.ask_as(target);
     expect_error(early, 503, "busy", target);
     EXPECT_EQ(field(early, Field::retry_after), "1");
+    // Why, so that an administrator knows which node to bring back; and only to one.
+    EXPECT_EQ(text_at(object_of(early).at("error").as_object(), "message"), serving.not_loaded) << target;
+    for (const auto& fields : {std::string(), nobody}) EXPECT_EQ(serving.ask_as(target, fields).body().find("node-3"), std::string::npos) << target;
   }
 }
 

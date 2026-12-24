@@ -251,11 +251,12 @@ json::object admin_schemas() { return admin_document().at("components").at("sche
 // The namespace is called with the lock held, so that it is not called once stop() has returned; the
 // call waits on nothing.
 struct AdminApi::Core : std::enable_shared_from_this<Core> {
-  Core(names::Namespace& namespace_, CurrentTenants current, RequestWrite writing, AdminOptions given, dannan::status::ScopedLogger logger)
-      : names(namespace_), tenants(std::move(current)), write(std::move(writing)), options(given), log(std::move(logger)) {}
+  Core(names::Namespace& namespace_, CurrentTenants current, NotLoaded why, RequestWrite writing, AdminOptions given, dannan::status::ScopedLogger logger)
+      : names(namespace_), tenants(std::move(current)), not_loaded(std::move(why)), write(std::move(writing)), options(given), log(std::move(logger)) {}
 
   names::Namespace& names;
   const CurrentTenants tenants;
+  const NotLoaded not_loaded;
   const RequestWrite write;
   const AdminOptions options;
   const dannan::status::ScopedLogger log;
@@ -286,11 +287,15 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
   // The tenants in force, or none when the call has been answered.
   std::shared_ptr<const names::Tenants> in_force(Call& call) {
     std::shared_ptr<const names::Tenants> all;
-    if (!unless_stopped([&] { all = tenants(); })) {
+    std::string why;
+    if (!unless_stopped([&] {
+          all = tenants();
+          if (!all) why = not_loaded();
+        })) {
       refuse_for_now(call, Code::busy(), "the server is stopping");
       return nullptr;
     }
-    if (!all) refuse_for_now(call, Code::busy(), "the server is starting");
+    if (!all) refuse_for_now(call, Code::busy(), why);
     return all;
   }
 
@@ -507,8 +512,9 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
   }
 };
 
-AdminApi::AdminApi(names::Namespace& names, CurrentTenants tenants, RequestWrite write, AdminOptions options, dannan::status::ScopedLogger log)
-    : _core(std::make_shared<Core>(names, std::move(tenants), std::move(write), options, std::move(log))) {}
+AdminApi::AdminApi(names::Namespace& names, CurrentTenants tenants, NotLoaded not_loaded, RequestWrite write, AdminOptions options,
+                   dannan::status::ScopedLogger log)
+    : _core(std::make_shared<Core>(names, std::move(tenants), std::move(not_loaded), std::move(write), options, std::move(log))) {}
 
 AdminApi::~AdminApi() { stop(); }
 
