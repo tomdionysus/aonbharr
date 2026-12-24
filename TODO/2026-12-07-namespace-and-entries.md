@@ -725,8 +725,8 @@ applied; a change's age in the log.
 
 ## Two records for one tenant
 
-Proposed 2026-12-24, not built; for Dagda 0.9.0, read on its
-`feature/keep-both` and not yet compiled against. Tom's rule is that the
+Proposed 2026-12-24, for Dagda 0.9.0, read on its `feature/keep-both`. The
+tenants' half is written on our `feature/keep-both`, and not yet compiled. Tom's rule is that the
 tenants' space keeps both of two records written on the two sides of a split,
 and that an administrator settles them.
 
@@ -770,14 +770,21 @@ tenant's record, which has none. The proofs still hold it on real members.
   already still settles.
 - The base is the served record as above, so a settle never brings back a
   withdrawn key.
-- A retired record is settled as retired. No change makes it a tenant again.
-- Two records with no hosts and no key in common would settle to the shape of a
-  retired one. Such a settle is refused unless the change names a host.
+- A tenant any of whose records is retired never becomes live again, by a settle
+  or by a change of a single retired record. The second is new: `set-tenant`
+  could give a retired tenant hosts before.
+- Two live records with no hosts and no key in common would settle to the shape
+  of a retired one. Such a settle is refused unless the change names a host.
+- Both are one pure check on the entry and the wanted record
+  (`why_not_written`, `names/tenant_entry.h`), asked before anything is written.
 
 **What a commit's evidence means.** `form_not_read`, and `refused`, are not
 made: the file stays and is retried. `short_of_majority` stands on this node
-and may yet reach the others: it is unknown, with `held`, `needed` and
-`members` for the caller, and so are `may_land` and `stopped`.
+and may yet reach the others: the members are asked again, and if they do not
+all hold it the outcome is unknown, with `held`, `needed` and `members` for the
+caller. `may_land` and `stopped` are unknown at once, so that one round never
+writes twice. A removal beside a record is no entry: the loader and the witness
+refuse it by name.
 
 **Proofs**, each a test first: two records made on the two sides of a split are
 both held after the heal; a retired one wins in either order; a key withdrawn
