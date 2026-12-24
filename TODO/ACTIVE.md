@@ -627,10 +627,12 @@ serves a file it does not hold. The gaps:
   line.
 - B: no test has a node join a running cluster or be retired from one: a
   trial on real members, in the coordinator's sequence.
-- C: path entries and tenant records are whole on every node, so a node adds
-  no room for paths: register spaces on replica sets, in Dagda, on Dannan's
-  placement and transfer (0.17.0); then our lookups, listings and counts go to
-  a holder.
+- C: path entries are whole on every node and grow with content, so a node
+  adds no room for paths: register spaces on replica sets, in Dagda, on
+  Dannan's placement and transfer (0.17.0); then our lookups, listings and
+  counts go to a holder. Tenant records are whole on every node too, and that
+  is no gap: they are small settings that every node reads. Tom, relayed the
+  same day: "there are valid cases for full replication."
 - Smaller: `storage.data.replicas` is each node's own setting; every node needs
   a DATA directory; a fetched file is held whole in memory (G2) and not kept.
 
