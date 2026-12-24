@@ -766,6 +766,8 @@ once they have converged, a register's dot and `adopted` included.
 - The base is the served record as above, so a settle never brings back a
   withdrawn key.
 - A retired record is settled as retired. No change makes it a tenant again.
+- Two records with no hosts and no key in common would settle to the shape of a
+  retired one. Such a settle is refused unless the change names a host.
 
 **What a commit's evidence means.** `form_not_read`, and `refused`, are not
 made: the file stays and is retried. `short_of_majority` stands on this node
