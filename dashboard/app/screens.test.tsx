@@ -26,7 +26,7 @@ afterEach(cleanup);
 // No test steps time, so no request is given up.
 const never = { after: () => () => {} };
 
-const fresh = () => new StandIn({ tokens: { admin: [read_scope, admin_scope], reader: [read_scope] }, uptime: () => 42, document });
+const fresh = () => new StandIn({ tokens: { admin: [read_scope, admin_scope], admin_alone: [admin_scope], reader: [read_scope] }, uptime: () => 42, document });
 
 function dashboard(standin: StandIn, at: string, token = "admin") {
 	const api = new AonbharrApi(standin_fetch(standin), never, "", async () => token);
@@ -48,6 +48,17 @@ describe("The Overview", () => {
 		expect((await screen.findByText("listeners")).closest("li")!.textContent).toContain("not serving yet");
 		for (const id of ["n2", "n3"]) expect(await screen.findByText(id)).toBeTruthy();
 		expect((await row("192.0.2.3:7400")).textContent).toContain("down");
+	});
+});
+
+// The contract's "Scopes": aonbharr:admin includes aonbharr:read.
+describe("The sections", () => {
+	it("are all there for a reader, and for one who holds aonbharr:admin alone", async () => {
+		for (const token of ["reader", "admin_alone"]) {
+			dashboard(fresh(), "/", token);
+			for (const name of ["Overview", "Tenants"]) expect(await screen.findByRole("link", { name }), token).toBeTruthy();
+			cleanup();
+		}
 	});
 });
 

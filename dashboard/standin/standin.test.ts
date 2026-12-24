@@ -133,15 +133,13 @@ describe("Credentials and scopes", () => {
 		expect(malformed.status).toBe(401);
 	});
 
-	it("needs aonbharr:read to read, whoami included, whatever other services' scopes it holds", () => {
+	it("needs aonbharr:read to read, whoami included, or aonbharr:admin, which includes it, and no other service's scope", () => {
 		const standin = fresh();
 		for (const url of reads) {
-			expect(call(standin, "GET", url, { token: "reader" }).status, url).toBe(200);
-			for (const token of ["other", "changer"]) {
-				const called = call(standin, "GET", url, { token });
-				expect(called.status, url).toBe(403);
-				expect(code(called)).toBe("forbidden");
-			}
+			for (const token of ["reader", "changer"]) expect(call(standin, "GET", url, { token }).status, url).toBe(200);
+			const called = call(standin, "GET", url, { token: "other" });
+			expect(called.status, url).toBe(403);
+			expect(code(called)).toBe("forbidden");
 		}
 	});
 
