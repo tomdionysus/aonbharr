@@ -180,8 +180,12 @@ real member was driven over plain loopback with the console's shape by
    changes here is in the namespace note, "Two records for one tenant": tests
    first, on `feature/keep-both` off `feature/register-majority` (its worktree
    is `build/keep-both-tree`), compiled once a prefix with keep-both exists.
-   The tenants' half is written there, uncompiled and unpushed; next are the
-   paths' commits and DELETE on `held` and `needed`, then the note's proofs.
+   Written and pushed there (`e600b2a`), and never compiled: the tenants on two
+   records, the counts a short put or DELETE logs, and most of the note's
+   proofs. Owed: a case each for members that hold different registers and for
+   `form_not_read` keeping the file; then the first compile and the suite. A
+   refused path commit is still tried again, as the store refuses one whose
+   object it does not find, and the retry writes the object first.
    Written there, not compiled: the record served out of several
    (`standing_tenant`) and the holding's format 4 with an entry's digest. Next
    there: the two spaces' options, the witness, the change's format 4, the
