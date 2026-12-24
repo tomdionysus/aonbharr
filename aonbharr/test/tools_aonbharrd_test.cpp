@@ -13,20 +13,30 @@
 // `aonbharrd add-tenant` (the namespace note, "The first tenants") leaves a tenant's record in the
 // node's state and prints its upload key once, only as the user the state belongs to; `aonbharrd
 // set-tenant` ("A single-page app", "Changing a tenant") leaves a change there, and says so and no
-// more.
+// more. The daemon starts on the example configuration the package installs, given only what that
+// file leaves to the operator, answers /health, and stops with exit 0 on SIGTERM, as the unit stops it.
 
+#include <arpa/inet.h>
+#include <fcntl.h>
 #include <gtest/gtest.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <spawn.h>
+#include <sys/socket.h>
+#include <sys/time.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 #include <array>
 #include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -39,10 +49,10 @@
 
 namespace {
 
-// Runs the daemon with `arguments` and no AONBHARR_* variable (the build nodes have no
-// /etc/aonbharr): its exit code and what it printed, both streams.
-std::pair<int, std::string> run(const std::string& arguments) {
-  const std::string command = "env -i " AONBHARRD_BINARY " " + arguments + " 2>&1";
+// Runs the daemon with `arguments`, which may end in a redirection, and no AONBHARR_* variable (the
+// build nodes have no /etc/aonbharr): its exit code and what it printed to stdout.
+std::pair<int, std::string> run_apart(const std::string& arguments) {
+  const std::string command = "env -i " AONBHARRD_BINARY " " + arguments;
   FILE* pipe = popen(command.c_str(), "r");
   if (pipe == nullptr) return {-1, "popen failed"};
   std::string printed;
@@ -51,6 +61,9 @@ std::pair<int, std::string> run(const std::string& arguments) {
   const int status = pclose(pipe);
   return {WIFEXITED(status) ? WEXITSTATUS(status) : -1, printed};
 }
+
+// The same, both streams.
+std::pair<int, std::string> run(const std::string& arguments) { return run_apart(arguments + " 2>&1"); }
 
 }  // namespace
 
@@ -221,4 +234,167 @@ TEST(Aonbharrd, SetTenantRefusesWhatAddTenantDoes) {
   const auto [code, printed] = run("set-tenant --cluster-state " + other + " --tenant-id acme --tenant-fallback /index.html");
   EXPECT_EQ(code, 1) << printed;
   EXPECT_FALSE(std::filesystem::exists(std::filesystem::path(other) / "tenants.d"));
+}
+
+namespace {
+
+// The daemon left running, both its streams read here. Every wait is bounded, and one still running
+// when this goes is killed.
+class RunningDaemon {
+ public:
+  RunningDaemon(std::vector<std::string> arguments, std::vector<std::string> environment) {
+    arguments.insert(arguments.begin(), AONBHARRD_BINARY);
+    std::array<int, 2> ends{};
+    if (::pipe2(ends.data(), O_CLOEXEC) != 0) return;
+    posix_spawn_file_actions_t actions;
+    posix_spawn_file_actions_init(&actions);
+    posix_spawn_file_actions_adddup2(&actions, ends[1], STDOUT_FILENO);
+    posix_spawn_file_actions_adddup2(&actions, ends[1], STDERR_FILENO);
+    if (::posix_spawn(&_pid, AONBHARRD_BINARY, &actions, nullptr, pointers(arguments).data(), pointers(environment).data()) != 0) _pid = -1;
+    posix_spawn_file_actions_destroy(&actions);
+    ::close(ends[1]);
+    _output = ends[0];
+  }
+  ~RunningDaemon() {
+    if (_pid > 0) {
+      ::kill(_pid, SIGKILL);
+      ::waitpid(_pid, nullptr, 0);
+    }
+    if (_output >= 0) ::close(_output);
+  }
+  RunningDaemon(const RunningDaemon&) = delete;
+  RunningDaemon& operator=(const RunningDaemon&) = delete;
+
+  // Reads until a whole line holds `text`, and gives that line; empty when the output ends or
+  // the wait does first.
+  std::string line_with(std::string_view text) {
+    do {
+      const auto at = _printed.find(text);
+      const auto end = at == std::string::npos ? at : _printed.find('\n', at);
+      if (end != std::string::npos) return _printed.substr(at, end - at);
+    } while (read_more());
+    return {};
+  }
+
+  // Sends SIGTERM and reads to the end of the output: the exit code, or -1 for any other end.
+  int stop() {
+    if (_pid <= 0) return -1;
+    ::kill(_pid, SIGTERM);
+    while (read_more()) {
+    }
+    if (!_ended) return -1;
+    int status = 0;
+    ::waitpid(_pid, &status, 0);
+    _pid = -1;
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+  }
+
+  const std::string& printed() const { return _printed; }
+
+ private:
+  static constexpr int wait_ms = 60000;
+
+  static std::vector<char*> pointers(std::vector<std::string>& texts) {
+    std::vector<char*> out;
+    for (auto& text : texts) out.push_back(text.data());
+    out.push_back(nullptr);
+    return out;
+  }
+
+  bool read_more() {
+    pollfd waited{_output, POLLIN, 0};
+    if (::poll(&waited, 1, wait_ms) <= 0) return false;
+    std::array<char, 4096> buffer{};
+    const auto got = ::read(_output, buffer.data(), buffer.size());
+    _ended = got <= 0;
+    if (!_ended) _printed.append(buffer.data(), static_cast<std::size_t>(got));
+    return !_ended;
+  }
+
+  pid_t _pid = -1;
+  int _output = -1;
+  bool _ended = false;
+  std::string _printed;
+};
+
+// The status line of a GET of `path` from a loopback port over plain HTTP, empty for no answer.
+std::string status_line(int port, const std::string& path) {
+  const int connection = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  if (connection < 0) return {};
+  const timeval bound{10, 0};
+  ::setsockopt(connection, SOL_SOCKET, SO_RCVTIMEO, &bound, sizeof bound);
+  sockaddr_in to{};
+  to.sin_family = AF_INET;
+  to.sin_port = htons(static_cast<uint16_t>(port));
+  to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  std::string answer;
+  const std::string request = "GET " + path + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+  if (::connect(connection, reinterpret_cast<const sockaddr*>(&to), sizeof to) == 0 &&
+      ::send(connection, request.data(), request.size(), MSG_NOSIGNAL) == static_cast<ssize_t>(request.size())) {
+    std::array<char, 1024> buffer{};
+    for (ssize_t got = 0; answer.find("\r\n") == std::string::npos && (got = ::recv(connection, buffer.data(), buffer.size(), 0)) > 0;)
+      answer.append(buffer.data(), static_cast<std::size_t>(got));
+  }
+  ::close(connection);
+  return answer.substr(0, answer.find("\r\n"));
+}
+
+}  // namespace
+
+// The whole composition root, on the file an operator is given. Beside it is only what the file leaves
+// to them: the bound on the store, and this machine's paths and ports in place of the system's.
+TEST(Aonbharrd, StartsOnTheShippedConfigurationAnswersHealthAndStopsCleanly) {
+  const dannan::test::TempDir home;
+  const auto at = [&home](const char* name) { return (home.path() / name).string(); };
+  using std::filesystem::perms;
+  for (const char* name : {"state", "data", "credentials"}) {
+    std::filesystem::create_directory(home.path() / name);
+    std::filesystem::permissions(home.path() / name, perms::owner_all);
+  }
+  std::ofstream(at("cluster.key")) << "a test's cluster";
+  std::filesystem::permissions(at("cluster.key"), perms::owner_read | perms::owner_write);
+
+  const std::vector<std::string> given = {"--config",
+                                          AONBHARR_EXAMPLE_CONFIG,
+                                          "--cluster-state",
+                                          at("state"),
+                                          "--cluster-key",
+                                          at("cluster.key"),
+                                          "--cluster-listen-address",
+                                          "127.0.0.1",
+                                          "--storage-data-path",
+                                          at("data"),
+                                          "--storage-data-limit",
+                                          "1000000000",
+                                          "--https-listen-port",
+                                          "0",
+                                          "--operations-listen-port",
+                                          "0"};
+
+  // As the README's steps for the service: the custody made once the configuration and the key are in
+  // place, its root printed once, alone on stdout, and kept as the credential the file names, where
+  // systemd would leave it.
+  std::string init = "--init-custody";
+  for (const auto& each : given) init += " " + each;
+  const auto [made, root] = run_apart(init);
+  ASSERT_EQ(made, 0);
+  std::ofstream(at("credentials") + "/aonbharr-custody") << root;
+
+  RunningDaemon daemon(given, {"CREDENTIALS_DIRECTORY=" + at("credentials")});
+  const auto up = daemon.line_with(" is up: files on port ");
+  ASSERT_NE(up, "") << daemon.printed();
+  const std::string_view before = "operations on port ";
+  const auto port = up.find(before);
+  ASSERT_NE(port, std::string::npos) << up;
+  // The listeners open before the store is writable, and /health is 503 until it is. Another process's
+  // state has no event to wait on here, so it is asked again, as a proxy's check asks, to a deadline.
+  const int operations = std::stoi(up.substr(port + before.size()));
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+  std::string health = status_line(operations, "/health");
+  while (health == "HTTP/1.1 503 Service Unavailable" && std::chrono::steady_clock::now() < deadline) {
+    ::poll(nullptr, 0, 50);
+    health = status_line(operations, "/health");
+  }
+  EXPECT_EQ(health, "HTTP/1.1 200 OK") << daemon.printed();
+  EXPECT_EQ(daemon.stop(), 0) << daemon.printed();
 }
