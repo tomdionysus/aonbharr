@@ -117,14 +117,11 @@ the install:
   needs 2 of 3 or 3 of 4, and either cluster takes writes with one member away
   and not with two; with 4 copies an upload's bytes need 3 of 4 too. A node
   still serves every file it holds, whoever is away;
-- decide again whether a tenant's add or change needs every member (the
-  coordinator, 2026-12-23: any node may vanish, so it must not; the decision of
-  2026-12-11 was for the trial). Majority commits remove its first reason, that
-  a commit ended on its writer alone. The second stands: Dagda checks a
-  condition on the writer's view only (`RegisterExpect`). Keeping tenants'
-  records under Dannan's Agreement is a design question the coordinator put
-  on hold until Dagda's design for writes kept apart is settled: not
-  started. Never got round by a stand-down;
+- tenant changes keep the every-member rule for the live install (Decisions);
+  on the 0.10.0 line, once Dagda's register majority counts the agreed
+  members, they move to a majority of them, which reworks the intake and the
+  witness. Keeping tenants' records under Dannan's Agreement is a design
+  question the coordinator put on hold: not started;
 - the install plan's rules: read-only checks first; one node at a time; an armed way back; a
   board note before each; no reboot; nothing that restarts Mimir; Lugh's
   package left alone; packages by name and version, simulated first; the four
@@ -580,7 +577,10 @@ routes is packaged or deployed before the kit.
   reading, run once, never by repeated runs or many seeds. An order that cannot
   be forced is a missing seam, and the seam is the work.
 - **A change needs every member and a lease** (the coordinator, 2026-12-11,
-  for the trial; decided again before the console is live). `caught_up` alone
+  for the trial; decided again on 2026-12-24, and kept for the live install:
+  a member cut off with an old add could bring back a retired tenant, and Dagda
+  checks a condition on the writer's view alone. With a member away only
+  tenant changes are refused, not files or uploads). `caught_up` alone
   compares nobody once the roster has dropped the peers, a register's
   condition is checked on this node's view only, and a register commit ends
   when the writer alone holds it. So a change is made under a Dagda lease,
