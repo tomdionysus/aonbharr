@@ -17,14 +17,12 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 
 Uploads write content at the tenant's durability, `durable` by default and
 never below `replicated`, and go on to the path's commit when Dagda answers
-`met`; the majority of the set is added to that, below.
+`met` and a majority of the set the evidence names holds it.
 
-**Now, on `feature/listeners`.** It builds only against the dev prefix
-`/home/tom/aonbharr/build-dev/prefix/usr` on jupiter and saturn (Dannan
-0.15.0, Dagda develop `37e5d90f`, the version Aonbharr's pin names), in
-`/home/tom/aonbharr/aonbharr/build-dev/release`; the suite there is 399 of
-399. The admin API answers on the operations listener with a check that
-resolves no credential: everyone gets 401 until Dannan 0.16.0's admin kit
+`feature/listeners` builds against `build-dev/prefix/usr` on jupiter and
+saturn (suite 399 of 399); leave that prefix for it. The admin API answers on
+the operations listener with a check that resolves no credential: everyone
+gets 401 until Dannan 0.16.0's admin kit
 ([`2026-12-14-admin-api.md`](2026-12-14-admin-api.md)).
 
 **While a release is waited for** (Tom's yes, relayed by the coordinator,
@@ -39,71 +37,26 @@ the majority run in hand first, since both of the next stand on it; then the
 plugin's real API, on Dannan 0.16.0's admin kit, and serving the console;
 then everything else that is not on the critical path.
 
-**In hand: majority registers, on `feature/register-majority`** (off
-`feature/listeners`, not pushed). The code, its tests, the public text and the
-design note are committed; the suite is 408 of 410 green:
-`names::register_options()` (`names/adopt.h`) at all four opens, `settle`
-writing a put's own record again, eleven new cases (the upload's and the
-admin API's below among them) and one changed
-(`APutMadeAgainFindsItsOwnRecordAndConfirmsIt`, which had required that a put
-made again write nothing). DELETE needed no change: it always commits.
+**Majority registers, on `feature/register-majority`** (off
+`feature/listeners`): done and committed, not pushed. 408 of 410 on Dagda
+develop `cbe0fbf78` and Dannan 0.15.0 (`COMPLETED.md`), built on jupiter in
+`build-majority/release` from `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr`,
+which is on all four; Lir, Lugh, Louhi and the coordinator are told before it
+changes. It reports 0.8.6, so `AONBHARR_DAGDA_VERSION` stays.
 
-**Ruled** (Tom, 2026-12-24, through the coordinator; under Decisions): a
-write short of its copies stays a 503, so the four cut-off cases in
-`names_namespace_test.cpp` stand as written; and what an upload is
-acknowledged on changes: `Uploads::was_written` now also asks that the copies
-acknowledged are a majority of the set the evidence names (`in_set`), never
-working the set out again. Its cases are
-`AnUploadToAMemberLongAloneIsA503AndMadeAgainAfterTheHealIsA201` (seen red
-first) and `AnUploadWithOneMemberOfThreeLongAwayIsA201OnTwoCopies`.
-P3.3's new text is agreed with the coordinator and lands with the code that
-keeps it, once green, in the specification and the public docs together:
+- Two cases stay red, never weakened, until 0.9.0 counts the agreed members
+  and not those active now:
+  `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` and the last line of
+  `AMemberRestartedAloneReadsWhatItHoldsAndCommitsNothing`. P3.3 and the
+  public text say so in a sentence, to be taken out then.
+- The push waits on the coordinator's answer about those two, or on 0.9.0;
+  the held-word scan first. No merge into `develop` before Dagda's tag.
 
-> In a cluster that keeps two or more copies of each file, an upload
-> acknowledged at `replicated` or `durable` survives the loss of any one node
-> holding it: it is acknowledged only once a majority of the file's
-> replication set, members that are away counted, has it on disk. Short of
-> that the answer is 503, which leaves nothing a later read can see as the
-> file, and the upload is safe to make again. An upload cut off leaves no
-> entry and no spool after restart.
+In order, meanwhile: the `replication` setting, tests first (below); a real
+member driven over plain loopback; the install plan; the admin kit's branch.
 
-Beside it, one plain sentence until Dagda 0.9.0's register commits say how
-many disks hold them and of how many: a path's record, and so a DELETE, is
-not yet held to that majority. Dagda counts a register's majority over the
-nodes active now, so a member cut off for longer than `dead_after` commits
-alone. The finding may be named in our files (the coordinator, 2026-12-24).
-In order:
-
-1. done, 2026-12-24: our first build on Dagda develop `cbe0fbf78` and Dannan
-   0.15.0, on jupiter in `build-majority/release`, both libraries from
-   `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr` (`ldd`), 410 cases listed,
-   none run. That prefix is on all four; Lir, Lugh, Louhi and the coordinator
-   are told before it changes. It reports 0.8.6, so `AONBHARR_DAGDA_VERSION`
-   stays. The older prefix, `build-dev/prefix/usr`, stays for
-   `feature/listeners`;
-2. done, 2026-12-24: the thirteen cases, first before the code (2 green), then
-   with the fixtures mended and the upload's majority and the admin API's two
-   codes written: 11 green;
-3. two stay red, as expected and for nothing else than Dagda's count of active
-   nodes: `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` (its put and its
-   remove answer committed) and the last line of
-   `AMemberRestartedAloneReadsWhatItHoldsAndCommitsNothing`. They stay as
-   written until 0.9.0 counts the agreed members. The coordinator is told, and
-   asked whether the branch may be pushed with them red; without its word it
-   stays local;
-4. done, 2026-12-24: each new rule seen red by a deliberate break; the suite
-   once (404 of 410), four mended, once more (408); the DESTDIR install lays
-   out its four files (`COMPLETED.md`);
-5. the push to both remotes, once the coordinator answers for the two reds or
-   0.9.0 turns them green, after the held-word scan. No merge into `develop`
-   before Dagda's tag. Next in the meantime: the four tests of serving without
-   a majority reported to Tir Admin, then `replication` as a setting, then a
-   real member driven over plain loopback.
-
-**Owed to Tir Admin**, before the kit's API goes to it: a tenant's write not
-confirmed by its deadline answers 503 `timed_out`, and one made whose record
-cannot be read back 500 `internal`. Seen red, then written, green and
-committed; Tir Admin is told.
+**The admin API's error codes.** `timed_out` and `internal` are done and Tir
+Admin is told (2026-12-24).
 The shared table (`../tir-admin/docs/admin-api.md`, "Errors") has these
 (agreed 2026-12-24, on its develop at `c0675aa`):
 
@@ -131,16 +84,10 @@ the install:
 - one live node is at a remote site and may come and go: check read-only how it
   is reached (it was said to have no public IPv4; the coordinator corrected
   that on 2026-12-23);
-- prove what a node serves without a majority (Tir Admin asked, 2026-12-23;
-  told: by design, untested). Three and four members, files put up, a majority
-  away: GET answers with the same headers; then again after that node restarts
-  alone. Unknown: whether the `converged` read at start finishes with the peers
-  away. Tell Tir Admin the result before the install. Written, not
-  compiled: `AMemberCutOffFromItsPeersAnswersAsBefore` and
-  `AFileWhoseBytesNoMemberInReachHoldsIs503UntilOneIsBack`
-  (`serve_files_test.cpp`), `AMemberRestartedAloneReadsWhatItHoldsAndCommitsNothing`
-  (`names_namespace_test.cpp`) and `LoadsWhatItHoldsWhenRestartedAlone`
-  (`names_tenant_loader_test.cpp`);
+- what a node serves without a majority is proved in the simulated cluster of
+  three and told to Tir Admin (2026-12-24): it goes on serving what it holds,
+  cut off or restarted alone; a file no member in reach holds is 503. Not
+  tried with four members;
 - a setting for the copies kept of each file. Dagda keeps 3 by default
   (`DistributedStoreOptions::replication`, the host's to set; we pass none), so
   of four nodes each file is missing from one, which alone answers 503 for it.
@@ -159,8 +106,8 @@ the install:
   answers (2026-12-24, read, not run): in 0.9.0 a register's majority is of the
   agreed members, dead and stood-down ones counted until retired, so a write
   needs 2 of 3 or 3 of 4, and either cluster takes writes with one member away
-  and not with two; with 4 copies an upload's bytes need 3 of 4 too. What is
-  still served with more away waits for our four tests. "Three of four",
+  and not with two; with 4 copies an upload's bytes need 3 of 4 too. A node
+  still serves every file it holds, whoever is away. "Three of four",
   told to Tom, was withdrawn on 2026-12-23;
 - decide again whether a tenant's add or change needs every member (the
   coordinator, 2026-12-23: any node may vanish, so it must not; the decision of
