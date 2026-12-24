@@ -41,7 +41,7 @@ then everything else that is not on the critical path.
 
 **In hand: majority registers, on `feature/register-majority`** (off
 `feature/listeners`, not pushed). The code, its tests and the design note are
-in the working tree, compiled, run once (2 of 13 green) and not committed:
+in the working tree, run once before the mends below (2 of 13 green) and not committed:
 `names::register_options()` (`names/adopt.h`) at all four opens, `settle`
 writing a put's own record again, eleven new cases (the upload's and the
 admin API's below among them) and one changed
@@ -51,12 +51,11 @@ made again write nothing). DELETE needed no change: it always commits.
 **Ruled** (Tom, 2026-12-24, through the coordinator; under Decisions): a
 write short of its copies stays a 503, so the four cut-off cases in
 `names_namespace_test.cpp` stand as written; and what an upload is
-acknowledged on changes. Two cases for that are written in
-`serve_uploads_test.cpp` (`AnUploadToAMemberLongAloneIsA503AndMadeAgainAfterTheHealIsA201`,
-expected red until the change, and
-`AnUploadWithOneMemberOfThreeLongAwayIsA201OnTwoCopies`); the change itself,
-in `Uploads::was_written`, is not made until the first is seen red. It takes
-the set's size from the evidence (`in_set`), never working the set out again.
+acknowledged on changes: `Uploads::was_written` now also asks that the copies
+acknowledged are a majority of the set the evidence names (`in_set`), never
+working the set out again. Its cases are
+`AnUploadToAMemberLongAloneIsA503AndMadeAgainAfterTheHealIsA201` (seen red
+first) and `AnUploadWithOneMemberOfThreeLongAwayIsA201OnTwoCopies`.
 P3.3's new text is agreed with the coordinator and lands with the code that
 keeps it, once green, in the specification and the public docs together:
 
@@ -82,53 +81,30 @@ In order:
    are told before it changes. It reports 0.8.6, so `AONBHARR_DAGDA_VERSION`
    stays. The older prefix, `build-dev/prefix/usr`, stays for
    `feature/listeners`;
-2. done, 2026-12-24: the thirteen new or changed cases once, before any code
-   changed (`build/scratch/new-cases.txt`): 2 green, 11 red. No claim is held.
-   - Red as expected: the lone member's upload (201 on one copy) and both
-     admin code cases. The code for them may now be written.
-   - Not explained, seven, so not to be called Dagda's or ours yet. (a) Cases
-     where only node 0 opens the space
-     (`AWriteIsCommittedWithOneOfThreeMembersAway`,
-     `AMemberRestartedAlone...`, both `ServeFiles` cases, the upload with one
-     away): "held by 1 of the 2 nodes a majority of 3 needs". Suspected, not
-     proved: a peer that never opened the space cannot hold its head, so the
-     fixtures must open the tenant's space on every node, as every member's
-     loader does. The uploads' second try after the heal is likely the same.
-     (b) The three cut-off cases open it on node 1 too: puts commit there, but
-     node 1's register read answers "no head of this space is decoded here
-     yet" for 30 s (`dagda/context.cpp`, "no head of this space"). Unknown why:
-     read how a node comes to decode a head it holds. (c) In the first of
-     them the put made again, still cut off, answered committed: suspected
-     Dagda's count of active nodes after `dead_after`, not checked.
-   - `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` stopped at (b),
-     before its real question; nothing is to be told of it yet;
-   - The fixture's `held_by` writes a failure each time `until` asks, so the
-     log grew to 212 MB: make it answer without `EXPECT` while waiting.
-3. prove (a), (b), (c) in Dagda's source at our commit, extracted to
-   `build/scratch/dagda-cbe/` (model: its test
-   `SimStore.AMajorityRegisterCommitOutlivesItsNodeAndOneCutOffSaysItStandsHereAlone`);
-   mend the fixtures, or report to Dagda and the coordinator if the fault is
-   its; then one core (check the claim is on the board before each step: two
-   of ours left it early, and the coordinator is told);
-4. the lone member's upload seen red, then `Uploads::was_written` changed;
-   red once each, by deliberate break: `majority` false (the cut-off cases),
-   then `settle` answering committed as before (the put's second try). Then
-   green, then the suite once (399 before, 410 with the eleven new cases).
-   The admin API's two codes go red in the same first build: their tests are
-   written (`EachOutcomeOfTheIntakeIsItsStatus`,
-   `AWriteMadeWhoseRecordCannotBeReadIsA500`), the code after;
-   `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` is expected red on
-   `cbe0fbf78`; its result goes to the coordinator;
+2. done, 2026-12-24: the thirteen cases once before the code, 2 green and 11
+   red (`COMPLETED.md`), each red explained; the fixtures mended, and the
+   upload's majority and the admin API's two codes written. None of that is
+   compiled yet;
+3. one core on jupiter (queued; check the claim is on the board before each
+   step, as two of ours left it early and the coordinator is told): sync, the
+   incremental build, the thirteen once. Expected red on `cbe0fbf78`, for
+   Dagda's count of active nodes and nothing else:
+   `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` and the last line of
+   `AMemberRestartedAloneReadsWhatItHoldsAndCommitsNothing`. They stay as
+   written until 0.9.0 counts the agreed members; any other red is new. The
+   first one's result goes to the coordinator, as promised;
+4. red once each, by deliberate break: `majority` false (the cut-off cases),
+   then `settle` answering committed as before (the put's second try); then
+   the suite once (399 before, 410 with the eleven new cases). With those two
+   red the branch is not green and is not pushed: say so to the coordinator;
 5. code and records committed apart, the held-word scan, the push to both
    remotes, the coordinator told. No merge into `develop` before Dagda's tag.
 
-**Owed to Tir Admin** (2026-12-24, found answering its question; read, not
-run): a tenant's write that is not confirmed by its deadline answers 503
-`unavailable` (`admin_api.cpp`, `Outcome::unknown`), which the shared table
-defines as "not made"; it must be `timed_out`. A write made whose record
-cannot be read back answers the same and must be 500 `internal`. Tests first,
-before the kit's API goes to it. Neither waits on
-anything. The shared table (`../tir-admin/docs/admin-api.md`, "Errors") has these
+**Owed to Tir Admin**, before the kit's API goes to it: a tenant's write not
+confirmed by its deadline answers 503 `timed_out`, and one made whose record
+cannot be read back 500 `internal`. Seen red, then written (`admin_api.cpp`),
+not yet run.
+The shared table (`../tir-admin/docs/admin-api.md`, "Errors") has these
 (agreed 2026-12-24, on its develop at `c0675aa`):
 
 - 503 `short_of_majority`: the change is kept by fewer members than it needs and may

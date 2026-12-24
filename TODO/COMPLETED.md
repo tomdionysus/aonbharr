@@ -16,8 +16,23 @@ majorities; and our proposal for each register space's rule, open with Tom.
 Dagda develop `cbe0fbf78` on Dannan 0.15.0 is built, library only, and on all
 four build machines. Ours was built against it on jupiter, 410 cases listed;
 the thirteen new or changed ran once: 2 green, 11 red, 3 of those as expected
-and the rest being explained. The suite has not run. The next steps are
-`ACTIVE.md`'s.
+and the other eight explained by reading Dagda's source at that commit:
+
+- a peer that has not opened a space takes none of its heads, and only node 0
+  opened it in five cases: the fixture's `serves()` now opens it on every
+  node, as each member's namespace does;
+- a head a peer took is decoded at a converged read or by maintenance, and
+  the simulated stores run without maintenance: the fixture's `holds()` makes
+  that read first, as Dagda's own test does, and takes no answer for neither;
+- a register's majority is counted over the nodes active now
+  (`Exchange::confirm`), and the simulated `dead_after` is 2 s against a put's
+  10 s, so a second put on a member cut off needed only itself. The two cases
+  about a put's own record keep the peers counted through the cut; the two
+  about a lasting cut are left red for Dagda 0.9.0.
+
+None was a fault not already known. The mends, `Uploads::was_written` and the
+admin API's two codes are written and not compiled. The suite has not run.
+The next steps are `ACTIVE.md`'s.
 
 ## 2026-12-23: the Tenants screen searches and sorts the whole list
 
