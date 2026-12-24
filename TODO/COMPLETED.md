@@ -2,6 +2,27 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-24: the admin API on Dannan's admin kit
+
+On `feature/admin-kit`, off `feature/register-majority`: the admin API, the
+console's module, the programs' tokens and the origins go through Dannan
+0.16.0's kit; the dashboard lets `aonbharr:admin` read.
+
+The suite once: 425 of 428, on saturn, release, GCC, `-j1`, Dannan develop
+`5ad4c7ea`, Dagda develop `c32134309`. The three red: the two that wait on
+Dagda 0.9.0, and `ServeAdminApi.TheAdminScopeAloneReads`, a 403 from that
+Dannan, mended in its `57a7fb25`. `tools/ci.sh check` clean, 119 sources; the
+dashboard's gate 32 of 32 (mars).
+
+The code was written before its cases were seen red, so each new case was run
+once against a deliberate break: 13 of 14 cases in C++ and both in the
+dashboard failed for their own break. `NodeAdminTokens` did not: the break took
+the setting's name off our message, and the kit's own names it. It is owed two
+better ones (`ACTIVE.md`). Not covered by a break: the IoC check's change.
+
+Not run: clang, the sanitizers, fuzz, coverage, the package, and the daemon
+itself on its new root.
+
 ## 2026-12-24: the copies kept of each file, and a member on plain loopback
 
 `storage.data.replicas`, on `feature/register-majority`: the members each

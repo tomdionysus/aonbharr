@@ -13,8 +13,7 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 0.15.0, Dagda 0.8.6, tir-admin-ui 0.1.7). The last handoff is at the top of
 `COMPLETED.md`. `develop` waits for the Dagda release that carries
 `RegisterOptions::majority` before the merge (Tom: "Wait for Dagda").
-`feature/listeners` is pushed to both remotes. One core on saturn is held
-for the admin kit's run below.
+`feature/listeners` is pushed to both remotes. No cluster claim is held.
 
 Uploads write content at the tenant's durability, `durable` by default and
 never below `replicated`, and go on to the path's commit when Dagda answers
@@ -63,17 +62,15 @@ real member was driven over plain loopback with the console's shape by
 
 1. The admin kit, on `feature/admin-kit` (2026-12-24, off
    `feature/register-majority`; the findings are below). In hand:
-   - all of the code is written and builds (release, GCC, 2026-12-24), the
-     tests and the daemon. The affected suites (saturn, once each): 137 of 143
-     at first, then 76 of 77 of the changed ones after the mends
-     (`ServeAdminApi`, `NodeAdmin*`, `NodeListeners`, `NodeSettings`, the IoC
-     check). The one red, `TheAdminScopeAloneReads`, waits for a build on a
-     Dannan past 57a7fb25. The code is not committed. `tools/ci.sh check` is
-     clean. Running on saturn: each new case red once against a deliberate
-     break (the broken copies are on the build node alone), then the real files
-     back and a rebuild. Next: the whole suite once; commit code and records
-     apart; tell Tir Admin and the coordinator. After a sync, touch every changed
-     file on the node: rsync keeps times, so ninja can miss one. The cases
+   - the code is committed (2026-12-24; the gate is in `COMPLETED.md`). The
+     suite is 425 of 428: the two that wait on Dagda 0.9.0, and
+     `TheAdminScopeAloneReads`, which waits for a build on a Dannan past
+     57a7fb25 (the second shared pair, `/root/dagda-0160b/`). Next:
+     `NodeAdminTokens` red against two breaks of its own
+     (`build/scratch/third.sh`; its first break broke nothing, as the kit
+     names the setting itself), with our doubled prefix taken off the message;
+     then the suite on the second pair. After a sync, touch every changed file
+     on the node: rsync keeps times, so ninja can miss one. The cases
      (`serve_admin_api_test.cpp` goes through `admin::Api` with a fake
      `Verifier`, none taken out, four new: a verifier that cannot say, the
      admin scope alone, CORS, a write's own wait), and `serve/admin_api.*` on
