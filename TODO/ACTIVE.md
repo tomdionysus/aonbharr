@@ -69,23 +69,18 @@ real member was driven over plain loopback with the console's shape by
      listeners' mend. The install plan's HAProxy part is held until the
      coordinator's round with Tom, as a file that lists every peer is a gap
      Tir Admin raised (2026-12-24); the trial on one member is done.
-     Next, in order, each through the claim queue on whichever build node has
-     a core:
-     1. D15's reset forced once with a held socket and its bytes captured, in
-        place of reruns; sent to Dannan as evidence, and its answer to the
-        coordinator (its ask, 2026-12-24);
-     2. the unit's first start. The coordinator's yes (2026-12-24), on a build
-        node only, never a live host: a board note first with the node, what is
-        added and the daemon-reloads; one core claimed; loopback and high
-        ports, read with `ss` first; the unit never enabled and no other unit
-        touched; a credential made for the trial alone; everything removed
-        after, the user included, and seen gone (`getent`, `systemctl status`,
-        `ls`); then a second note and the release;
-     3. four real members on loopback on one node, on the majority build
-        (`build-majority/release`), one stopped and then two, and the memory
-        under the site's upload, which gives the plan's `cluster.memory_bytes`.
-        Its script is `build/try-four.sh`; the unit's is `build/try-unit.sh`,
-        D15's `build/force-reset.sh` (git-ignored, not run yet);
+     Done on 2026-12-24 (`COMPLETED.md`): D15's capture, the unit's first
+     start, and four real members, in part. Next, through the claim queue on
+     any build node:
+     1. `build/try-four.sh` again, on the majority build, when the level below is
+        settled: an upload tried until it is taken with one member stopped, at
+        `durable` and at `replicated`, and the time each took. The last run ended
+        at its first check after both members came back, as the upload it looked
+        for had been refused; the site compared on all four after a return, the
+        memory at the end and the clean stops are still to be seen.
+     2. The memory so far, at `cluster.memory_bytes` 768 MiB: 76 MB at most at
+        rest, and 427 MB at most on the member that took 64 files, eight at
+        once, with four of 16 MB.
    - after a sync, touch every changed file on the node: rsync keeps times, so
      ninja can miss one;
    - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
@@ -575,6 +570,15 @@ member is with the coordinator.
   `replicated`. A path entry needs the same of its register's commit, which
   waits on what Dagda's answer reports, and a settle, which waits on Dagda's
   draft.
+- **Open, to the coordinator with our recommendation (2026-12-24):** the
+  default level. `durable` waits for every member of the file's set that the
+  store still counts as live, so with four copies on four nodes a stopped
+  node has every upload answered 503 until it is counted gone: seen at once
+  and 23 s after a clean stop, the first with three of four copies on
+  disk. `replicated` needs the majority alone, absent members
+  counted, which is what P3.3 promises. We recommend `replicated` as the
+  default and for the console's tenant; until it is answered the default
+  stays.
 - **The copies kept of each file are the operator's, `storage.data.replicas`,
   with no most of ours** (2026-12-24): 3 by default, Dagda's own number, at
   least 1. Dagda keeps no more than there are members, so a limit here would

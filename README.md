@@ -25,10 +25,10 @@ which holds the files, the namespace and Aonbharr's configuration alike.
 store, and serves, takes and deletes whole files of up to 16 MiB over HTTPS.
 Its listeners speak post-quantum TLS only, so `curl` with OpenSSL 3.5 can use
 them and **a browser cannot yet**. Ranges, conditional requests and larger
-files are not built. An upload refused early, such as one without its key, may
-show as a 502 behind a proxy such as HAProxy instead of its 401, and a client
-that connects directly may lose the answer: the connection is closed while the
-body still arrives. The upload is refused all the same. Progress is tracked in
+files are not built. An upload refused early, such as one without its key, has
+been seen as a 502 behind HAProxy instead of its 401, and a client that connects
+directly may lose the answer, as the connection is closed while the body still
+arrives. The upload is refused all the same. Progress is tracked in
 [`TODO/ACTIVE.md`](TODO/ACTIVE.md);
 the specification is [`TODO/2026-12-06-spec.md`](TODO/2026-12-06-spec.md).
 
