@@ -68,7 +68,8 @@ std::vector<admin::Token> admin_tokens(const config::Settings& settings) {
   try {
     return admin::tokens_from(settings.node("admin.tokens"));
   } catch (const std::invalid_argument& bad) {
-    throw config::ConfigError("admin.tokens cannot be used: " + std::string(bad.what()));
+    // The kit's message names the setting and the entry.
+    throw config::ConfigError(bad.what());
   }
 }
 
