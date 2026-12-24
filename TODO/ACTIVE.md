@@ -82,7 +82,7 @@ real member was driven over plain loopback with the console's shape by
      Done on 2026-12-24 (`COMPLETED.md`): D15's capture, the unit's first
      start, and four real members. Next, through the claim queue on
      any build node:
-     the end of `feature/keep-both`'s suite (item 3). The whole suite on
+     nothing until a tag. The whole suite on
      `feature/admin-kit` since the merge is run (2026-12-24, on mars): 432 of
      434, the two red waiting on Dagda 0.9.0. It runs again on the tagged pins.
    - after a sync, touch every changed file on the node: rsync keeps times, so
@@ -181,11 +181,10 @@ real member was driven over plain loopback with the console's shape by
    is `build/keep-both-tree`). It compiles since 2026-12-24, against Ath's
    private prefix `/home/tom/ath/next/prefix` (Dannan 0.15.0, Dagda
    `31dd64440`; on all four, read and never changed; Ath says before it
-   replaces it), in `/home/tom/aonbharr/keep-both-src` on mars. First suite:
-   438 of 440, and the two cases that wait on 0.9.0 are green there. The two
-   red were the tests' own reads of a space nobody has written to.
-   `AChangeOfNoTenantWritesNothing` is mended and green;
-   `TheFirstTenantWaitsForAMemberThatCannotReadTheForm` is being settled.
+   replaces it), in `/home/tom/aonbharr/keep-both-src` on mars. Whole
+   suite once: 438 of 440, the two cases that wait on 0.9.0 green there; the
+   two red were the tests' own reads and are mended, the intake's 53 cases
+   green (`COMPLETED.md`). The whole suite runs again on the tagged pins.
    A converged read of a space with no head is refused while a member cannot
    read the form: Dagda's fault to mend (its word, 2026-12-24), placed in 0.9.0
    by the coordinator. It will finish with no view only when every member of

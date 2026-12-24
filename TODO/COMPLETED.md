@@ -2,6 +2,23 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-24: keep-both compiles and runs, and the admin kit's suite
+
+- **`feature/keep-both`** (Dannan 0.15.0, Dagda develop `31dd64440`, Ath's
+  private prefix): first compile, eight type errors mended. The whole suite
+  once: 438 of 440. Both cases that wait on Dagda 0.9.0 are green there. The
+  two red were in the tests, which read a space nobody has written to:
+  `AChangeOfNoTenantWritesNothing` and
+  `TheFirstTenantWaitsForAMemberThatCannotReadTheForm`. The second also hung on
+  an order: the node made to say it cannot read the form still could, and
+  founded the space when it was asked first, shown by forcing that order. Now
+  neither node says it reads the form. The tenant intake's 53 cases once: all
+  green. The whole suite has not run since these mends.
+- **`feature/admin-kit`** after the merge of the replicated default: the whole
+  suite once, 432 of 434, the two red waiting on Dagda 0.9.0.
+- Handoff: both branches wait for Dagda's 0.9.0 tag, and the admin kit for
+  Dannan's 0.16.0 too. What to look at on the repin is in `ACTIVE.md`, item 3.
+
 ## 2026-12-24: `replicated` is the default, and four members to the end
 
 On `feature/register-majority` (Dannan 0.15.0, Dagda develop `cbe0fbf78`).
