@@ -183,13 +183,15 @@ ready (2026-12-23): `feature/dannan-0160` at `e4aaea8bd`, on Dannan
 `5ad4c7ea`, holding everything in `cbe0fbf78`, majority included. It
 compiles; its suite ran once, 1650 of 1655 with 3 skipped and 2 red: a version
 pin, mended, and one unexplained, a node cut off during a register commit that
-never reads the new head after the heal (green on Dannan 0.15.0). Dagda makes
-no prefix on Dannan develop until that is green, so nor do we. It merges
+never reads the new head after the heal (green on Dannan 0.15.0). On
+2026-12-24 Dagda installed a build of the branch at `c32134309`, saying two
+cases are green and the whole suite has not run on it. It merges
 into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
 
 - A Dannan-only prefix is on every Pi (the coordinator),
-  `/root/dagda-0160/prefix/usr`, read-only;
-  Dagda is built from the branch into a prefix of our own.
+  `/root/dagda-0160/prefix/usr`, and Dagda on it beside it,
+  `/root/dagda-0160/dagda-prefix/usr`, both read-only, so we build neither.
+  Dagda says before either changes.
 - What breaks in our code: `names/tenant_witness.h` numbers its question 1024,
   and 0.16.0 takes names, so it is registered as `aonbharr/<message>`. We pass
   Dagda no exchange numbers, so `NodeOptions::exchange.types` changes nothing.
