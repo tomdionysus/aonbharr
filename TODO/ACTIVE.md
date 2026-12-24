@@ -61,8 +61,11 @@ real member was driven over plain loopback with the console's shape by
 
 1. The admin kit, on `feature/admin-kit` (2026-12-24, off
    `feature/register-majority`; no code yet, the findings are below). First
-   the cases, seen red, then the code. A core on the cluster is waited for,
-   for the first build against the 0.16.0-develop pair.
+   the cases: `serve_admin_api_test.cpp`'s fixture goes through `admin::Api`
+   with a fake `Verifier`, new ones for what the kit adds, seen red. Then
+   `serve/admin_api.*`, the settings (`admin.tokens`, the CORS origins) and
+   the root. A core on the cluster is waited for, for the first build against
+   the 0.16.0-develop pair.
 2. The install plan: draft 1 went to the coordinator on 2026-12-24
    (`build/live/install-plan.md`, private) and waits for its reading. It needs
    the daemon's memory measured on a build node, the first start under the
@@ -181,20 +184,31 @@ into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
     `admin_core_error`, the fallback, the body's read and its bound; the
     cases' `GrantingCheck` becomes a fake `Verifier`, which posts its answer;
   - the kit adds `GET /api/v1/openapi.json` itself, made from the routes, so
-    ours cannot be added beside it. To settle: whether it can carry our
-    schemas; if not, that is asked of Dannan, and `openapi.json` stays the
-    text the dashboard and the cases are checked against;
+    ours cannot be added beside it, and it cannot carry our schemas, bodies
+    or parameters. Dannan agrees (2026-12-24, by reading) and is asking Tom:
+    it recommends optional JSON on `RouteOptions` and component schemas on
+    `ApiOptions`, in 0.16.0. It starts nothing before his answer and will
+    send it. No workaround here: `openapi.json` stays the text the dashboard
+    and the cases are checked against;
   - `Call::if_match` wants the version now current. Ours is compared by the
     intake with the record the members hold, so our reading of If-Match stays;
-  - a route needs its exact scope, so `aonbharr:admin` does not yet include
-    `aonbharr:read`: Dannan's to do, and a token holds both until then;
+  - `aonbharr:admin` passes every route of ours on Dannan's develop from
+    `57a7fb25` (2026-12-24); whoami still answers the scopes as granted. The
+    pair at `5ad4c7ea` is older and wants the exact scope, so the case for it
+    stays red there until the pair moves;
   - HEAD is added beside each GET; the kit answers 404 where there is no
     route, as we do; our 503s add their own Retry-After;
-  - still to read: `common.h` and `lists.h` (whoami, cluster, node, manifest,
-    paging) and what the root needs for the tokens.
+  - `Common` serves whoami, cluster, node, the manifest, `/health` and
+    `/ready`. The operations server serves the last two today: to settle which
+    of them does;
+  - a list field holds one value and our tenants' `q` searches their hosts, an
+    array: the kit's lists take it only through a field joining the hosts,
+    or our own listing stays. The paths' listing stays ours;
+  - to ask of Dannan: a code for `internal` (500) and `short_of_majority`,
+    which the contract has and `Code` does not.
 - Two more changes to the contract (`../tir-admin/docs/admin-api.md`):
-  `aonbharr:admin` includes `aonbharr:read`, applied by the service (Dannan is
-  asked to do it in the kit), and `internal` (500) is in the error table.
+  `aonbharr:admin` includes `aonbharr:read`, applied by the service (done in
+  Dannan's kit, above), and `internal` (500) is in the error table.
   Check our routes, `openapi.json` and the stand-in against both.
 - Then the dashboard's `PathItem.version`; then capacity and the classical
   certificate settings (`a3922312` is in `5ad4c7ea`).
