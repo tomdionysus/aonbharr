@@ -98,8 +98,9 @@ run): a tenant's write that is not confirmed by its deadline answers 503
 `unavailable` (`admin_api.cpp`, `Outcome::unknown`), which the shared table
 defines as "not made"; it must be `timed_out`. A write made whose record
 cannot be read back answers the same and must be 500 `internal`. Tests first,
-before the kit's API goes to it. The shared table (`../tir-admin/docs/admin-api.md`,
-"Errors", committed with its next gate) gains:
+before the kit's API goes to it. Neither waits on
+anything. Proposed by Tir Admin for the shared table and with the coordinator,
+not agreed yet, so nothing is built on it:
 
 - 503 `unsettled`: the change is kept by fewer members than it needs and may
   take effect. For us, a tenant's write known to be held, once Dagda 0.9.0
