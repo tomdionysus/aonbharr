@@ -616,6 +616,13 @@ member is with the coordinator.
   test runs go on. This replaces the standing word to merge, tag and push a
   passing patch or minor release.
 
+### Dannan 0.16.0 waits for its placement design (Tom, 2026-12-24, relayed)
+
+So the admin kit's merge, and the capacity that needs 0.16.0, come later than
+planned. `feature/admin-kit` goes on being built and tested against Dannan's
+develop, unmerged. The first install is not moved by it: it takes Dannan
+0.15.0, Dagda 0.9.0 and `feature/register-majority`.
+
 ### Any number of nodes, none special (Tom, 2026-12-24, relayed)
 
 "All projects that store data need to be: any number of nodes. nodes can come
