@@ -464,6 +464,12 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
 - The dashboard is a Tir Admin plugin that also runs standalone; the
   specification still names `@lugh/admin-ui`. L1 (`lugh-dev` 0.8.0,
   `PathGrants`) is Step 4's, with sign-in; the upload keys stay until then.
+  Lugh's develop (`04ec5b8`, unreleased, Lugh's word, 2026-12-24) grants
+  `aonbharr:read`, `aonbharr:admin` and `aonbharr:<area>.write` to an API
+  application registered with the scope prefix `aonbharr`; it refuses
+  `aonbharr:<area>.read`. `aonbharr:read` alone gives no path access. Before
+  that version `PathGrants::parse` reports the admin names as malformed, so
+  sign-in takes it or a later one.
 - Everything on GitHub is on the forge too; branches completely merged are
   removed from both after a check that their content is in `develop`.
   `github-pull/2` is on the forge only; the dependabot branch is kept.
