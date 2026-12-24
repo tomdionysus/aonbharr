@@ -53,5 +53,7 @@ target_link_libraries(aonbharr_tests PRIVATE aonbharr dannan::testing dagda::tes
 add_dependencies(aonbharr_tests aonbharrd)
 target_compile_definitions(aonbharr_tests PRIVATE AONBHARRD_BINARY="$<TARGET_FILE:aonbharrd>"
   AONBHARR_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+  # The example configuration the package installs, as configured (Linux alone).
+  AONBHARR_EXAMPLE_CONFIG="${PROJECT_BINARY_DIR}/packaging/config.yaml"
   # Dannan's and Dagda's fixtures make their directories here, inside the build tree.
   DANNAN_TEST_TEMP_ROOT="${CMAKE_CURRENT_BINARY_DIR}/tmp")
