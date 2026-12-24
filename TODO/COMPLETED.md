@@ -2,6 +2,27 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-24: `replicated` is the default, and four members to the end
+
+On `feature/register-majority` (Dannan 0.15.0, Dagda develop `cbe0fbf78`).
+
+- **The default level** is `replicated`; `durable` is a tenant's choice, by
+  `tenant.durability` too; an upload's answer says how many disks hold it
+  (`write.held`). The new cases were red on the old code (5) and green on the
+  new. The whole suite once: 414 of 416, the two red waiting on Dagda 0.9.0. The
+  dashboard gate once: 31 of 31.
+- **Four members**, `try-four.sh`, once to its end, at `cluster.memory_bytes`
+  768 MiB: 64 files, eight at once, in 7 s, all 201 and whole on all four; with
+  one stopped an upload was 201 in 0.05 s, held 3; with two away uploads were 503
+  and a DELETE was 200, which waits on 0.9.0's agreed members; with both back
+  every member served every file whole, the one written meanwhile too; all four
+  stopped with exit 0. Memory at most: 366 MB on the member that took the upload,
+  76 to 185 MB on the others.
+- **A member stopped cleanly holds up `durable` for 31 s**, which fits Dannan's
+  `dead_after` of 30 s. Sent to Dagda.
+- A try before it proved nothing: the script waited for a log line that Dagda
+  writes only when its state changes. It now counts the peers each has met.
+
 ## 2026-12-24: the unit's first start, D15's bytes, and four real members
 
 On neptune, one core, nice 19, with `feature/register-majority`'s build

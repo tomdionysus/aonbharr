@@ -17,13 +17,10 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 
 Uploads write content at the tenant's durability and go on to the path's
 commit when Dagda answers `met` and a majority of the set the evidence names
-holds it. In hand on `feature/register-majority`: the default moves from
-`durable` to `replicated` (Decisions). Its new cases were seen red
-on the old code (5) and are green on the new, 137 of 138 named; the one left
-used `replicated` as the value that is not the default, and it and the admin
-API's cases now use `durable`. Uncommitted in `build/majority-tree` until the
-suite has run once: the claim on jupiter went off the board at about 20:06Z,
-before its time, and a new wait is in the queue.
+holds it. The default level is `replicated` since 2026-12-24, on
+`feature/register-majority` (suite 414 of 416, the two red waiting on Dagda
+0.9.0), merged into `feature/admin-kit` and `feature/keep-both`; neither has
+been built since the merge.
 
 `feature/listeners` builds against `build-dev/prefix/usr` on jupiter and
 saturn (suite 399 of 399); leave that prefix for it. On that branch the
@@ -78,18 +75,11 @@ real member was driven over plain loopback with the console's shape by
      Done on 2026-12-24 (`COMPLETED.md`): D15's capture, the unit's first
      start, and four real members, in part. Next, through the claim queue on
      any build node:
-     1. the default level on `feature/register-majority`: its new cases seen
-        red and then green, the suite once, pushed, then merged into
-        `feature/admin-kit` and `feature/keep-both`;
-     2. `build/try-four.sh` again with that binary, to its last comparisons: an
-        upload taken at once with one of four stopped and the count its answer
-        carries; how long a stopped member stays counted as live, by a
-        `durable` tenant's upload tried until it is taken (the figure goes to
-        Dagda, the coordinator copied); the site compared on all four after a
-        return, the memory at the end and the clean stops.
-     3. The memory so far, at `cluster.memory_bytes` 768 MiB: 76 MB at most at
-        rest, and 427 MB at most on the member that took 64 files, eight at
-        once, with four of 16 MB.
+1. `build/try-four.sh` with `cluster.memory_bytes` at 512 MiB: at 768 MiB
+   it ran to its last comparisons (`COMPLETED.md`). The figure for the
+   install plan is chosen from the two.
+2. the first compile of `feature/keep-both` (item 3), and the whole suite
+   on `feature/admin-kit`.
    - after a sync, touch every changed file on the node: rsync keeps times, so
      ninja can miss one;
    - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
@@ -188,7 +178,10 @@ real member was driven over plain loopback with the console's shape by
    `heads::RegisterStampAhead` is exported there; nothing of ours catches it
    yet, so where a commit can meet it is settled at the first compile.
    Next: a private prefix of Dannan 0.15.0 and Dagda `31dd64440`, through the
-   queue, after the default level's run.
+   queue.
+   Dagda's leases say how they settled from 0.9.0 (contract version 9, its develop
+   `73c2c9e16`): `names/tenant_intake.cpp` goes by the outcome and needs nothing;
+   after `may_land` it could ask `standing()` with the proposed lease, not retry.
    Owed: the first compile, and the suite. A
    refused path commit is still tried again, as the store refuses one whose
    object it does not find, and the retry writes the object first.
