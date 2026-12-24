@@ -82,11 +82,15 @@ real member was driven over plain loopback with the console's shape by
      document for its paths and scopes only. The rest is on
      Dannan's develop at `9fec587b` (2026-12-24, its gate 3132 of 3132), and
      the second shared pair carries it: `/root/dagda-0160b` on jupiter, saturn
-     and neptune, Dannan `23b3ca39` with Dagda `48b105b7c` (2026-12-24, the
-     coordinator's yes to move given; the counts go to it). Written on 2026-12-24 with its cases, uncommitted in the main
-     checkout and compiled by nothing yet, as the first pair lacks these names.
-     Next, queued: the new cases against breaks of the code, wanted red, then
-     green (`pair2_build.sh`, two cores); then the suite once, on one:
+     and neptune, Dannan `23b3ca39` with Dagda `48b105b7c`. The coordinator
+     has said yes to the move (2026-12-24) and is sent the counts. Our part is
+     written with its cases, uncommitted in the main checkout and compiled by
+     nothing yet, as the first pair lacks these names. Next, queued: the new
+     cases against breaks of the code, wanted red, then green
+     (`/home/tom/aonbharr/pair2_build.sh` on saturn, two cores; its sources
+     and the broken copies are synced there, and nowhere else); then the suite
+     once, on one core; then the commit. The manifest's 404 is the kit's own
+     answer, so its case has no break:
      - our five routes carry their summary, parameters, request body and
        responses from `openapi.json`, its `components` references written
        out, as the kit's document has schemas alone; the schemas go in
@@ -167,7 +171,10 @@ real member was driven over plain loopback with the console's shape by
    `RegisterEvidence::form_not_read`: a tenant write must take that as not
    made, and the tenants' space is founded once every member runs 0.9.0.
 4. With cores held for other work: HAProxy 3.0.11 in front of one real member
-   (Tir Admin asks for the result; nothing waits on it).
+   (Tir Admin asks for the result; the install needs it). The trial is
+   written, not run: `build/try-haproxy.sh` (git-ignored), one core, TLS and
+   HTTP/2 at the front, uploads, refusals, a member stopped and back. The
+   package is unpacked in our own directory, never installed on a node.
 
 **With Dannan** (2026-12-24, D15 in the requests): its HTTP server closes at
 once after an answer given before the body's end, and a client can see a reset
