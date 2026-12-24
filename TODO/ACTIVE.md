@@ -378,7 +378,22 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
   removed from both after a check that their content is in `develop`.
   `github-pull/2` is on the forge only; the dependabot branch is kept.
 
-**Open with Tom**: nothing.
+**Open with Tom**, to be asked in one round with the numbers for three and
+four members: which rule our register spaces take in Dagda 0.9.0 (its
+`TODO/2026-12-24-keep-both-design-2.md`, on `feature/upgrade-check`; a new
+space keeps both of two concurrent writes until its owner settles them, unless
+it asks for later-write-wins by name). Proposed to Dagda on 2026-12-24, and
+nothing is built on it:
+
+- a tenant's paths: `later_write_wins`, by name. It is PUT's ordinary meaning
+  and our decision already ("Namespace writes are last writer wins"); a settle
+  could only keep the same record, and until then PUT and DELETE to that path
+  would be refused. Its cost: a write answered 503, kept by too few, can win
+  at the heal over one answered 201;
+- the tenants' records: `keep_both`. A retired record beats any other;
+  otherwise the value is served, each node warns, and the operator's next
+  change settles it, naming every token. The witness then compares whole
+  entries, and `create`, `replace` and `judge` in the intake learn `settling`.
 
 ## Open items
 
