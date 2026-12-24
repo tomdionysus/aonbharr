@@ -1,0 +1,8 @@
+#
+# Aonbharr - The File Server and Edge
+#
+# Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+# Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+#
+# The system user the service runs as. It owns the state directory and the cluster key file.
+u aonbharr - "Aonbharr file server" - -

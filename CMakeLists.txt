@@ -90,6 +90,16 @@ configure_file(aonbharr/include/aonbharr/admin_document.h.in ${PROJECT_BINARY_DI
 add_subdirectory(aonbharr)
 add_subdirectory(tools)
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  configure_file(packaging/aonbharr.service.in ${PROJECT_BINARY_DIR}/packaging/aonbharr.service @ONLY)
+  configure_file(packaging/config.yaml.in ${PROJECT_BINARY_DIR}/packaging/config.yaml @ONLY)
+  # systemd reads units and sysusers.d from <prefix>/lib, never a multiarch libdir.
+  install(FILES ${PROJECT_BINARY_DIR}/packaging/aonbharr.service DESTINATION lib/systemd/system)
+  install(FILES packaging/aonbharr.sysusers DESTINATION lib/sysusers.d RENAME aonbharr.conf)
+  # An example, never /etc: an operator's configuration is not overwritten.
+  install(FILES ${PROJECT_BINARY_DIR}/packaging/config.yaml DESTINATION ${CMAKE_INSTALL_DOCDIR}/examples)
+endif()
+
 if(AONBHARR_BUILD_TESTING)
   find_package(GTest 1.14 CONFIG REQUIRED)
   add_subdirectory(aonbharr/test)
