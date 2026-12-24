@@ -171,25 +171,23 @@ real member was driven over plain loopback with the console's shape by
      themselves filter nothing (read 2026-12-24).
 3. On Dagda 0.9.0: the register rules Tom chose (Decisions), and the
    acknowledgement of a path's commit and a DELETE on the copies held. Dagda
-   (2026-12-24): neither rule changes its design; keep-both is not on its
-   develop yet and it will say when. While a member cannot read keep-both, a
+   (2026-12-24): neither rule changes its design; keep-both is on its
+   develop at `31dd64440` (2026-12-24), untagged. While a member cannot read keep-both, a
    space opens and its first commit is answered
    `RegisterEvidence::form_not_read`: a tenant write must take that as not
    made, and the tenants' space is founded once every member runs 0.9.0. Its
    contract is read on `feature/keep-both` (`833c0e0c2`, 2026-12-24), and what
    changes here is in the namespace note, "Two records for one tenant": tests
    first, on `feature/keep-both` off `feature/register-majority` (its worktree
-   is `build/keep-both-tree`), compiled once a prefix with keep-both exists.
-   Written and pushed there (2026-12-24), and never compiled: the tenants on two
-   records, the counts a short put or DELETE logs, and the note's proofs.
+   is `build/keep-both-tree`). Written and pushed there, and never compiled.
+   `register_map.h` differs little between that revision and Dagda's develop.
+   `heads::RegisterStampAhead` is exported there; nothing of ours catches it
+   yet, so where a commit can meet it is settled at the first compile.
+   Next: a private prefix of Dannan 0.15.0 and Dagda `31dd64440`, through the
+   queue, after the default level's run.
    Owed: the first compile, and the suite. A
    refused path commit is still tried again, as the store refuses one whose
    object it does not find, and the retry writes the object first.
-   Written there, not compiled: the record served out of several
-   (`standing_tenant`) and the holding's format 4 with an entry's digest. Next
-   there: the two spaces' options, the witness, the change's format 4, the
-   intake, the loader, the admin API's tag, the path's acknowledgement on the
-   copies held.
 4. HAProxy 3.0.11 in front of one real member: done on neptune (2026-12-24,
    `COMPLETED.md`), as wanted but for D15 below. It ran the admin kit's build,
    not the one to be installed.
