@@ -59,15 +59,13 @@ real member was driven over plain loopback with the console's shape by
 
 **Next, in order:**
 
-1. The install plan, to the coordinator. The nodes were read on 2026-12-24,
-   nothing changed; the facts are in `build/live/install-facts.md`, private.
-   Alike in system, libraries and HAProxy, with ports free on all. Still to
-   read: what a member needs from Dannan to join from behind a router, since
-   the nodes are at different sites. At least one site must forward the
-   cluster port, which is Tom's to allow; the daemon's memory is to be measured.
-2. The questions for Tom in one round: the numbers of members, each register
-   space's rule, a tenant's change and every member, the port forwards.
-3. The admin kit's branch.
+1. The admin kit's branch (below).
+2. The install plan: draft 1 went to the coordinator on 2026-12-24
+   (`build/live/install-plan.md`, private) and waits for its reading. It needs
+   the daemon's memory measured on a build node, the first start under the
+   unit, and the cluster port forwarded at every site, which Tom will do.
+3. On Dagda 0.9.0: the register rules Tom chose (Decisions), and the
+   acknowledgement of a path's commit and a DELETE on the copies held.
 4. With cores held for other work: HAProxy 3.0.11 in front of one real member
    (Tir Admin asks for the result; nothing waits on it).
 
@@ -113,13 +111,12 @@ the install:
   raise restarts the nodes one after another, and is judged only when all have
   it. While nodes differ, one at the lower value may drop a copy the others
   count: wasted transfer, no loss seen, untested (Dagda, 2026-12-24);
-- the numbers for Tom: how many of three and of four may be away. From Dagda's
+- how many may be away, told to Tom, who kept four (2026-12-24). From Dagda's
   answers (2026-12-24, read, not run): in 0.9.0 a register's majority is of the
   agreed members, dead and stood-down ones counted until retired, so a write
   needs 2 of 3 or 3 of 4, and either cluster takes writes with one member away
   and not with two; with 4 copies an upload's bytes need 3 of 4 too. A node
-  still serves every file it holds, whoever is away. "Three of four",
-  told to Tom, was withdrawn on 2026-12-23;
+  still serves every file it holds, whoever is away;
 - decide again whether a tenant's add or change needs every member (the
   coordinator, 2026-12-23: any node may vanish, so it must not; the decision of
   2026-12-11 was for the trial). Majority commits remove its first reason, that
@@ -128,8 +125,7 @@ the install:
   records under Dannan's Agreement is a design question the coordinator put
   on hold until Dagda's design for writes kept apart is settled: not
   started. Never got round by a stand-down;
-- write the install plan and send it to the coordinator before the first node.
-  Its rules: read-only checks first; one node at a time; an armed way back; a
+- the install plan's rules: read-only checks first; one node at a time; an armed way back; a
   board note before each; no reboot; nothing that restarts Mimir; Lugh's
   package left alone; packages by name and version, simulated first; the four
   alike, so one pair of loopback ports free on all of them (8443, our
@@ -348,22 +344,8 @@ bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
   removed from both after a check that their content is in `develop`.
   `github-pull/2` is on the forge only; the dependabot branch is kept.
 
-**Open with Tom**, to be asked in one round with the numbers for three and
-four members: which rule our register spaces take in Dagda 0.9.0 (its
-`TODO/2026-12-24-keep-both-design-2.md`, on `feature/upgrade-check`; a new
-space keeps both of two concurrent writes until its owner settles them, unless
-it asks for later-write-wins by name). Proposed to Dagda on 2026-12-24, and
-nothing is built on it:
-
-- a tenant's paths: `later_write_wins`, by name. It is PUT's ordinary meaning
-  and our decision already ("Namespace writes are last writer wins"); a settle
-  could only keep the same record, and until then PUT and DELETE to that path
-  would be refused. Its cost: a write answered 503, kept by too few, can win
-  at the heal over one answered 201;
-- the tenants' records: `keep_both`. A retired record beats any other;
-  otherwise the value is served, each node warns, and the operator's next
-  change settles it, naming every token. The witness then compares whole
-  entries, and `create`, `replace` and `judge` in the intake learn `settling`.
+**Open with Tom**: nothing now. Whether a tenant's add or change needs every
+member is with the coordinator.
 
 ## Open items
 
@@ -377,6 +359,22 @@ nothing is built on it:
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+- **A path keeps the later write; a tenant's record keeps both** (Tom,
+  2026-12-24, asked directly), for writes made on both sides of a split, with
+  Dagda 0.9.0's register rules. Nothing is built on it yet.
+  - Paths take `later_write_wins`, by name. Why: it is PUT's ordinary meaning
+    and nobody has to step in. Its cost: a write answered 503, kept by too
+    few, can win at the heal over an earlier one answered 201.
+  - Tenants' records take `keep_both`. Why: a withdrawn key or a security
+    header must not be undone in silence. An administrator settles it, and
+    that step is ours to build. Proposed: a retired record beats any other;
+    otherwise a value is served, each node warns, and the operator's next
+    change settles it, naming every token; the witness compares whole entries,
+    and `create`, `replace` and `judge` in the intake learn `settling`.
+- **The cluster port is forwarded at every site** (Tom, 2026-12-24), not at
+  one: a member that restarts can then join through any other, so no site is
+  special. The forwards are Tom's to make; UPnP stays off.
 
 - **A stood-down member is not asked, and the rosters must agree on it**
   (Tom, 2026-12-22). `aonbharrd stand-down` is Dannan 0.15.0's
@@ -516,9 +514,8 @@ keyed hash. Outside origins and S3 clients (SigV4, HMAC) are external.
 - **All four live Macha nodes, by hand** (Tom, directly, 2026-12-23, asked
   whether three and which; it replaces the yes for one node), to serve Tir
   Admin's console, once Dagda's majority release is tagged and our full gate
-  passes on it. Why: one node's loss would lose the site. He
-  was told that uploads survive one node away of four; that figure awaits
-  Dagda's word ("Resume here"), and he is told if it is wrong. Nothing packaged; the admin API refuses every request until
+  passes on it. Why: one node's loss would lose the site. Kept
+  at four on 2026-12-24, told that a change needs three of the four. Nothing packaged; the admin API refuses every request until
   the 0.16.0 kit.
 - **The slow lease test is mended before the add is committed.** Done:
   the fixture sets Dagda's own lease term (`LeaseOptions::absence`) to a
