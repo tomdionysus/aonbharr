@@ -74,9 +74,8 @@ real member was driven over plain loopback with the console's shape by
      Tom decided (relayed by Tir Admin, 2026-12-24) that the live console waits
      until Lugh's directory runs on the cluster; it says our own install is
      not changed by that. Next: the suite on the second pair.
-     The daemon's whole start is merged here from `feature/register-majority`
-     and waits for a core on saturn: seen red against the hash fault `9834102`
-     mended, then green. After a sync, touch every changed file on the node:
+     The daemon's whole start is tested here too (merged from
+     `feature/register-majority`; 2026-12-24, `COMPLETED.md`). After a sync, touch every changed file on the node:
      rsync keeps times, so ninja can miss one;
    - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
      kit's fixed routes, against `admin_document()`, and the kit's served
@@ -87,8 +86,7 @@ real member was driven over plain loopback with the console's shape by
      copied. Written on 2026-12-24 with its cases, uncommitted in the main
      checkout and compiled by nothing yet, as the first pair lacks these names.
      On the second pair: the cases against the old `serve/admin_api.cpp` with
-     the schemas' function alone, wanted red; then the suite once. Until the
-     start case has run on saturn, none of it is synced there:
+     the schemas' function alone, wanted red; then the suite once:
      - our five routes carry their summary, parameters, request body and
        responses from `openapi.json`, its `components` references written
        out, as the kit's document has schemas alone; the schemas go in

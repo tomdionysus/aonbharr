@@ -2,6 +2,16 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-24: the daemon's whole start on the admin kit's branch
+
+`feature/register-majority` is merged into `feature/admin-kit` (`806bf0f`),
+and with it the case that starts the daemon on the shipped configuration. On
+saturn, release, GCC, `-j1`, the first shared pair (Dannan `5ad4c7ea`, Dagda
+`c32134309`): red with the hash `9834102` mended put back, for that reason;
+then `Aonbharrd.*`, `NamesTenantIntake*`, `NodeListeners*` and the IoC check
+once, 75 of 75. Two locals that shadowed another name are renamed. The whole
+suite has not run on the merge: it runs next on the second pair.
+
 ## 2026-12-24: the plugin's mends from its first trial
 
 On `feature/admin-kit`, asked for by Tir Admin after it drove the plugin
