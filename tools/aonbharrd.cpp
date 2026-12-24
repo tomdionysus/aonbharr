@@ -234,6 +234,8 @@ int main(int argc, char** argv) {
   // The admin tokens are read again at a reload as the start read them, from the same layers.
   const dannan::config::ProcessEnvironment environment;
   node::ConfiguredTokens configured_tokens(environment, {argv + 1, argv + argc});
+  // The one hash the kit takes for them; the suite's is another.
+  const dannan::crypto::openssl::EvpHash sha3_256(dannan::crypto::algorithm::sha3_256);
   dagda::store::PosixLocalStoreFiles store_files;
   // The store's wrap ports are the suite's; its key comes from the cluster key file loaded as
   // version 1, SHA-256 and HKDF-SHA256 (dagda/domain/storage_key.h), Dagda's bridge.
@@ -442,7 +444,7 @@ int main(int argc, char** argv) {
 
     const std::string version = aonbharr::version;
     context.nodes().advertise(node::version_advert, dannan::net::Bytes(version.begin(), version.end()));
-    tokens = std::make_shared<dannan::admin::TokenVerifier>(configured_tokens, crypto.suite().hash);
+    tokens = std::make_shared<dannan::admin::TokenVerifier>(configured_tokens, sha3_256);
     if (tokens->size() == 0) log.info("no admin.tokens: the admin API resolves no caller, and answers 401 to all that needs one");
     dannan::admin::ApiOptions kit_options;
     kit_options.service = "aonbharr";
