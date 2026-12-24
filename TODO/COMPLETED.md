@@ -22,8 +22,16 @@ then red against two better ones: the kit's refusal passed on as it is, and the
 tokens kept from the first read. The message was cut to the kit's own, and the
 39 cases of the settings and the root pass on it. Not covered by a break: the IoC check's change.
 
-Not run: clang, the sanitizers, fuzz, coverage, the package, and the daemon
-itself on its new root.
+The daemon's first start on its new root failed: the root gave the tokens'
+verifier the suite's hash, where the kit takes SHA3-256 alone, and no test goes
+through the root. Mended (`9834102`), then one real member on plain loopback
+(`build/try-admin.sh`, saturn): the manifest, the module's bytes, 401 and 403,
+whoami, the cluster, CORS for the origin given and no other, a tenant added, a
+file put and read back, new tokens at SIGHUP, a bad entry leaving those in
+force and refused at a start. 78 MB resident at its peak, 23 MB at rest. The
+suite was not run again after the mend, which is in the root alone.
+
+Not run: clang, the sanitizers, fuzz, coverage and the package.
 
 ## 2026-12-24: the copies kept of each file, and a member on plain loopback
 

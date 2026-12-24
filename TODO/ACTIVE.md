@@ -65,13 +65,13 @@ real member was driven over plain loopback with the console's shape by
    - the code is committed (2026-12-24; the gate is in `COMPLETED.md`). The
      suite is 425 of 428: the two that wait on Dagda 0.9.0, and
      `TheAdminScopeAloneReads`, which waits for a build on a Dannan past
-     57a7fb25 (the second shared pair, `/root/dagda-0160b/`). Its
-     first start (`build/try-admin.sh`, saturn, 2026-12-24) failed: the root
-     gives the token verifier the suite's hash, which is not SHA3-256, and it
-     refuses. No test goes through the root. Next: the root gives it SHA3-256;
-     the start again until every answer is as wanted; a clean build left on
-     saturn at a path of its own for Tir Admin, which waits for word of it to
-     try our real manifest; then the suite on the second pair. After a sync, touch every changed file
+     57a7fb25 (the second shared pair, `/root/dagda-0160b/`). The
+     daemon starts on it and answers as wanted (`build/try-admin.sh`, saturn).
+     A clean build of `9834102` is on saturn at
+     `/home/tom/aonbharr/admin-kit-tip/aonbharrd`, for Tir Admin's trial of our
+     real manifest in three browsers: leave it until they say. Next: what
+     they find; the suite on the second pair. No test goes through the root,
+     so `build/try-admin.sh` is run after each change to it. After a sync, touch every changed file
      on the node: rsync keeps times, so ninja can miss one. The cases
      (`serve_admin_api_test.cpp` goes through `admin::Api` with a fake
      `Verifier`, none taken out, four new: a verifier that cannot say, the
