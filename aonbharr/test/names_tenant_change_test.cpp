@@ -41,8 +41,8 @@ TenantChange sample() {
   change.fallback_except = {"/assets/"};
   change.cache = CachePolicy{.no_cache = true, .max_age = 60};
   change.headers = {{"content-security-policy", "a b"}, {"referrer-policy", ""}};
-  change.base.emplace().front() = 0x01;
-  change.base->back() = 0x09;
+  change.base.emplace().bytes.front() = 0x01;
+  change.base->bytes.back() = 0x09;
   return change;
 }
 
@@ -189,7 +189,7 @@ TEST(NamesTenantChange, RefusesWhatFormatFourDoesNotDefine) {
        [](RawChange& r) {
          r.fields = [](Writer& out) {
            out.u8(4);
-           out.fixed(dannan::identity::Hash256{});
+           out.fixed(dannan::identity::Hash256{}.bytes);
          };
        }},
       {"field 10", [&](RawChange& r) { r.fields = [=](Writer& out) { header(out, 10, "a"); }; }},

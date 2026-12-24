@@ -51,7 +51,7 @@ std::vector<dannan::net::Bytes> seeds() {
   sets.cache = CachePolicy{.no_cache = true};
   sets.headers = {{"content-security-policy", "default-src 'self'"}, {"link", "</a.css>; rel=preload"}, {"x-content-type-options", "nosniff"}};
   TenantChange begun = sets;
-  begun.base.emplace().front() = 0x01;
+  begun.base.emplace().bytes.front() = 0x01;
   // The admin API's PUT: every setting named.
   Tenant wanted;
   wanted.hosts = {"*.acme.org", "acme.org"};
