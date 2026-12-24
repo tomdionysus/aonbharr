@@ -73,12 +73,27 @@ real member was driven over plain loopback with the console's shape by
      against a deliberate break. `TheDocumentDescribesWhatIsAnswered` checks
      our answers against `admin_document()`, and the kit's served document for
      our paths and scopes only, until Dannan's answer on schemas;
-   - next: the pins (the pair reports Dannan 0.16.0 and Dagda 0.8.6), the
-     witness's question by name, the settings (`admin.tokens`, the CORS
-     origins), the root (the kit's `Api` and `TokenVerifier` in place of
-     `NoCaller`; `write_wait` set past `admin.write_deadline`; the tokens read
-     again on a reload), then the docs that name `AdminCheck`. The first build
-     is on saturn, one core.
+   - written, in its first build (saturn, one core, sources in
+     `/home/tom/aonbharr/admin-kit-src`, log `build-kit/build.log`): Dannan's
+     pin at 0.16.0 (Dagda's stays 0.8.6) and the witness's question by name;
+   - next, the settings and the root, as settled on 2026-12-24:
+     - `admin.tokens`, a `Setting::Kind::node` read by `admin::tokens_from`, a
+       bad entry refused at start by its name. A `TokenStore` adapter reads the
+       settings again through `node::program_reader` on a reload, on a worker
+       as the certificates are; a list that cannot be read leaves the old one;
+     - `admin.origins`, a list: the origins CORS admits, none by default;
+     - `admin.web`, a directory: the dashboard's build (`build/client`), whose
+       `tir-admin.json` is the manifest and whose `assets/` the module. None
+       given: no module served;
+     - the kit's `Common` serves `/health` and `/ready`, as the contract gives
+       their bodies, so the operations server is handed no readiness; not ready
+       while the node's health is `not_ready` or it drains;
+     - `/api/v1/cluster` is drawn from the agreed roster: present is up,
+       draining leaving, silent and departed down (the contract's rule). A
+       member's version is an advert each member sets, as Dannan carries none;
+     - `write_wait` is `admin.write_deadline` and 5 s; `NoCaller` goes;
+   - then the docs that name `AdminCheck`, README's settings, LLMS.yaml, the
+     packaged configuration.
 2. The install plan: draft 2 went to the coordinator on 2026-12-24
    (`build/live/install-plan.md`, private) and waits for its reading. It needs
    the daemon's memory measured on a build node, the first start under the
@@ -212,8 +227,7 @@ into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
   - HEAD is added beside each GET; the kit answers 404 where there is no
     route, as we do; our 503s add their own Retry-After;
   - `Common` serves whoami, cluster, node, the manifest, `/health` and
-    `/ready`. The operations server serves the last two today: to settle which
-    of them does;
+    `/ready`: all of them from the kit (settled above);
   - a list field holds one value and our tenants' `q` searches their hosts, an
     array: the kit's lists take it only through a field joining the hosts,
     or our own listing stays. The paths' listing stays ours;
