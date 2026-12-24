@@ -33,6 +33,8 @@ std::optional<dannan::listen::CertificatePaths> listener_certificate(const std::
   }
   if (!settings.tls->client_ca.empty())
     throw dannan::config::ConfigError(name + ".tls.ca cannot be used: no client certificate is asked for, so nothing would be checked against it");
+  if (!settings.tls->classical_chain.empty())
+    throw dannan::config::ConfigError(name + ".tls.classical_certificate cannot be used: a listener serves its ML-DSA certificate alone");
   return *settings.tls;
 }
 

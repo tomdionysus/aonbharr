@@ -221,10 +221,10 @@ struct TenantWitness::Core : std::enable_shared_from_this<Core> {
 
 void TenantWitness::add_route(dannan::Routes& routes) {
   net::Registration question;
-  question.name = "aonbharr.tenant_question";
+  question.name = tenant_question_name;
   question.lanes = net::Lanes::data;  // an answer waits on the store, which control work never does
   question.frames = net::Frames::not_control;
-  routes.add(tenant_question_type, std::move(question));
+  routes.add(std::move(question));
 }
 
 TenantWitness::TenantWitness(dagda::Context& store, const dannan::Nodes& nodes, dannan::Routes& routes, asio::any_io_executor executor,

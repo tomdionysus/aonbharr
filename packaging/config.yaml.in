@@ -49,3 +49,15 @@ operations:
   listen:
     address: "127.0.0.1"
     port: 8443
+
+# The admin API's callers and the console.
+# admin:
+#   # A program's token is given as its SHA3-256, never itself.
+#   tokens:
+#     - subject: backup
+#       sha3_256: SET THIS
+#       scopes: ["aonbharr:read"]
+#   # The origins whose pages may call the API.
+#   origins: []
+#   # The console module's build.
+#   web: SET THIS

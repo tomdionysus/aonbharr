@@ -37,7 +37,7 @@ bool is_loopback_address(const std::string& address);
 // with no certificate on a loopback address does under `plain`. Throws ConfigError naming the
 // setting when there is no certificate and the address is not loopback, or `plain` is refused; and
 // when a client bundle is given: no client certificate is asked for, and a bundle that did nothing
-// would be taken for a check.
+// would be taken for a check; and when a classical pair is, as the relaxation it needs is not built.
 std::optional<dannan::listen::CertificatePaths> listener_certificate(const std::string& name, const dannan::supervise::ListenerSettings& settings,
                                                                      const dannan::crypto::Relaxation& plain);
 
