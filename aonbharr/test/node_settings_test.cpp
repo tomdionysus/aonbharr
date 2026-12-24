@@ -85,6 +85,7 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"storage.data.path", {"--storage-data-path", "AONBHARR_STORAGE_DATA_PATH"}},
       {"storage.data.limit", {"--storage-data-limit", "AONBHARR_STORAGE_DATA_LIMIT"}},
       {"storage.data.reserve_free", {"--storage-data-reserve-free", "AONBHARR_STORAGE_DATA_RESERVE_FREE"}},
+      {"storage.data.replicas", {"--storage-data-replicas", "AONBHARR_STORAGE_DATA_REPLICAS"}},
       {"https.listen.port", {"--https-listen-port", "AONBHARR_HTTPS_LISTEN_PORT"}},
       {"operations.listen.port", {"--operations-listen-port", "AONBHARR_OPERATIONS_LISTEN_PORT"}},
       {"spool.path", {"--spool-path", "AONBHARR_SPOOL_PATH"}},
@@ -270,6 +271,21 @@ TEST(NodeSettings, TheStoresDataDirectoryIsRequired) {
   EXPECT_EQ(options.pool.backends[0].path, std::filesystem::path("/srv/data"));
   EXPECT_EQ(options.pool.backends[0].limit, 1000000u);
   EXPECT_EQ(options.pool.backends[0].reserve_free, 4096u);
+}
+
+// The copies kept of each file: Dagda's own number unless the operator says, with no most of ours, as Dagda
+// keeps no more than there are members. None is no store.
+TEST(NodeSettings, TheCopiesKeptOfEachFileAreTheOperators) {
+  const auto asked = [](std::vector<std::string> more) {
+    more.insert(more.end(), {"--storage-data-path", "/srv/data", "--storage-data-limit", "1000000"});
+    return store_options(read(with(more)), a_node()).store.replication;
+  };
+  EXPECT_EQ(asked({}), dagda::store::DistributedStoreOptions{}.replication);
+  EXPECT_EQ(asked({"--storage-data-replicas", "1"}), 1u);
+  EXPECT_EQ(asked({"--storage-data-replicas", "4"}), 4u);
+  EXPECT_EQ(asked({"--storage-data-replicas", "100000"}), 100000u);
+  EXPECT_THROW((void)asked({"--storage-data-replicas", "0"}), config::ConfigError);
+  EXPECT_THROW((void)asked({"--storage-data-replicas", "all"}), config::ConfigError);
 }
 
 TEST(NodeSettings, TheStoreIsTheStacksUnderTheNodesState) {

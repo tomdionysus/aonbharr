@@ -110,11 +110,14 @@ inline constexpr std::size_t commit_reading = 3;  // the first commit's, of a pu
 inline constexpr std::chrono::milliseconds soon_dropped{2000};
 inline constexpr std::chrono::milliseconds long_counted{120000};
 
+// The copies kept of each file unless storage.data.replicas says otherwise.
+inline const size_t default_replicas = dagda::store::DistributedStoreOptions{}.replication;
+
 // A cluster of `size` simulated stores and a namespace on node 0, following nobody yet.
 class PathsCluster {
  public:
-  explicit PathsCluster(size_t size = 1, NamespaceOptions options = {}, std::chrono::milliseconds dead_after = soon_dropped)
-      : world(11), nodes(world, size, faults(), 0, 0, false), stores(nodes, with_data(dead_after)), names_options(options) {
+  explicit PathsCluster(size_t size = 1, NamespaceOptions options = {}, std::chrono::milliseconds dead_after = soon_dropped, size_t replicas = default_replicas)
+      : world(11), nodes(world, size, faults(), 0, 0, false), stores(nodes, with_data(dead_after, replicas)), names_options(options) {
     nodes.configure = [of = nodes.configure, dead_after](size_t i, dannan::NodeConfig& config) {
       if (of) of(i, config);
       config.dead_after = dead_after;
@@ -147,10 +150,13 @@ class PathsCluster {
     out.max_delay_ms = 5;
     return out;
   }
-  static dagda::test::SimStoreOptions with_data(std::chrono::milliseconds dead_after = soon_dropped) {
+  static dagda::test::SimStoreOptions with_data(std::chrono::milliseconds dead_after = soon_dropped, size_t replicas = default_replicas) {
     dagda::test::SimStoreOptions out;
     out.keeps_backend = true;
-    out.configure = [dead_after](size_t, dagda::NodeOptions& node) { node.exchange.dead_after = dead_after; };
+    out.configure = [dead_after, replicas](size_t, dagda::NodeOptions& node) {
+      node.exchange.dead_after = dead_after;
+      node.store.replication = replicas;
+    };
     return out;
   }
 

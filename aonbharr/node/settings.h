@@ -17,6 +17,10 @@
 //   storage.data.path, storage.data.limit, storage.data.reserve_free: the node's Dagda store's
 //     DATA backend, where files' bytes live. Required until the edge (a member holding no stored
 //     copies) is built.
+//   storage.data.replicas (default 3, Dagda's; at least 1): the members each file's bytes are kept
+//     on, every one of them when there are fewer. An upload is acknowledged on a majority of them. It
+//     is the same on every member, and read at start: a cluster is given a new one by restarting its
+//     members one after another, and repair then brings what is stored up to it.
 //   https.listen.address, https.listen.port (default 443), https.tls.certificate, https.tls.key:
 //     the HTTPS listener, named as Dannan's helper names every listener.
 //   operations.listen.address (default 127.0.0.1), operations.listen.port (default 8443), operations.tls.certificate,
