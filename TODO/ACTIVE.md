@@ -102,8 +102,8 @@ run): a tenant's write that is not confirmed by its deadline answers 503
 defines as "not made"; it must be `timed_out`. A write made whose record
 cannot be read back answers the same and must be 500 `internal`. Tests first,
 before the kit's API goes to it. Neither waits on
-anything. The shared table (`../tir-admin/docs/admin-api.md`, "Errors") gains, agreed by
-the coordinator on 2026-12-24:
+anything. The shared table (`../tir-admin/docs/admin-api.md`, "Errors") has these
+(agreed 2026-12-24, on its develop at `c0675aa`):
 
 - 503 `short_of_majority`: the change is kept by fewer members than it needs and may
   take effect. For us, a tenant's write known to be held, once Dagda 0.9.0
@@ -127,8 +127,8 @@ the install:
   committed. systemd 257 accepts the unit and the user file; CMake has not
   configured or installed them yet: do that with the build above, then commit
   them on their own. The first start under the unit is still to be tried;
-- have from Tir Admin the word that the CSP below is final, with its install
-  plan (the host name is chosen; it is in the session's memory, not here);
+- take the exact CSP from Tir Admin's install plan once Tom has agreed it, not
+  from here (the host name is chosen; it is in the session's memory, not here);
 - one live node is at a remote site and may come and go: check read-only how it
   is reached (it was said to have no public IPv4; the coordinator corrected
   that on 2026-12-23);
@@ -178,8 +178,9 @@ the install:
   alike, so one pair of loopback ports free on all of them (8443, our
   operations default, is taken on at least one), read with `ss -ltn` then.
 
-The draft CSP (Tir Admin, 2026-12-23; not final until its console code is
-through its gate; the list of links does not change it, the first plugin will):
+The CSP's shape (Tir Admin, 2026-12-24: through its gate and committed;
+`'wasm-unsafe-eval'` may be added, not decided; the exact value depends on the
+services registered):
 
     default-src 'none'; script-src 'self'; connect-src 'self' blob:; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; frame-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 
