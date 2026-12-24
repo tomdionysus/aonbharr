@@ -7,6 +7,7 @@
 
 #include "aonbharr/names/tenant.h"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -162,6 +163,18 @@ bool is_tenant_header_name(std::string_view name) {
   for (const auto prefix : answered_prefixes)
     if (name.starts_with(prefix)) return false;
   return true;
+}
+
+bool is_retired(const Tenant& tenant) { return tenant.hosts.empty() && tenant.upload_keys.empty(); }
+
+Tenant standing_tenant(const std::vector<Tenant>& records) {
+  if (const auto retired = std::find_if(records.begin(), records.end(), is_retired); retired != records.end()) return *retired;
+  Tenant out = records.front();
+  std::erase_if(out.upload_keys, [&](const UploadKey& key) {
+    return !std::all_of(records.begin(), records.end(),
+                        [&](const Tenant& one) { return std::find(one.upload_keys.begin(), one.upload_keys.end(), key) != one.upload_keys.end(); });
+  });
+  return out;
 }
 
 dannan::net::Bytes encode(const Tenant& tenant) {

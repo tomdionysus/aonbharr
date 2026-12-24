@@ -421,5 +421,61 @@ TEST(NamesTenant, WritesNothingItCouldNotRead) {
   }
 }
 
+// The same note, "Two records for one tenant": what is served while both stand.
+UploadKey key_of(const std::string& id, uint8_t verifier, const std::string& scope = "/") {
+  UploadKey key;
+  key.id = id;
+  key.verifier.fill(verifier);
+  key.scope = scope;
+  return key;
+}
+
+TEST(NamesTenant, OneRecordStandsAsItIs) { EXPECT_EQ(standing_tenant({sample()}), sample()); }
+
+TEST(NamesTenant, OfTwoRecordsTheGreatestsSettingsStand) {
+  auto later = sample();
+  later.headers = {{"x-frame-options", "DENY"}};
+  later.hosts = {"example.net"};
+  EXPECT_EQ(standing_tenant({later, sample()}), later);
+}
+
+TEST(NamesTenant, ARetiredRecordBeatsAnyOtherInEitherOrder) {
+  auto retired = sample();
+  retired.hosts.clear();
+  retired.upload_keys.clear();
+  EXPECT_TRUE(is_retired(retired));
+  EXPECT_FALSE(is_retired(sample()));
+  EXPECT_EQ(standing_tenant({sample(), retired}), retired);
+  EXPECT_EQ(standing_tenant({retired, sample()}), retired);
+}
+
+TEST(NamesTenant, AKeyWithdrawnOnEitherSideStaysWithdrawn) {
+  auto one = sample();
+  auto other = sample();
+  one.upload_keys = {key_of("build", 1), key_of("deploy", 2)};
+  other.upload_keys = {key_of("deploy", 2)};
+  EXPECT_EQ(standing_tenant({one, other}).upload_keys, other.upload_keys);
+  EXPECT_EQ(standing_tenant({other, one}).upload_keys, other.upload_keys);
+}
+
+TEST(NamesTenant, AKeyTheRecordsHoldDifferentlyDoesNotStand) {
+  auto one = sample();
+  auto other = sample();
+  one.upload_keys = {key_of("a", 1), key_of("b", 2, "/wide/"), key_of("c", 3)};
+  other.upload_keys = {key_of("a", 9), key_of("b", 2, "/wide/narrow/"), key_of("c", 3)};
+  EXPECT_EQ(standing_tenant({one, other}).upload_keys, std::vector<UploadKey>{key_of("c", 3)});
+}
+
+// The keys gone from every record do not make it a retired one: its hosts are served.
+TEST(NamesTenant, RecordsWithNoKeyInCommonStillServe) {
+  auto one = sample();
+  auto other = sample();
+  one.upload_keys = {key_of("a", 1)};
+  other.upload_keys = {key_of("b", 2)};
+  const auto stands = standing_tenant({one, other});
+  EXPECT_TRUE(stands.upload_keys.empty());
+  EXPECT_EQ(stands.hosts, one.hosts);
+}
+
 }  // namespace
 }  // namespace aonbharr::names

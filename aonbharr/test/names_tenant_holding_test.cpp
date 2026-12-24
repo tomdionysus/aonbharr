@@ -32,11 +32,13 @@ NodeId node(uint8_t last) {
   return id;
 }
 
+dannan::identity::Hash256 token(uint8_t of) { return dannan::identity::sha256(dannan::net::Bytes{of}); }
+
 TenantHolding holding() {
   TenantHolding out;
   out.roster = roster_digest({node(1), node(2)});
   out.current = true;
-  out.held = HeldTenant{{7, node(2)}, dannan::identity::sha256({})};
+  out.held = entry_digest({token(1)});
   return out;
 }
 
@@ -156,6 +158,16 @@ TEST(NamesTenantHolding, AnythingElseIsRefused) {
   EXPECT_THROW((void)decode_tenant_holding(odd), BadTenant);
 }
 
+// The namespace note, "Two records for one tenant": members agree only when they hold the same
+// registers, however each lists them.
+TEST(NamesTenantHolding, AnEntrysDigestIsAllItsRegisters) {
+  const auto both = entry_digest({token(1), token(2)});
+  EXPECT_EQ(both, entry_digest({token(2), token(1)}));
+  EXPECT_NE(both, entry_digest({token(1)}));
+  EXPECT_NE(both, entry_digest({token(2)}));
+  EXPECT_NE(both, entry_digest({token(1), token(3)}));
+}
+
 TEST(NamesTenantHolding, ARostersDigestIsItsMembers) {
   const auto both = roster_digest({node(1), node(2)});
   EXPECT_EQ(both, roster_digest({node(2), node(1)}));
@@ -198,11 +210,11 @@ TEST(NamesTenantHolding, AMemberThatDoesNotAgreeIsNamed) {
   expect_named(answers, "behind");
 
   answers = agreed;
-  answers.peers[node(3)].held->version.stamp++;
+  answers.peers[node(3)].held = entry_digest({token(2)});
   expect_named(answers, "another record");
 
   answers = agreed;
-  answers.peers[node(3)].held->digest = {};  // the version is the same
+  answers.peers[node(3)].held = entry_digest({token(1), token(2)});  // the same record, and another beside it
   expect_named(answers, "another record");
 
   answers = agreed;

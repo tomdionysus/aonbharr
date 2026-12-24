@@ -7,6 +7,7 @@
 
 #include "aonbharr/names/tenant_holding.h"
 
+#include <algorithm>
 #include <vector>
 
 #include "aonbharr/names/tenant.h"
@@ -120,6 +121,13 @@ TenantHolding behind(const dannan::identity::Hash256& roster, const dagda::Caugh
   return out;
 }
 
+dannan::identity::Hash256 entry_digest(std::vector<dannan::identity::Hash256> tokens) {
+  std::sort(tokens.begin(), tokens.end(), [](const auto& a, const auto& b) { return a.bytes < b.bytes; });
+  dannan::identity::Sha256Hasher hasher;
+  for (const auto& token : tokens) hasher.update(token.bytes);
+  return hasher.finish();
+}
+
 dannan::identity::Hash256 roster_digest(const std::set<dannan::identity::NodeId>& members) {
   dannan::identity::Sha256Hasher hasher;
   for (const auto& id : members) hasher.update(id.bytes);
@@ -162,9 +170,7 @@ dannan::net::Bytes encode(const TenantHolding& holding) {
     out.u8(state_no_record);
   } else {
     out.u8(state_record);
-    out.u64(holding.held->version.stamp);
-    out.fixed(holding.held->version.node.bytes);
-    out.fixed(holding.held->digest.bytes);
+    out.fixed(holding.held->bytes);
   }
   write_ids(out, holding.departed);
   return out.take();
@@ -183,12 +189,7 @@ TenantHolding decode_tenant_holding(std::span<const uint8_t> bytes) {
       holding.lags = read_ids(in);
       holding.unheard = read_ids(in);
     }
-    if (state == state_record) {
-      auto& held = holding.held.emplace();
-      held.version.stamp = in.u64();
-      held.version.node.bytes = in.fixed<16>();
-      held.digest.bytes = in.fixed<32>();
-    }
+    if (state == state_record) holding.held.emplace().bytes = in.fixed<32>();
     holding.departed = read_ids(in);
     in.finish();
   } catch (const dannan::net::DecodeError& error) {
