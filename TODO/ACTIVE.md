@@ -390,8 +390,10 @@ Dannan `f785470b` (`feature/admin-kit`), behind option A (a large value
 sent again) and register forwarding, all in 0.16.0; the coordinator says
 when it lands, and the API refuses everyone until then (2026-12-14).
 
-**Proposed, not agreed: closed prefixes** (asked by Tir Admin, 2026-12-24;
-recommended for 0.2.0, the coordinator and Tom to decide). A tenant's rule of
+**For 0.2.0: closed prefixes** (asked by Tir Admin; the coordinator's ruling,
+relayed by Tir Admin, 2026-12-24). Nothing of it is built until the first
+install is out, and the design of the new tenant record format goes to the
+coordinator before it is built. A tenant's rule of
 prefix, audience and scope: a served path under it needs a Lugh token.
 Judged before the lookup, so a missing path, a redirect and the fallback give
 the same 401 as a wrong scope; served `no-store`. It needs Dannan 0.16.0's
@@ -401,9 +403,11 @@ a cut-off member that still holds the old rule. Tir Admin's answers
 (2026-12-24): the one path is `/config.json`; the audience is `tir-admin`,
 not ours, so a second verifier, and a token's audience is a list that must
 contain it, the scope `tir-admin:read` deciding; plain Bearer, no key
-binding; 503 without Lugh's keys for a request with a token, 401 for one
-without; a withdrawn sign-on good on a cut-off member until the token
-expires is accepted. Nothing is built until it is agreed. Until then a
+binding; 503 without Lugh's keys for a request with a token, its status and
+body the same on every closed path, missing ones included, and 401 for one
+without whatever the keys; no nonce and no header made for each answer; a
+withdrawn sign-on good on a cut-off member until the token
+expires is accepted. Until then a
 private entry is 401 to everyone.
 
 **Before live, not for the trial** (agreed with the coordinator): a key
