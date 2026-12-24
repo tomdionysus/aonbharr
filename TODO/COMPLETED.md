@@ -17,8 +17,10 @@ dashboard's gate 32 of 32 (mars).
 The code was written before its cases were seen red, so each new case was run
 once against a deliberate break: 13 of 14 cases in C++ and both in the
 dashboard failed for their own break. `NodeAdminTokens` did not: the break took
-the setting's name off our message, and the kit's own names it. It is owed two
-better ones (`ACTIVE.md`). Not covered by a break: the IoC check's change.
+the setting's name off our message, and the kit's own names it. It was
+then red against two better ones: the kit's refusal passed on as it is, and the
+tokens kept from the first read. The message was cut to the kit's own, and the
+39 cases of the settings and the root pass on it. Not covered by a break: the IoC check's change.
 
 Not run: clang, the sanitizers, fuzz, coverage, the package, and the daemon
 itself on its new root.

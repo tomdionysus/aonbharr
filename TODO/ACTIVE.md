@@ -65,11 +65,8 @@ real member was driven over plain loopback with the console's shape by
    - the code is committed (2026-12-24; the gate is in `COMPLETED.md`). The
      suite is 425 of 428: the two that wait on Dagda 0.9.0, and
      `TheAdminScopeAloneReads`, which waits for a build on a Dannan past
-     57a7fb25 (the second shared pair, `/root/dagda-0160b/`). Next:
-     `NodeAdminTokens` red against two breaks of its own
-     (`build/scratch/third.sh`; its first break broke nothing, as the kit
-     names the setting itself), with our doubled prefix taken off the message;
-     then the suite on the second pair. After a sync, touch every changed file
+     57a7fb25 (the second shared pair, `/root/dagda-0160b/`). Next: a
+     first start of the daemon on its new root; then the suite on the second pair. After a sync, touch every changed file
      on the node: rsync keeps times, so ninja can miss one. The cases
      (`serve_admin_api_test.cpp` goes through `admin::Api` with a fake
      `Verifier`, none taken out, four new: a verifier that cannot say, the
