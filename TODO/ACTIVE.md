@@ -70,9 +70,10 @@ real member was driven over plain loopback with the console's shape by
      Tir Admin drove a build of `9834102` in Chromium, Firefox and WebKit,
      one member over loopback with a stand-in for Lugh: all eight steps passed
      (2026-12-24). It did not cover a real Lugh, step-up, more than one
-     member, or `aonbharr:admin` alone. It asked for three mends, in hand: a
-     refused save said beside Save, our own words and a Reload for a 412, and
-     "none" for an empty Cache-Control. Next: the suite on the second pair.
+     member, or `aonbharr:admin` alone. Its three mends are done (`COMPLETED.md`).
+     Tom decided (relayed by Tir Admin, 2026-12-24) that the live console waits
+     until Lugh's directory runs on the cluster; it says our own install is
+     not changed by that. Next: the suite on the second pair.
      The daemon's own
      cases (`tools_aonbharrd_test.cpp`) stop at a refused setting or a command
      and none finishes a start, so `build/try-admin.sh` is run after each
@@ -82,8 +83,9 @@ real member was driven over plain loopback with the console's shape by
      kit's fixed routes, against `admin_document()`, and the kit's served
      document for its paths and scopes only. The rest is on
      Dannan's develop at `9fec587b` (2026-12-24, its gate 3132 of 3132), and
-     waits here for a Dagda built on it, as the second pair is on the older
-     `ae377fd7`. Then, cases first:
+     waits here for the second shared pair, which is to be Dannan `23b3ca39`
+     (that and plan commits) with Dagda `48b105b7c`; Dagda says when it is
+     copied. Then, cases first:
      - our routes carry their parameters, request body, responses and a list's
        `item_schema`, with `ApiOptions::schemas`, from `openapi.json`; the
        served document is checked whole;

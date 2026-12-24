@@ -2,6 +2,15 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-24: the plugin's mends from its first trial
+
+On `feature/admin-kit`, asked for by Tir Admin after it drove the plugin
+against a real member in Chromium, Firefox and WebKit: a refused save is said
+in the form, beside Save, for a change and for a new tenant; a 412 says that
+somebody else changed the tenant and offers Reload, and Cancel reads it again
+too; an empty Cache-Control shows "none". Three cases, red first. The
+dashboard gate is 34 of 34 on jupiter, with `tsc` and both builds.
+
 ## 2026-12-24: the admin API on Dannan's admin kit
 
 On `feature/admin-kit`, off `feature/register-majority`: the admin API, the
