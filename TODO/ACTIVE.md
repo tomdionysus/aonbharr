@@ -131,7 +131,7 @@ real member was driven over plain loopback with the console's shape by
        root and is served at that directory's path (`/assets/`), all of it
        immutable, as every name there carries its content's hash. With no
        `admin.web` the manifest answers `{}`, as the kit always serves the
-       route: 0.16.0 will answer 404 instead, and the README's word on it follows;
+       route: 0.16.0 will answer 404 instead;
      - `http.header_bytes` stays a setting, as nginx's is one, and its default
        becomes Dannan's 64 KiB, which is past nginx's 32 KiB;
      - `/api/v1/cluster`'s id is the cluster id derived from the cluster key,
