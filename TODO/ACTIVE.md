@@ -63,7 +63,19 @@ real member was driven over plain loopback with the console's shape by
 
 1. The admin kit, on `feature/admin-kit` (2026-12-24, off
    `feature/register-majority`; the findings are below). In hand:
-   - written, not yet compiled, run or committed: the cases
+   - all of the code is written and builds (release, GCC, 2026-12-24), the
+     tests and the daemon. The affected suites' first run (saturn, once): 137 of
+     143. Of the six, one was a stale object on the build node, three were the
+     tests' own (a head bound, a step past two deadlines at once, no `Common`
+     in the fixture), one was ours (HEAD on the three reads was 404), and
+     `TheAdminScopeAloneReads` stays red until the build is on a Dannan past
+     57a7fb25. All mended but the last, not yet run again; nothing is
+     committed. Next: one core on saturn (queued), sync, touch every changed
+     file there (rsync keeps times, so a file synced while a build ran is not
+     compiled again), build, run the changed suites once; then each new case
+     red once against a deliberate break; `tools/ci.sh check`; the dashboard's
+     gate; the whole suite once; commit code and records apart; tell Tir Admin
+     and the coordinator. The cases
      (`serve_admin_api_test.cpp` goes through `admin::Api` with a fake
      `Verifier`, none taken out, four new: a verifier that cannot say, the
      admin scope alone, CORS, a write's own wait), and `serve/admin_api.*` on
@@ -71,12 +83,21 @@ real member was driven over plain loopback with the console's shape by
      `AdminOptions::write_wait` as the write routes' deadline). The code was
      written before the cases were seen red, so each new one is seen red once
      against a deliberate break. `TheDocumentDescribesWhatIsAnswered` checks
-     our answers against `admin_document()`, and the kit's served document for
-     our paths and scopes only, until Dannan's answer on schemas;
-   - written, in its first build (saturn, one core, sources in
-     `/home/tom/aonbharr/admin-kit-src`, log `build-kit/build.log`): Dannan's
-     pin at 0.16.0 (Dagda's stays 0.8.6) and the witness's question by name;
-   - next, the settings and the root, as settled on 2026-12-24:
+     our answers, and those of the kit's fixed routes, against
+     `admin_document()`, and the kit's served document for its paths and scopes
+     only, until Dannan's answer on schemas;
+   - HEAD is answered wherever our own GET is, each read added for both, as
+     Dannan's own sites do. The kit's fixed routes and its document answer 404
+     to a HEAD (RFC 9110 9.1): to be raised with Dannan;
+   - the dashboard follows the contract's rule that `aonbharr:admin` includes
+     `aonbharr:read`: the stand-in lets it read, and the sections show for
+     either scope. Written with its cases, not yet run. The stand-in's
+     `/health`, `/ready` and fixed routes were already as the kit answers;
+   - Dannan's pin is 0.16.0 (Dagda's stays 0.8.6), the witness's question goes
+     by name. The build is on saturn, one core, sources in
+     `/home/tom/aonbharr/admin-kit-src`, log `build-kit/build.log`;
+   - the settings and the root (`node_admin_test.cpp`, the settings' and the
+     listeners' cases), as settled on 2026-12-24:
      - `admin.tokens`, a `Setting::Kind::node` read by `admin::tokens_from`, a
        bad entry refused at start by its name. A `TokenStore` adapter reads the
        settings again through `node::program_reader` on a reload, on a worker
@@ -107,10 +128,13 @@ real member was driven over plain loopback with the console's shape by
        becomes Dannan's 64 KiB, which is past nginx's 32 KiB;
      - `/api/v1/cluster`'s id is the cluster id derived from the cluster key,
        which peers already show each other;
+     - `admin.web` is read at start alone, and a new console build needs a
+       restart: the kit's manifest is fixed when it is made, so listing the
+       files again at a reload would serve a module nothing names;
      - a classical certificate pair on a listener is refused at start until
        the browser relaxation is built, as Dannan 0.16.0 adds its settings;
-   - then the docs that name `AdminCheck`, README's settings, LLMS.yaml, the
-     packaged configuration.
+   - the docs are in step (README, LLMS.yaml, the packaged configuration, the
+     admin API's note).
 2. The install plan: draft 2 went to the coordinator on 2026-12-24
    (`build/live/install-plan.md`, private) and waits for its reading. It needs
    the daemon's memory measured on a build node, the first start under the
@@ -296,8 +320,8 @@ the relaxation `ClassicalTls::certificate`, counted in
 `<name>.tls.classical_certificate` and `.classical_key`. `feature/listeners`
 designs against it. Dannan develop `44b496af` adds the HTTP handler guard (a
 throwing handler logged ERROR, counted, 500 if nothing was answered) and
-request heads of 64 KiB and 256 fields; `header_bytes` 32 KiB stays our
-setting until we are on 0.16.0. Dannan's D3 note (`a24b7c82`, body source,
+request heads of 64 KiB and 256 fields; `http.header_bytes` stays our
+setting, with that default from 0.16.0. Dannan's D3 note (`a24b7c82`, body source,
 `Exchange::serve`) is reviewed: four points sent to the coordinator
 (2026-12-14): a status other than 200 for error pages and fallbacks, Vary and
 Content-Encoding kept on 304, Retry-After on a source's 503, and a deadline
@@ -391,7 +415,7 @@ reference is a static origin and cache as capable as nginx, RFC 9110 and
   HTTP/2 (D8) or content coding; no access log (D13); browsers and D14 on
   0.16.0.
 - Ours: `uploads.writing_max` and `http.header_bytes` are settings
-  (`http.header_bytes` goes with Dannan 0.16.0).
+  (`http.header_bytes` takes Dannan 0.16.0's default).
 - Dagda's, passed to dagda-ee by the coordinator: a path is a tree key of at most
   8192 bytes (`key_max_bytes`), which caps the header-line setting for paths.
 - The store needs its data directory to exist.
