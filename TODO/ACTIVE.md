@@ -135,7 +135,8 @@ real member was driven over plain loopback with the console's shape by
 2. The install plan: draft 2 went to the coordinator on 2026-12-24
    (`build/live/install-plan.md`, private) and waits for its reading. The
    daemon's memory is measured (78 MB at its peak, 23 MB at rest). It still
-   needs the first start under the unit, and the cluster port forwarded at every site, which Tom will do.
+   needs the first start under the unit, and the cluster port forwarded at
+   every site, which Tom will do.
 3. On Dagda 0.9.0: the register rules Tom chose (Decisions), and the
    acknowledgement of a path's commit and a DELETE on the copies held. Dagda
    (2026-12-24): neither rule changes its design; keep-both is not on its
