@@ -92,6 +92,14 @@ In order:
 5. code and records committed apart, the held-word scan, the push to both
    remotes, the coordinator told. No merge into `develop` before Dagda's tag.
 
+**Owed to Tir Admin** (2026-12-24, found answering its question; read, not
+run): a tenant's write that is not confirmed by its deadline answers 503
+`unavailable` (`admin_api.cpp`, `Outcome::unknown`), which the shared table
+defines as "not made"; it must be `timed_out`. A write made whose record
+cannot be read back answers the same and must be 500 `internal`. Tests first,
+before the kit's API goes to it. It proposes a shared 503 `unsettled` (kept by
+too few) with optional evidence: we agreed, with changes, and it is not ruled.
+
 **The console is the first site to serve**, on all four live Macha nodes, by
 hand (Tom, directly, 2026-12-23; Decisions). It needs the Dagda release with
 majority on Dannan 0.15.0, not 0.16.0, and our full gate on it. HAProxy and
