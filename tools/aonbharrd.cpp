@@ -450,9 +450,12 @@ int main(int argc, char** argv) {
     kit_options.service = "aonbharr";
     kit_options.version = version;
     kit_options.cors_origins = settings.admin_origins;
+    kit_options.deadline = settings.admin_deadline;
+    kit_options.transfer = settings.admin_transfer;
     kit_options.body_bytes = settings.admin.body_bytes;
     kit_options.page_ceiling = settings.admin.bounds.limit_max;
     kit_options.page_default = settings.admin.bounds.limit_default;
+    kit_options.schemas = serve::admin_schemas();
     kit = std::make_unique<dannan::admin::Api>(kit_options, *tokens, context.time().source(), wall, context.time().executor(), program.logger("aonbharr.api"));
     admin_api->add_routes(*kit);
     dannan_routes = std::make_unique<dannan::admin::DannanRoutes>(

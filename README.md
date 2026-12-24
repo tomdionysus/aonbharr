@@ -129,8 +129,11 @@ page of a tenant's paths visits. A tenant is added with `POST
 /api/v1/tenants/{tenant}`, which needs the `ETag` from `GET` in `If-Match`;
 either is answered once every member holds it, or 503 after
 `admin.write_deadline` seconds (default 30), when `GET` says whether it was
-made. Its body is at most `admin.body_bytes` (default 1 MiB). The cluster's key also gives the store's key,
-so every member's file has to be the same. OpenSSL 3.5 makes a certificate:
+made. Its body is at most `admin.body_bytes` (default 1 MiB). Any other
+request may take `admin.deadline_ms` milliseconds (default 30000), and every
+request's body and answer `admin.transfer_ms` more on the wire (default
+30000), to be raised for slow clients. The cluster's key also gives the
+store's key, so every member's file has to be the same. OpenSSL 3.5 makes a certificate:
 
 ```sh
 openssl req -x509 -newkey mldsa65 -nodes -keyout files.key -out files.pem -days 90 \

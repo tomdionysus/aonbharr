@@ -67,6 +67,8 @@ inline constexpr std::string_view admin_scope = "aonbharr:admin";
 
 // The OpenAPI 3.1 document of `/api/v1/` (aonbharr/admin/openapi.json), its version this build's.
 dannan::json::object admin_document();
+// Its component schemas, by name, for the kit's ApiOptions::schemas: the document it serves refers to them.
+dannan::json::object admin_schemas();
 
 struct AdminOptions {
   ListingBounds bounds;                 // a page's items: 100 unless asked, at most 1000

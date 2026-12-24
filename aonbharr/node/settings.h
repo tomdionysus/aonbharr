@@ -44,6 +44,10 @@
 //   admin.body_bytes (default 1 MiB, at least 1): a tenant write's body at most, past it 413.
 //   admin.write_deadline (seconds, default 30, at least 1): how long a tenant write waits for every
 //     member to hold it before it is answered 503, its outcome to be learned with GET.
+//   admin.deadline_ms (milliseconds, default Dannan's, 30000, at least 1): an admin request's time, a
+//     tenant write's apart; past it 503.
+//   admin.transfer_ms (milliseconds, default Dannan's, 30000, at least 1): what an admin request's body
+//     and answer may take on the wire past its deadline, a tenant write's too; raised for slow clients.
 //   admin.tokens: the bearer tokens the admin API resolves, for programs only, as Dannan's admin kit
 //     has them ([{subject, name, sha3_256, scopes}], made by `dannan-admin token`); from the file and
 //     secrets.yaml alone, and read again at a reload. None: every request that needs a caller is 401.
@@ -66,7 +70,9 @@
 // domain v1's, derived from the cluster key file loaded as version 1, heads on). Every refusal is a dannan::config::ConfigError naming
 // the key, so a setting that cannot be used stops the start (exit 2).
 
+#include <chrono>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -104,6 +110,8 @@ inline constexpr const char* operations_default_address = "127.0.0.1";
 inline constexpr uint16_t operations_default_port = 8443;
 // How much longer than the write itself its route waits, so that the write's own answer is the one given.
 inline constexpr std::chrono::seconds admin_write_grace{5};
+// The kit adds its two times to one another and to the clock, which counts nanoseconds in 64 bits.
+inline constexpr std::chrono::milliseconds admin_wait_most{std::numeric_limits<int64_t>::max() / 4'000'000};
 inline constexpr uint64_t spool_default_bytes = uint64_t{1} << 30;
 inline constexpr uint64_t spool_principal_default_bytes = uint64_t{256} << 20;
 
@@ -117,6 +125,8 @@ struct NodeSettings {
   std::size_t writing_max = serve::UploadsOptions{}.writing_max;
   serve::AdminOptions admin;
   std::chrono::milliseconds write_deadline = names::TenantIntakeOptions{}.request_deadline;
+  std::chrono::milliseconds admin_deadline = dannan::admin::ApiOptions{}.deadline;
+  std::chrono::milliseconds admin_transfer = dannan::admin::ApiOptions{}.transfer;
   std::vector<std::string> admin_origins;
   std::optional<dannan::storage::Path> admin_web;
 };
