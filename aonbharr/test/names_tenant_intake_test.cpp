@@ -1139,6 +1139,34 @@ TEST_F(NamesTenantIntakeApart, ASettleThatNamesOneOfTwoIsRefused) {
   EXPECT_EQ(records(1), 2u);
 }
 
+// A member of an older version cannot read two records at one key, so the first tenant waits for it: its
+// file is kept, the member is named, and the add is made once the member says it can.
+TEST_F(NamesTenantIntake, TheFirstTenantWaitsForAMemberThatCannotReadTheForm) {
+  const auto reads_it = [&] {
+    for (const auto& member : nodes.node(0).context().nodes().roster())
+      if (member.id == nodes.id(1)) return (member.advert_u64(dagda::heads::forms_advert).value_or(0) & dagda::heads::forms_keep_both) != 0;
+    return false;
+  };
+  ASSERT_TRUE(until([&] { return reads_it(); }));
+  nodes.node(1).context().nodes().withdraw(dagda::heads::forms_advert);
+  ASSERT_TRUE(until([&] { return !reads_it(); }));
+
+  leave("acme", record(serving("acme.org")));
+  intake->take_up();
+  ASSERT_TRUE(until([&] { return warnings() == 1; }));
+  EXPECT_EQ(log->count(LogLevel::warn, dannan::identity::to_string(nodes.id(1))), 1u) << "it names the member; " << told();
+  EXPECT_TRUE(waits("acme"));
+  EXPECT_FALSE(written("acme", 0));
+
+  nodes.node(1).context().nodes().advertise(dagda::heads::forms_advert, dannan::membership::u64_advert(dagda::heads::forms_keep_both));
+  ASSERT_TRUE(until([&] { return reads_it(); }));
+  EXPECT_TRUE(until([&] {
+    retries();
+    return !waits("acme");
+  })) << told();
+  EXPECT_EQ(written("acme"), record(serving("acme.org")));
+}
+
 // The admin API's writes, asked of the intake on the first node.
 class NamesTenantIntakeRequest : public NamesTenantIntake {
  protected:
