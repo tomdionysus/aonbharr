@@ -87,7 +87,10 @@ In order:
 4. the lone member's upload seen red, then `Uploads::was_written` changed;
    red once each, by deliberate break: `majority` false (the cut-off cases),
    then `settle` answering committed as before (the put's second try). Then
-   green, then the suite once (399 before, 409 with the ten new cases).
+   green, then the suite once (399 before, 410 with the eleven new cases).
+   The admin API's two codes go red in the same first build: their tests are
+   written (`EachOutcomeOfTheIntakeIsItsStatus`,
+   `AWriteMadeWhoseRecordCannotBeReadIsA500`), the code after;
    `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` is expected red on
    `cbe0fbf78`; its result goes to the coordinator;
 5. code and records committed apart, the held-word scan, the push to both
@@ -158,14 +161,16 @@ the install:
   agreed members, dead and stood-down ones counted until retired, so a write
   needs 2 of 3 or 3 of 4, and either cluster takes writes with one member away
   and not with two; with 4 copies an upload's bytes need 3 of 4 too. What is
-  still served with more away waits for our four tests. "Three of four", told to Tom, was withdrawn on 2026-12-23;
+  still served with more away waits for our four tests. "Three of four",
+  told to Tom, was withdrawn on 2026-12-23;
 - decide again whether a tenant's add or change needs every member (the
   coordinator, 2026-12-23: any node may vanish, so it must not; the decision of
   2026-12-11 was for the trial). Majority commits remove its first reason, that
   a commit ended on its writer alone. The second stands: Dagda checks a
   condition on the writer's view only (`RegisterExpect`). Keeping tenants'
   records under Dannan's Agreement is a design question the coordinator put
-  on hold until Dagda's design for writes kept apart is settled: not started. Never got round by a stand-down;
+  on hold until Dagda's design for writes kept apart is settled: not
+  started. Never got round by a stand-down;
 - write the install plan and send it to the coordinator before the first node.
   Its rules: read-only checks first; one node at a time; an armed way back; a
   board note before each; no reboot; nothing that restarts Mimir; Lugh's
