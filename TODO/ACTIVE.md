@@ -64,18 +64,16 @@ real member was driven over plain loopback with the console's shape by
 1. The admin kit, on `feature/admin-kit` (2026-12-24, off
    `feature/register-majority`; the findings are below). In hand:
    - all of the code is written and builds (release, GCC, 2026-12-24), the
-     tests and the daemon. The affected suites' first run (saturn, once): 137 of
-     143. Of the six, one was a stale object on the build node, three were the
-     tests' own (a head bound, a step past two deadlines at once, no `Common`
-     in the fixture), one was ours (HEAD on the three reads was 404), and
-     `TheAdminScopeAloneReads` stays red until the build is on a Dannan past
-     57a7fb25. All mended but the last, not yet run again; nothing is
-     committed. Next: one core on saturn (queued), sync, touch every changed
-     file there (rsync keeps times, so a file synced while a build ran is not
-     compiled again), build, run the changed suites once; then each new case
-     red once against a deliberate break; `tools/ci.sh check`; the dashboard's
-     gate; the whole suite once; commit code and records apart; tell Tir Admin
-     and the coordinator. The cases
+     tests and the daemon. The affected suites (saturn, once each): 137 of 143
+     at first, then 76 of 77 of the changed ones after the mends
+     (`ServeAdminApi`, `NodeAdmin*`, `NodeListeners`, `NodeSettings`, the IoC
+     check). The one red, `TheAdminScopeAloneReads`, waits for a build on a
+     Dannan past 57a7fb25. The code is not committed. Next: each new case red
+     once against a deliberate break (`build/scratch/breaks.rb` writes the
+     broken copies, which go to the build node alone); `tools/ci.sh check`; the
+     dashboard's gate; the whole suite once; commit code and records apart;
+     tell Tir Admin and the coordinator. After a sync, touch every changed
+     file on the node: rsync keeps times, so ninja can miss one. The cases
      (`serve_admin_api_test.cpp` goes through `admin::Api` with a fake
      `Verifier`, none taken out, four new: a verifier that cannot say, the
      admin scope alone, CORS, a write's own wait), and `serve/admin_api.*` on
@@ -88,7 +86,7 @@ real member was driven over plain loopback with the console's shape by
      only, until Dannan's answer on schemas;
    - HEAD is answered wherever our own GET is, each read added for both, as
      Dannan's own sites do. The kit's fixed routes and its document answer 404
-     to a HEAD (RFC 9110 9.1): to be raised with Dannan;
+     to a HEAD (RFC 9110 9.1): raised with Dannan, 2026-12-24;
    - the dashboard follows the contract's rule that `aonbharr:admin` includes
      `aonbharr:read`: the stand-in lets it read, and the sections show for
      either scope. Written with its cases, not yet run. The stand-in's
@@ -123,7 +121,7 @@ real member was driven over plain loopback with the console's shape by
        root and is served at that directory's path (`/assets/`), all of it
        immutable, as every name there carries its content's hash. With no
        `admin.web` the manifest answers `{}`, as the kit always serves the
-       route: to be raised with Dannan (404 would be plainer);
+       route: raised with Dannan, 2026-12-24 (404 would be plainer);
      - `http.header_bytes` stays a setting, as nginx's is one, and its default
        becomes Dannan's 64 KiB, which is past nginx's 32 KiB;
      - `/api/v1/cluster`'s id is the cluster id derived from the cluster key,
