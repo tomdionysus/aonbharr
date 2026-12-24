@@ -266,7 +266,7 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
   void open(const std::shared_ptr<Space>& space) {
     space->open_running = true;
     set_phase(*space, SpacePhase::opening);
-    store.registers().open(space->name, register_options(), options.deadline, strand, [weak = weak_from_this(), space](dagda::SpaceOpened opened) {
+    store.registers().open(space->name, paths_options(), options.deadline, strand, [weak = weak_from_this(), space](dagda::SpaceOpened opened) {
       const auto core = weak.lock();
       if (!core || core->is_stopped()) return;
       space->open_running = false;

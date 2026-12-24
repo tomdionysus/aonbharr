@@ -70,7 +70,7 @@ class GrantingCheck final : public AdminCheck {
 struct FakeIntake {
   std::vector<TenantWrite> asked;
   std::function<TenantWritten(const TenantWrite&)> answer = [](const TenantWrite& write) {
-    return TenantWritten{TenantWritten::Outcome::made, {}, encode(write.record)};
+    return TenantWritten{TenantWritten::Outcome::made, {}, encode(write.record), digest_of_one(encode(write.record))};
   };
 
   RequestWrite request() {
@@ -661,8 +661,8 @@ TEST(ServeAdminApi, AChangeIsOfTheRecordIfMatchNamesAndAnsweredWithItsTag) {
   EXPECT_EQ(asked.record, settings_record());
   // The record the tag was taken from matches; any other does not.
   ASSERT_TRUE(asked.matches);
-  EXPECT_TRUE(asked.matches(encode(held)));
-  EXPECT_FALSE(asked.matches(encode(settings_record())));
+  EXPECT_TRUE(asked.matches(digest_of_one(encode(held))));
+  EXPECT_FALSE(asked.matches(digest_of_one(encode(settings_record()))));
   EXPECT_EQ(text_at(object_of(got), "id"), "acme");
   EXPECT_EQ(text_at(object_of(got), "index"), "home.html");
   EXPECT_NE(field(got, Field::etag), read);
@@ -671,10 +671,10 @@ TEST(ServeAdminApi, AChangeIsOfTheRecordIfMatchNamesAndAnsweredWithItsTag) {
   // A weak tag never matches strongly (RFC 9110 13.1.1); `*` matches any record there is.
   serving.send("PUT", "/api/v1/tenants/acme", settings_body(), admin + "If-Match: W/" + read + "\r\n");
   ASSERT_EQ(serving.intake.asked.size(), 2u);
-  EXPECT_FALSE(serving.intake.asked.back().matches(encode(held)));
+  EXPECT_FALSE(serving.intake.asked.back().matches(digest_of_one(encode(held))));
   serving.send("PUT", "/api/v1/tenants/acme", settings_body(), admin + "If-Match: *\r\n");
   ASSERT_EQ(serving.intake.asked.size(), 3u);
-  EXPECT_TRUE(serving.intake.asked.back().matches(encode(settings_record())));
+  EXPECT_TRUE(serving.intake.asked.back().matches(digest_of_one(encode(settings_record()))));
 }
 
 // The contract's "Errors": `unavailable` says that nothing was made, `timed_out` that it may still be.
@@ -689,7 +689,7 @@ TEST(ServeAdminApi, EachOutcomeOfTheIntakeIsItsStatus) {
       {Outcome::unknown, 503u, "timed_out"},
   };
   for (const auto& [outcome, status, code] : cases) {
-    serving.intake.answer = [outcome = outcome](const TenantWrite&) { return TenantWritten{outcome, "because", {}}; };
+    serving.intake.answer = [outcome = outcome](const TenantWrite&) { return TenantWritten{outcome, "because", {}, {}}; };
     for (const bool post : {true, false}) {
       const auto got =
           post ? serving.send("POST", "/api/v1/tenants", settings_body("fresh")) : serving.send("PUT", "/api/v1/tenants/acme", settings_body(), if_match);
@@ -705,7 +705,7 @@ TEST(ServeAdminApi, EachOutcomeOfTheIntakeIsItsStatus) {
 TEST(ServeAdminApi, AWriteMadeWhoseRecordCannotBeReadIsA500) {
   Administering serving;
   ASSERT_SERVES(serving, "acme");
-  serving.intake.answer = [](const TenantWrite&) { return TenantWritten{TenantWritten::Outcome::made, {}, bytes("garbage")}; };
+  serving.intake.answer = [](const TenantWrite&) { return TenantWritten{TenantWritten::Outcome::made, {}, bytes("garbage"), {}}; };
   const auto if_match = admin + "If-Match: " + serving.tag("acme") + "\r\n";
   for (const bool post : {true, false}) {
     const auto got =

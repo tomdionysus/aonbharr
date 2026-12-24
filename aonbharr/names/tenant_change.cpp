@@ -85,9 +85,7 @@ void read_field(dannan::net::Reader& in, uint8_t field, TenantChange& change) {
   } else if (field == field_cache) {
     change.cache = read_cache(in);
   } else if (field == field_base) {
-    auto& base = change.base.emplace();
-    base.stamp = in.u64();
-    base.node.bytes = in.fixed<16>();
+    change.base = in.fixed<32>();
   } else if (field == field_hosts) {
     const uint16_t hosts = in.u16();
     // Each host takes at least its length.
@@ -144,8 +142,7 @@ dannan::net::Bytes encode(const TenantChange& change) {
   }
   if (change.base) {
     out.u8(field_base);
-    out.u64(change.base->stamp);
-    out.fixed(change.base->node.bytes);
+    out.fixed(*change.base);
   }
   if (change.hosts) {
     if (change.hosts->size() > UINT16_MAX) throw BadTenant("tenant change: past the bound");

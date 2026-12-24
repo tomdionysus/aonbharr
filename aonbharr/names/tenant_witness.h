@@ -35,7 +35,7 @@ inline constexpr dannan::net::MessageType tenant_question_type{1024};
 struct TenantAsked {
   std::string failed;  // why this node could not look at the record itself; empty when it did
   TenantAnswers answers;
-  std::optional<dagda::heads::Register> record;  // as this node holds it
+  std::optional<dagda::heads::Register> record;  // as this node holds it, its siblings included
 };
 
 // Thread-safe; each call waits on nothing but stop(). `store`, `nodes` and `routes` outlive it.

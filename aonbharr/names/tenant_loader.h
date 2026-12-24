@@ -39,6 +39,7 @@
 #include "aonbharr/names/tenant.h"
 #include "dagda/context.h"
 #include "dannan/contract/time_source.h"
+#include "dannan/identity/crypto.h"
 #include "dannan/sched/retry.h"
 #include "dannan/status/log.h"
 
@@ -55,12 +56,23 @@ struct RefusedTenant {
   bool operator==(const RefusedTenant&) const = default;
 };
 
+// A tenant that holds more than one record, written on the two sides of a split. It is served
+// (standing_tenant()), and an administrator's change to it settles them.
+struct UnsettledTenant {
+  std::string id;
+  std::size_t records = 0;
+
+  bool operator==(const UnsettledTenant&) const = default;
+};
+
 // One load, whole: everything read at one head.
 struct Tenants {
   dagda::heads::HeadIdentity at;          // generation 0: nothing was ever written
   std::map<std::string, Tenant> records;  // by tenant id
   HostTable hosts{std::map<std::string, Tenant>{}};
-  std::vector<RefusedTenant> refused;  // ascending by key
+  std::vector<RefusedTenant> refused;                        // ascending by key
+  std::map<std::string, dannan::identity::Hash256> digests;  // by tenant id: what names each entry (names/tenant_entry.h)
+  std::vector<UnsettledTenant> unsettled;                    // ascending by id
 };
 
 struct TenantLoaderOptions {

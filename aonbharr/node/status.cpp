@@ -60,6 +60,10 @@ std::string first_of(const std::vector<T>& all, Say say) {
 
 std::string say_refused(const names::RefusedTenant& refused) { return shown(refused.key, part_max) + ": " + shown(refused.why, refused_why_max); }
 
+std::string say_unsettled(const names::UnsettledTenant& tenant) {
+  return shown(tenant.id, names::label_max_bytes) + ": " + std::to_string(tenant.records) + " records";
+}
+
 std::string say_conflict(const names::HostConflict& conflict) {
   const auto named = std::min(conflict.tenants.size(), conflict_tenants_max);
   std::string out = shown(conflict.host, part_max) + " claimed by ";
@@ -79,6 +83,8 @@ void publish_tenants(dannan::status::Surface& surface, const names::LoaderState&
   surface.publish("aonbharr.tenants.loaded", static_cast<std::uint64_t>(snapshot->records.size()));
   surface.publish("aonbharr.tenants.refused", static_cast<std::uint64_t>(snapshot->refused.size()));
   surface.publish("aonbharr.tenants.refused_first", first_of(snapshot->refused, say_refused));
+  surface.publish("aonbharr.tenants.unsettled", static_cast<std::uint64_t>(snapshot->unsettled.size()));
+  surface.publish("aonbharr.tenants.unsettled_first", first_of(snapshot->unsettled, say_unsettled));
   surface.publish("aonbharr.tenants.conflicts", static_cast<std::uint64_t>(conflicts.size()));
   surface.publish("aonbharr.tenants.conflicts_first", first_of(conflicts, say_conflict));
 }

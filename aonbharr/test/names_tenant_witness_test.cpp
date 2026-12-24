@@ -21,8 +21,10 @@
 #include <utility>
 #include <vector>
 
+#include "aonbharr/names/tenant_entry.h"
 #include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/names/tenant_witness.h"
+#include "aonbharr/test/fixtures/tenants_space.h"
 #include "dagda/test/fixtures/sim_nodes.h"
 
 namespace aonbharr::names {
@@ -47,7 +49,7 @@ class NamesTenantWitness : public ::testing::Test {
     EXPECT_TRUE(until([&] { return acquainted(); }));
     for (size_t i = 0; i < nodes.size(); ++i) {
       const auto opened = call<dagda::SpaceOpened>(
-          [&](auto executor, auto done) { stores.api(i).registers().open(tenants_space, dagda::Context::Registers::defaults(), deadline, executor, done); });
+          [&](auto executor, auto done) { stores.api(i).registers().open(tenants_space, test::peer_tenants_options(), deadline, executor, done); });
       EXPECT_TRUE(opened && opened->opened);
       auto& context = nodes.node(i).context();
       witnesses.push_back(std::make_unique<TenantWitness>(stores.api(i), context.nodes(), context.routes(), world.io.get_executor(), deadline));
@@ -126,7 +128,7 @@ TEST_F(NamesTenantWitness, EveryMemberAnswersForItself) {
   EXPECT_EQ(held.answers.peers.size(), 2u);
   EXPECT_EQ(disagreement(held.answers), "");
   ASSERT_TRUE(held.answers.own.held);
-  EXPECT_EQ(held.answers.own.held->version, held.record->version());
+  EXPECT_EQ(*held.answers.own.held, digest_of(*held.record));
 }
 
 TEST_F(NamesTenantWitness, AMemberThatIsAwayIsNamed) {

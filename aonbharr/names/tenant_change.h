@@ -13,8 +13,9 @@
 // daemon applies it to the record it finds (names/tenant_intake.h). The values are absolute: a change
 // applied twice is the change applied once.
 //
-// Before it writes the record the daemon puts into the change the version of the one it read, its
-// base. A change found with a base may have been made already: it is made again only to that version.
+// Before it writes the record the daemon puts into the change the digest of what the tenant's key held
+// when it was read (names/tenant_entry.h), its base. A change found with a base may have been made
+// already: it is made again only to what it was begun on.
 //
 // As with the record, decode_tenant_change() is a parser of untrusted input with one encoding for
 // each change, and encode() refuses what it would. A field that no record could carry is refused in
@@ -32,11 +33,12 @@
 #include "aonbharr/names/entry.h"
 #include "aonbharr/names/tenant.h"
 #include "dagda/heads/register_map.h"
+#include "dannan/identity/crypto.h"
 #include "dannan/net/codec.h"
 
 namespace aonbharr::names {
 
-inline constexpr uint8_t tenant_change_format = 3;
+inline constexpr uint8_t tenant_change_format = 4;
 inline constexpr std::size_t tenant_change_max_bytes = dagda::heads::RegisterMap::value_max_bytes;
 // The end of a change's file name, after the tenant's id; no tenant id has a `.`.
 inline constexpr std::string_view tenant_change_suffix = ".change";
@@ -53,14 +55,14 @@ struct TenantChange {
   std::optional<std::string> index;   // empty: no index rule
   std::vector<TenantHeader> headers;  // ascending, no repeats; an empty value takes the header away
 
-  std::optional<dagda::heads::RegisterVersion> base;  // the record it is being made to; the daemon's, never the command's
+  std::optional<dannan::identity::Hash256> base;  // digest_of() what it is being made to; the daemon's, never the command's
 
   bool operator==(const TenantChange&) const = default;
 };
 
-// Throws BadTenant for a change of nothing, or one format 3 cannot carry.
+// Throws BadTenant for a change of nothing, or one format 4 cannot carry.
 dannan::net::Bytes encode(const TenantChange& change);
-// Throws BadTenant for anything but exactly one format 3 change of at most tenant_change_max_bytes.
+// Throws BadTenant for anything but exactly one format 4 change of at most tenant_change_max_bytes.
 TenantChange decode_tenant_change(std::span<const uint8_t> bytes);
 
 // The tenant with the change made; encode() judges whether a record can carry it.

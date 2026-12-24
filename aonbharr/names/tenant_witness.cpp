@@ -15,6 +15,7 @@
 
 #include "aonbharr/names/adopt.h"
 #include "aonbharr/names/tenant.h"
+#include "aonbharr/names/tenant_entry.h"
 #include "aonbharr/names/tenant_loader.h"
 
 namespace aonbharr::names {
@@ -74,7 +75,7 @@ TenantHolding holding(const Look& look, const Standing& standing) {
   out.current = look.current;
   out.lags = look.lags;
   out.unheard = look.unheard;
-  if (look.record) out.held = HeldTenant{look.record->version(), dannan::identity::sha256(look.record->value)};
+  if (look.record) out.held = digest_of(*look.record);
   return out;
 }
 
@@ -140,6 +141,8 @@ struct TenantWitness::Core : std::enable_shared_from_this<Core> {
   void read_record(const dagda::heads::SpaceId& space, const std::string& tenant, Looked done) {
     store.registers().get(space, tenant, step(), strand, guarded([tenant, done](Core&, dagda::RegisterRead read) {
                             if (!read.finished) return done(failed_look("reading the tenant " + tenant + ": " + read.why));
+                            if (!read.value && !read.siblings.empty()) return done(failed_look("the tenant " + tenant + " holds a removal beside a record"));
+                            if (read.value) read.value->siblings = std::move(read.siblings);
                             done(current_look(std::move(read.value)));
                           }));
   }
