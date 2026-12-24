@@ -38,9 +38,11 @@
 
 #include "aonbharr/names/tenant.h"
 #include "aonbharr/names/tenant_change.h"
+#include "aonbharr/names/tenant_entry.h"
 #include "aonbharr/names/tenant_intake.h"
 #include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/names/tenant_witness.h"
+#include "aonbharr/test/fixtures/tenants_space.h"
 #include "dagda/context.h"
 #include "dagda/test/fixtures/sim_nodes.h"
 #include "dannan/identity/durable_file.h"
@@ -173,7 +175,7 @@ class NamesTenantIntake : public ::testing::Test {
     pool = std::make_unique<dannan::sched::WorkerPool>(config, gates, &clock, nullptr, [] { return 0.0; });
     pool->start();
     const auto opened = call<dagda::SpaceOpened>(
-        [&](auto executor, auto done) { stores.api(1).registers().open(tenants_space, dagda::Context::Registers::defaults(), deadline, executor, done); });
+        [&](auto executor, auto done) { stores.api(1).registers().open(tenants_space, test::peer_tenants_options(), deadline, executor, done); });
     EXPECT_TRUE(opened && opened->opened);
     if (opened) space = opened->space;
     intake = intake_on(0, directory);
@@ -675,7 +677,7 @@ class NamesTenantIntakeOfThree : public NamesTenantIntake {
  protected:
   NamesTenantIntakeOfThree() : NamesTenantIntake(3) {
     const auto opened = call<dagda::SpaceOpened>(
-        [&](auto executor, auto done) { stores.api(2).registers().open(tenants_space, dagda::Context::Registers::defaults(), deadline, executor, done); });
+        [&](auto executor, auto done) { stores.api(2).registers().open(tenants_space, test::peer_tenants_options(), deadline, executor, done); });
     EXPECT_TRUE(opened && opened->opened);
   }
 };
@@ -762,7 +764,7 @@ TEST_F(NamesTenantIntake, AChangeTakenBackBeforeItIsMadeIsNotMade) {
 TEST_F(NamesTenantIntake, AChangeBegunOnAnotherRecordIsLeftAndItsDifferencesNamed) {
   write("acme", record(serving("acme.org")));
   auto change = referrer("no-referrer");
-  change.base.emplace().stamp = 1;
+  change.base.emplace().front() = 1;
   leave("acme.change", record(change));
   intake->take_up();
   ASSERT_TRUE(until([&] { return warnings() == 1; }));
@@ -986,9 +988,14 @@ class NamesTenantIntakeRequest : public NamesTenantIntake {
   using Outcome = TenantWritten::Outcome;
 
   static TenantWrite adding(const std::string& id, const Tenant& tenant) { return {TenantWrite::Kind::add, id, tenant, {}}; }
-  // A change to `wanted`, asked of the record `read`.
-  static TenantWrite changing(const std::string& id, const Tenant& wanted, const Tenant& read) {
-    return {TenantWrite::Kind::change, id, wanted, [held = encode(read)](const dannan::net::Bytes& record) { return record == held; }};
+  // A change to `wanted`, asked of the record `read`: of what the cluster holds now when that is it, and
+  // of an entry nobody holds when it is not.
+  TenantWrite changing(const std::string& id, const Tenant& wanted, const Tenant& read) {
+    dannan::identity::Hash256 asked{};
+    const auto held = call<dagda::RegisterRead>([&](auto executor, auto done) { stores.api(1).registers().get(space, id, deadline, executor, done); });
+    EXPECT_TRUE(held && held->finished);
+    if (held && held->value && std::string(held->value->value.begin(), held->value->value.end()) == record(read)) asked = digest_of(*held->value);
+    return {TenantWrite::Kind::change, id, wanted, [asked](const dannan::identity::Hash256& digest) { return digest == asked; }};
   }
   std::optional<TenantWritten> ask(TenantWrite asked) {
     return call<TenantWritten>([&](auto executor, auto done) { intake->request(std::move(asked), executor, done); });

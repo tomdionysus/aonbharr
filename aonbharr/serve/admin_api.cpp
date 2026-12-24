@@ -91,14 +91,9 @@ json::object described(const std::string& id, const names::Tenant& tenant) {
   };
 }
 
-// The tenant's version, strong (RFC 9110 8.8.3): the digest of its record, which changes with
-// anything the tenant answers with.
-std::string tag_of(const names::Tenant& tenant) {
-  dannan::identity::Sha256Hasher hasher;
-  const auto bytes = names::encode(tenant);
-  hasher.update(std::span<const uint8_t>(bytes));
-  return "\"" + dannan::identity::hex(hasher.finish()) + "\"";
-}
+// The tenant's version, strong (RFC 9110 8.8.3): the digest of every record its key holds
+// (names/tenant_entry.h), which changes with anything the tenant answers with, and with a settle.
+std::string tag_of(const dannan::identity::Hash256& digest) { return "\"" + dannan::identity::hex(digest) + "\""; }
 
 // A body that is not the contract's NewTenant or TenantSettings.
 struct BadBody : std::runtime_error {
@@ -342,7 +337,7 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
     const auto found = all->records.find(exchange->parameters().at("tenant"));
     if (found == all->records.end()) return exchange->respond(admin_error(Status::not_found, "not_found", "no such tenant"));
     auto out = json_answer(Status::ok, described(found->first, found->second));
-    out.headers.set(Field::etag, tag_of(found->second));
+    out.headers.set(Field::etag, tag_of(all->digests.at(found->first)));
     exchange->respond(std::move(out));
   }
 
@@ -351,7 +346,7 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
   void write_tenant(const ExchangePtr& exchange, bool add) {
     if (!permitted(*exchange, admin_scope)) return;
     std::string id;
-    std::function<bool(const dannan::net::Bytes&)> matches;
+    std::function<bool(const dannan::identity::Hash256&)> matches;
     if (!add) {
       id = exchange->parameters().at("tenant");
       if (!names::is_tenant_id(id)) return exchange->respond(admin_error(Status::not_found, "not_found", "no such tenant"));
@@ -366,13 +361,8 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
         return exchange->respond(admin_error(Status::bad_request, "invalid", why.what()));
       }
       // Compared strongly, so a weak tag never matches; `*` matches whatever record there is.
-      matches = [tags = std::move(tags)](const dannan::net::Bytes& record) {
-        if (!tags) return true;
-        try {
-          return std::find(tags->begin(), tags->end(), tag_of(names::decode_tenant(record))) != tags->end();
-        } catch (const names::BadTenant&) {
-          return false;
-        }
+      matches = [tags = std::move(tags)](const dannan::identity::Hash256& held) {
+        return !tags || std::find(tags->begin(), tags->end(), tag_of(held)) != tags->end();
       };
     }
     exchange->read_whole(options.body_bytes, [core = shared_from_this(), exchange, add, id = std::move(id), matches = std::move(matches)](
@@ -383,7 +373,7 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
     });
   }
 
-  void ask(const ExchangePtr& exchange, bool add, std::string id, std::function<bool(const dannan::net::Bytes&)> matches, const std::string& body) {
+  void ask(const ExchangePtr& exchange, bool add, std::string id, std::function<bool(const dannan::identity::Hash256&)> matches, const std::string& body) {
     names::TenantWrite asked;
     try {
       std::string why;
@@ -420,7 +410,7 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
           return exchange.respond(admin_error(Status::internal_server_error, "internal", "the write was made and its record cannot be read here"));
         }
         auto out = json_answer(add ? Status::created : Status::ok, described(id, tenant));
-        out.headers.set(Field::etag, tag_of(tenant));
+        out.headers.set(Field::etag, tag_of(written.digest));
         return exchange.respond(std::move(out));
       }
       case Outcome::duplicate:
@@ -430,7 +420,7 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
       case Outcome::changed:
         return exchange.respond(admin_error(Status::precondition_failed, "changed", "the tenant is no longer the version If-Match names"));
       case Outcome::refused:
-        return exchange.respond(admin_error(Status::bad_request, "invalid", "no record can carry it"));
+        return exchange.respond(admin_error(Status::bad_request, "invalid", "the tenant cannot become it: " + written.why));
       case Outcome::busy:
         return exchange.respond(unavailable("busy", "another write for the tenant waits"));
       case Outcome::unavailable:

@@ -10,10 +10,10 @@
 #include <boost/asio/post.hpp>
 #include <boost/asio/strand.hpp>
 #include <optional>
-#include <span>
 #include <utility>
 
 #include "aonbharr/names/adopt.h"
+#include "aonbharr/names/tenant_entry.h"
 #include "dannan/contract/published.h"
 #include "dannan/contract/thread_safety.h"
 #include "dannan/contract/time_wait.h"
@@ -29,28 +29,40 @@ using dagda::heads::Register;
 // The registers read so far, by key, either served or refused: one load or one catch-up's copy.
 struct Records {
   std::map<std::string, Tenant> served;
-  std::map<std::string, std::string> refused;  // key to why
-  std::map<std::string, uint64_t> held;        // key to its key and value's bytes
-  uint64_t bytes = 0;                          // the sum of `held`
+  std::map<std::string, std::string> refused;                // key to why
+  std::map<std::string, dannan::identity::Hash256> digests;  // of those served
+  std::map<std::string, std::size_t> unsettled;              // of those served, how many records each holds that holds more than one
+  std::map<std::string, uint64_t> held;                      // key to its bytes and its records'
+  uint64_t bytes = 0;                                        // the sum of `held`
 
   // `value` is what the key holds, none for absent. Expiry is the caller's.
   void set(const std::string& key, const std::optional<Register>& value) {
     served.erase(key);
     refused.erase(key);
+    digests.erase(key);
+    unsettled.erase(key);
     if (const auto was = held.find(key); was != held.end()) {
       bytes -= was->second;
       held.erase(was);
     }
-    if (!value || value->tombstone) return;
-    const uint64_t size = key.size() + value->value.size();
+    if (!value || (value->tombstone && value->siblings.empty())) return;
+    const uint64_t size = key.size() + bytes_held(*value);
     held.emplace(key, size);
     bytes += size;
     if (!is_tenant_id(key)) {
       refused.emplace(key, "the key is not a tenant id");
       return;
     }
+    // Aonbharr removes no tenant's record, so another did; which of the two stands is not for this node to say.
+    if (value->tombstone) {
+      refused.emplace(key, "the key holds a removal beside a record");
+      return;
+    }
     try {
-      served.emplace(key, decode_tenant(std::span<const uint8_t>(value->value.data(), value->value.size())));
+      auto entry = tenant_entry(*value);
+      served.emplace(key, std::move(entry.tenant));
+      digests.emplace(key, entry.digest);
+      if (entry.records > 1) unsettled.emplace(key, entry.records);
     } catch (const BadTenant& bad) {
       refused.emplace(key, bad.what());
     }
@@ -149,13 +161,16 @@ struct TenantLoader::Core : std::enable_shared_from_this<Core> {
   void open() {
     busy = true;
     set_state(LoaderPhase::opening);
-    store.registers().open(tenants_space, register_options(), options.deadline, strand, guarded([](Core& core, dagda::SpaceOpened opened) {
-                             core.busy = false;
-                             if (!opened.opened && !is_open_here(core.store, opened.space, core.strand))
-                               return core.failed("opening " + std::string(tenants_space) + ": " + opened.why);
-                             core.space = opened.space;
-                             core.advance();
-                           }));
+    store.registers().open(
+        tenants_space, tenants_options(), options.deadline, strand, guarded([](Core& core, dagda::SpaceOpened opened) {
+          core.busy = false;
+          if (!opened.opened && !is_open_here(core.store, opened.space, core.strand))
+            return core.failed("opening " + std::string(tenants_space) + ": " + opened.why);
+          if (!opened.adverts_refused.empty())
+            core.log.warn(std::to_string(opened.adverts_refused.size()) + " adverts of " + std::string(tenants_space) + " were refused: " + opened.adverts_why);
+          core.space = opened.space;
+          core.advance();
+        }));
   }
 
   void place_watch() {
@@ -272,9 +287,18 @@ struct TenantLoader::Core : std::enable_shared_from_this<Core> {
       const auto before = loaded.refused.find(key);
       if (before == loaded.refused.end() || before->second != why) log.warn("refused tenant register " + key + ": " + why);
     }
+    for (const auto& [id, count] : records.unsettled) {
+      const auto before = loaded.unsettled.find(id);
+      if (before == loaded.unsettled.end() || before->second != count)
+        log.warn("the tenant " + id + " holds " + std::to_string(count) +
+                 " records, written on the two sides of a split: a change to it settles them, and until then it is served with only the upload keys all of "
+                 "them hold");
+    }
     auto snapshot = std::make_shared<Tenants>();
     snapshot->at = at;
     snapshot->records = records.served;
+    snapshot->digests = records.digests;
+    for (const auto& [id, count] : records.unsettled) snapshot->unsettled.push_back({id, count});
     snapshot->hosts = HostTable(records.served);
     for (const auto& [key, why] : records.refused) snapshot->refused.push_back({key, why});
     if (snapshot->hosts.conflicts() != conflicts) {

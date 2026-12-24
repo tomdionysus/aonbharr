@@ -21,6 +21,7 @@
 #include <utility>
 #include <vector>
 
+#include "aonbharr/names/tenant_entry.h"
 #include "aonbharr/serve/upload_key.h"
 #include "aonbharr/test/fixtures/paths_cluster.h"
 #include "aonbharr/test/fixtures/serving.h"
@@ -41,6 +42,13 @@ inline names::UploadKey key_of(const std::string& tenant, const std::string& id,
   return {id, upload_key_verifier(tenant, id, dannan::identity::Secret(std::span<const uint8_t>(secret_bytes(fill)))), scope};
 }
 
+// What names an entry of the one record `bytes`, as the loader and the intake have it.
+inline dannan::identity::Hash256 digest_of_one(std::vector<uint8_t> bytes) {
+  dagda::heads::Register held;
+  held.value = std::move(bytes);
+  return names::digest_of(held);
+}
+
 // Each tenant with two keys: `ci` (filled with 1) writes under /builds, `root` (with 2) anywhere.
 inline std::shared_ptr<const names::Tenants> keyed(std::vector<std::pair<std::string, uint64_t>> bounds,
                                                    const std::function<void(names::Tenant&)>& change = {}) {
@@ -48,6 +56,7 @@ inline std::shared_ptr<const names::Tenants> keyed(std::vector<std::pair<std::st
   for (auto& [id, tenant] : out->records) {
     tenant.upload_keys = {key_of(id, "ci", 1, "/builds"), key_of(id, "root", 2, "/")};
     if (change) change(tenant);
+    out->digests[id] = digest_of_one(names::encode(tenant));
   }
   return out;
 }

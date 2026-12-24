@@ -27,6 +27,7 @@
 
 #include "aonbharr/names/tenant.h"
 #include "aonbharr/names/tenant_loader.h"
+#include "aonbharr/test/fixtures/tenants_space.h"
 #include "dagda/context.h"
 #include "dagda/test/fixtures/sim_nodes.h"
 #include "dannan/status/log.h"
@@ -91,7 +92,7 @@ class Fixture {
     nodes.start_all();
     EXPECT_TRUE(dagda::test::run_paced(world, [&] { return everyone_knows_everyone(nodes); }));
     if (open)
-      for (size_t i = 1; i < size; ++i) space = opened(i, Context::Registers::defaults());
+      for (size_t i = 1; i < size; ++i) space = opened(i, test::peer_tenants_options());
     make_loader(options);
   }
   ~Fixture() { loader->stop(); }
@@ -337,7 +338,7 @@ TEST(NamesTenantLoader, RetriesAFailureOnTheInjectedTime) {
   // The space opened on a peer with options other than the defaults and written, so its head
   // records them: the loader's open is refused, every time, so each attempt fails.
   Fixture fixture(2, {}, false);
-  auto other = Context::Registers::defaults();
+  auto other = test::peer_tenants_options();
   other.form.stamp = dagda::heads::StampKind::lamport;
   fixture.space = fixture.opened(1, other);
   fixture.commit(1, {dagda::heads::RegisterOp::put("acme", record(serving({"example.org"})))});
@@ -369,7 +370,7 @@ TEST(NamesTenantLoader, RetriesAFailureOnTheInjectedTime) {
 // open is refused: the tenants are loaded all the same.
 TEST(NamesTenantLoader, LoadsASpaceThatIsOpenAlready) {
   Fixture fixture;
-  (void)fixture.opened(0, Context::Registers::defaults());
+  (void)fixture.opened(0, test::peer_tenants_options());
   fixture.commit(1, {dagda::heads::RegisterOp::put("acme", record(serving({"example.org"})))});
   fixture.loader->start();
   ASSERT_TRUE(fixture.until([&] { return fixture.loader->state().phase == LoaderPhase::loaded; })) << fixture.describe();

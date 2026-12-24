@@ -236,7 +236,7 @@ class PathsCluster {
   // The space as a node's store holds it, beside the namespace; one open there already is as good.
   dagda::heads::SpaceId open(size_t node, const std::string& tenant) {
     const auto opened = call<dagda::SpaceOpened>(
-        world, [&](auto executor, auto done) { stores.api(node).registers().open(paths_space(tenant), register_options(), deadline, executor, done); });
+        world, [&](auto executor, auto done) { stores.api(node).registers().open(paths_space(tenant), paths_options(), deadline, executor, done); });
     EXPECT_TRUE(opened && (opened->opened || is_open_here(stores.api(node), opened->space, world.io.get_executor())))
         << (opened ? opened->why : "never answered");
     return opened ? opened->space : dagda::heads::SpaceId{};
@@ -283,7 +283,7 @@ class PathsCluster {
   // The space the namespace opened on node 0: a second open is refused, and names it.
   dagda::heads::SpaceId space_of(const std::string& tenant) {
     const auto opened = call<dagda::SpaceOpened>(
-        world, [&](auto executor, auto done) { stores.api(0).registers().open(paths_space(tenant), register_options(), deadline, executor, done); });
+        world, [&](auto executor, auto done) { stores.api(0).registers().open(paths_space(tenant), paths_options(), deadline, executor, done); });
     EXPECT_TRUE(opened);
     return opened ? opened->space : dagda::heads::SpaceId{};
   }

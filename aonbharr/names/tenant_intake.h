@@ -15,7 +15,8 @@
 //
 // Both are made under the one lease for changes and only when every member of the agreed roster
 // answers, is caught up and holds the same record (names/tenant_witness.h): a write is finished once
-// its writer alone holds it, so any member may hold one no other has. The lease puts two nodes' writes
+// a majority of the members holds it, and one that fell short stands where it landed, so a member may
+// hold one that others have not. The lease puts two nodes' writes
 // in order and no more. After the write every member is asked
 // again, and only when all hold the new record is the tenant said to be added or changed; until then
 // that is not known, the log names who did not say, and the file stays.
@@ -25,11 +26,17 @@
 // its write or its removal was cut short, and it goes.
 //
 // A change writes the whole record back, so one made to an older record would undo another's and could
-// bring back a key withdrawn since. The version read goes into the change's file, synced, and the
-// record is written on condition that it is there still. A change found begun is made again only to the
-// version it was begun on; if the record is another's by then and does not hold it, the file is left,
-// logged WARN with the names of the fields that differ. So is one for a tenant that is not there, or
-// with a result no record can carry. A round that ends gives the lease back, one left by a crash included.
+// bring back a key withdrawn since. The digest of what was read (names/tenant_entry.h) goes into the
+// change's file, synced, and the record is written on condition that this is there still. A change
+// found begun is made again only to what it was begun on; if another has written the tenant by then and
+// it does not hold the change, the file is left, logged WARN with the names of the fields that differ.
+// So is one for a tenant that is not there, or with a result no record can carry. A round that ends
+// gives the lease back, one left by a crash included.
+//
+// A tenant written on both sides of a split holds a record of each. A change to it is made to what is
+// served meanwhile (standing_tenant()) and replaces every record read, which settles them; one that
+// asks for just what is served does so too. No change makes a retired tenant live again, and none
+// settles live records into one that would read as retired (why_not_written()).
 //
 // What remains: a holder not heard for ten minutes loses the lease, and the condition on the write is
 // its own node's view only, so one that stood still that long between its read and its write, and
@@ -49,7 +56,7 @@
 // decided"): the request is a file like the operator's, and its answer follows the file. Before it is
 // left the members are asked, and what they hold decides at once, with nothing written: an id that has
 // a record, a change to no tenant, or to a record other than the caller read (If-Match). A change is
-// written whole (names/tenant_change.h, whole_settings) on the version read, so a later one is never
+// written whole (names/tenant_change.h, whole_settings) on what was read, so a later one is never
 // undone. The file's removal answers made; a file left as one that cannot be made is removed and
 // answered so; one not made by the deadline is answered unknown and stays, to be made later. One write
 // waits for a tenant at a time: another, or a file an operator left for it, answers busy, never queued
@@ -66,6 +73,7 @@
 #include "dagda/context.h"
 #include "dannan/context.h"
 #include "dannan/contract/time_source.h"
+#include "dannan/identity/crypto.h"
 #include "dannan/sched/retry.h"
 #include "dannan/sched/worker_pool.h"
 #include "dannan/status/log.h"
@@ -88,8 +96,8 @@ struct TenantWrite {
   Kind kind = Kind::add;
   std::string tenant;
   Tenant record;  // add: the record; change: the settings wanted, whole, its keys not read
-  // change: whether the record the members hold is the one the caller read (If-Match); unset for any.
-  std::function<bool(const dannan::net::Bytes&)> matches;
+  // change: whether what the members hold, by its digest, is what the caller read (If-Match); unset for any.
+  std::function<bool(const dannan::identity::Hash256&)> matches;
 };
 
 // What became of it.
@@ -100,13 +108,14 @@ struct TenantWritten {
     absent,       // change: there is no such tenant; nothing written
     changed,      // change: the record held is not the one read; its file, if left, is removed
     busy,         // another write for the tenant waits; nothing written
-    refused,      // no record can carry it; nothing written, or its file removed
+    refused,      // no record can carry it, or the tenant may not become it; nothing written, or its file removed
     unavailable,  // not every member answered and agreed; nothing written
     unknown,      // written, and not confirmed by the deadline, or the intake stopped: the file stays
   };
   Outcome outcome = Outcome::unknown;
-  std::string why;            // for a log; never a value
-  dannan::net::Bytes record;  // made: what the members hold
+  std::string why;                   // for a log; never a value
+  dannan::net::Bytes record;         // made: what the members hold
+  dannan::identity::Hash256 digest;  // made: its name, as digest_of() gives it
 };
 
 const char* outcome_name(TenantWritten::Outcome outcome);

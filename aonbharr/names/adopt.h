@@ -18,13 +18,25 @@
 
 namespace aonbharr::names {
 
-// What every register space of Aonbharr's is opened with. A commit finishes only once a majority of
-// the members hold it, so what a client or an operator is told was written outlives this node. The
-// head does not record it: it binds the commits of the node that opened with it, so every open
-// takes these.
-inline dagda::heads::RegisterOptions register_options() {
+// What Aonbharr's register spaces are opened with. A commit finishes only once a majority of the
+// agreed members hold it, so what a client or an operator is told was written outlives this node. The
+// head does not record that: it binds the commits of the node that opened with it, so every open
+// takes these. What becomes of two writes to one key on the two sides of a split is recorded, and is
+// asked for by name.
+
+// A tenant's paths: the later write is the path's.
+inline dagda::heads::RegisterOptions paths_options() {
   auto out = dagda::Context::Registers::defaults();
   out.majority = true;
+  out.form.concurrent = dagda::heads::ConcurrentRule::later_write_wins;
+  return out;
+}
+
+// The tenants: both records are kept until an administrator settles them (names/tenant_entry.h).
+inline dagda::heads::RegisterOptions tenants_options() {
+  auto out = dagda::Context::Registers::defaults();
+  out.majority = true;
+  out.form.concurrent = dagda::heads::ConcurrentRule::keep_both;
   return out;
 }
 

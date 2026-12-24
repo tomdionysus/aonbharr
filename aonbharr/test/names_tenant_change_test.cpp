@@ -5,10 +5,11 @@
 // Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
 //
 
-// The change `aonbharrd set-tenant` leaves, format 3: TODO/2026-12-07-namespace-and-entries.md, "A
+// The change `aonbharrd set-tenant` leaves, format 4: TODO/2026-12-07-namespace-and-entries.md, "A
 // single-page app", "Changing a tenant", with the headers field of "Response headers by name", and
 // the fields of hosts, durability, bounds and index of TODO/2026-12-14-admin-api.md ("The change,
-// format 3"), byte for byte; every value it does not define refused, formats 1 and 2 among them;
+// format 3"), and the base of "Two records for one tenant", the digest of the entry the change was begun
+// on, byte for byte; every value it does not define refused, formats 1 to 3 among them;
 // one encoding for each change. Only what is named changes, an empty value clears it, and clearing
 // the fallback clears its exceptions. Settings given whole (the admin API's PUT) are a change that
 // names every setting and leaves the keys alone.
@@ -40,8 +41,8 @@ TenantChange sample() {
   change.fallback_except = {"/assets/"};
   change.cache = CachePolicy{.no_cache = true, .max_age = 60};
   change.headers = {{"content-security-policy", "a b"}, {"referrer-policy", ""}};
-  change.base.emplace().stamp = 0x0102;
-  change.base->node.bytes.back() = 0x09;
+  change.base.emplace().front() = 0x01;
+  change.base->back() = 0x09;
   return change;
 }
 
@@ -69,16 +70,16 @@ TenantChange every_field() {
   return change;
 }
 
-TEST(NamesTenantChange, LaysOutFormatThreeAsTheDesignNotesSay) {
+TEST(NamesTenantChange, LaysOutFormatFourAsTheDesignNotesSay) {
   const std::vector<std::pair<std::string, Bytes>> fields = {
-      {"format", {0x03}},
+      {"format", {0x04}},
       {"left: i64 seconds", {0x00, 0x00, 0x00, 0x00, 0x69, 0x3A, 0x0E, 0x80}},
       {"fields: u8 count", {0x0A}},
       {"1, fallback", {0x01, 0x00, 0x00, 0x00, 0x0B, '/', 'i', 'n', 'd', 'e', 'x', '.', 'h', 't', 'm', 'l'}},
       {"2, its exceptions: u16 count, strings", {0x02, 0x00, 0x01, 0x00, 0x00, 0x00, 0x08, '/', 'a', 's', 's', 'e', 't', 's', '/'}},
       {"3, cache: flags, u32 max-age", {0x03, 0x14, 0x00, 0x00, 0x00, 0x3C}},
-      {"4, base: u64 stamp, the writer's id",
-       {0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09}},
+      {"4, base: the entry's digest, 32 bytes", {0x04, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                                 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x09}},
       {"5, hosts: u16 count, strings", {0x05, 0x00, 0x02, 0x00, 0x00, 0x00, 0x05, 'a', '.', 'o', 'r', 'g', 0x00, 0x00, 0x00, 0x05, 'b', '.', 'o', 'r', 'g'}},
       {"6, durability: u8, replicated", {0x06, 0x01}},
       {"7, entries_max: u64", {0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0xE8}},
@@ -128,7 +129,7 @@ TEST(NamesTenantChange, RoundTripsEachFieldAlone) {
 }
 
 struct RawChange {
-  uint8_t format = 3;
+  uint8_t format = 4;
   int64_t left = 5;
   uint8_t count = 1;
   std::function<void(dannan::net::Writer&)> fields = [](dannan::net::Writer& out) {
@@ -146,7 +147,7 @@ Bytes write(const RawChange& raw) {
   return out.take();
 }
 
-TEST(NamesTenantChange, RefusesWhatFormatThreeDoesNotDefine) {
+TEST(NamesTenantChange, RefusesWhatFormatFourDoesNotDefine) {
   ASSERT_NO_THROW((void)decode_tenant_change(write(RawChange{})));
   const auto header = [](dannan::net::Writer& out, uint8_t field, const std::string& value) {
     out.u8(field);
@@ -166,7 +167,8 @@ TEST(NamesTenantChange, RefusesWhatFormatThreeDoesNotDefine) {
       {"format 0", [](RawChange& r) { r.format = 0; }},
       {"format 1", [](RawChange& r) { r.format = 1; }},
       {"format 2", [](RawChange& r) { r.format = 2; }},
-      {"format 4", [](RawChange& r) { r.format = 4; }},
+      {"format 3", [](RawChange& r) { r.format = 3; }},
+      {"format 5", [](RawChange& r) { r.format = 5; }},
       {"left before the epoch", [](RawChange& r) { r.left = -1; }},
       {"a change of nothing",
        [](RawChange& r) {
@@ -187,8 +189,7 @@ TEST(NamesTenantChange, RefusesWhatFormatThreeDoesNotDefine) {
        [](RawChange& r) {
          r.fields = [](Writer& out) {
            out.u8(4);
-           out.u64(7);
-           out.fixed(dannan::identity::NodeId{}.bytes);
+           out.fixed(dannan::identity::Hash256{});
          };
        }},
       {"field 10", [&](RawChange& r) { r.fields = [=](Writer& out) { header(out, 10, "a"); }; }},

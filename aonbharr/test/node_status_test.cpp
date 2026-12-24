@@ -88,6 +88,19 @@ TEST(NodeStatus, NamesTheTenantsRefusedAndBothTenantsOfAHostInConflict) {
   EXPECT_FALSE(names(conflict, "third")) << conflict;
 }
 
+// The namespace note, "Two records for one tenant": the operator is told which tenants to settle.
+TEST(NodeStatus, NamesTheTenantsThatHoldMoreThanOneRecord) {
+  Surface surface;
+  auto tenants = loaded({{"acme", with_host("acme.example.com")}, {"other", with_host("other.example.com")}});
+  publish_tenants(surface, LoaderState{LoaderPhase::loaded, 0, ""}, &tenants);
+  EXPECT_EQ(number(surface, "aonbharr.tenants.unsettled"), 0u);
+  EXPECT_EQ(text(surface, "aonbharr.tenants.unsettled_first"), "");
+  tenants.unsettled = {{"acme", 2}};
+  publish_tenants(surface, LoaderState{LoaderPhase::loaded, 0, ""}, &tenants);
+  EXPECT_EQ(number(surface, "aonbharr.tenants.unsettled"), 1u);
+  EXPECT_EQ(text(surface, "aonbharr.tenants.unsettled_first"), "acme: 2 records");
+}
+
 TEST(NodeStatus, AConflictPutRightIsNoLongerNamed) {
   Surface surface;
   const auto in_conflict = loaded({{"acme", with_host("www.example.com")}, {"other", with_host("www.example.com")}});
