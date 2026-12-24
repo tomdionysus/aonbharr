@@ -20,9 +20,8 @@ never below `replicated`, and go on to the path's commit when Dagda answers
 `met` and a majority of the set the evidence names holds it.
 
 `feature/listeners` builds against `build-dev/prefix/usr` on jupiter and
-saturn (suite 399 of 399); leave that prefix for it. The admin API answers on
-the operations listener with a check that resolves no credential: everyone
-gets 401 until Dannan 0.16.0's admin kit
+saturn (suite 399 of 399); leave that prefix for it. On that branch the
+admin API answers everyone 401; the credential check is on `feature/admin-kit`
 ([`2026-12-14-admin-api.md`](2026-12-14-admin-api.md)).
 
 **While a release is waited for** (Tom's yes, relayed by the coordinator,
@@ -240,49 +239,24 @@ into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
   `/root/dagda-0160/prefix/usr`, and Dagda on it beside it,
   `/root/dagda-0160/dagda-prefix/usr`, both read-only, so we build neither.
   Dagda says before either changes.
-- What breaks in our code: `names/tenant_witness.h` numbers its question 1024,
-  and 0.16.0 takes names, so it is registered as `aonbharr/<message>`. We pass
-  Dagda no exchange numbers, so `NodeOptions::exchange.types` changes nothing.
 - Wire 4 alone: every node of a cluster stops and starts together.
-- First the admin kit (`dannan::admin`): our routes on its `Api`, its
-  `Verifier` in place of `serve::AdminCheck`, its CORS, manifest, whoami,
-  cluster and node, its error shape in place of ours. Programs sign in with
-  the kit's `TokenVerifier`. People sign in at the console through Lugh, so
-  that needs Lugh's OIDC verifier for the kit's port: not written yet, no
-  date; it comes in `lugh-dev` with Lugh's release on 0.16.0, and before that
-  as a client-only build of a feature branch in a private prefix (Tir Admin,
-  2026-12-23). Tir Admin tries our real manifest once the branch has the kit.
-- Read in the kit's headers and `api.cpp` against `serve/admin_api.*` and its
-  25 cases (2026-12-24):
-  - out of ours: `AdminCheck`, `Caller`, `permitted`, `admin_error`,
-    `admin_core_error`, the fallback, the body's read and its bound; the
-    cases' `GrantingCheck` becomes a fake `Verifier`, which posts its answer;
-  - the kit adds `GET /api/v1/openapi.json` itself, made from the routes, so
-    ours cannot be added beside it, and it cannot carry our schemas, bodies
-    or parameters. Dannan agrees (2026-12-24, by reading) and is asking Tom:
-    it recommends optional JSON on `RouteOptions` and component schemas on
-    `ApiOptions`, in 0.16.0. It starts nothing before his answer and will
-    send it. No workaround here: `openapi.json` stays the text the dashboard
-    and the cases are checked against;
-  - `Call::if_match` wants the version now current. Ours is compared by the
-    intake with the record the members hold, so our reading of If-Match stays;
-  - `aonbharr:admin` passes every route of ours on Dannan's develop from
-    `57a7fb25` (2026-12-24); whoami still answers the scopes as granted. The
-    pair at `5ad4c7ea` is older and wants the exact scope, so the case for it
-    stays red there until the pair moves;
-  - HEAD is added beside each GET; the kit answers 404 where there is no
-    route, as we do; our 503s add their own Retry-After;
-  - `Common` serves whoami, cluster, node, the manifest, `/health` and
-    `/ready`: all of them from the kit (settled above);
-  - a list field holds one value and our tenants' `q` searches their hosts, an
-    array: the kit's lists take it only through a field joining the hosts,
-    or our own listing stays. The paths' listing stays ours;
-  - to ask of Dannan: a code for `internal` (500) and `short_of_majority`,
-    which the contract has and `Code` does not.
-- Two more changes to the contract (`../tir-admin/docs/admin-api.md`):
-  `aonbharr:admin` includes `aonbharr:read`, applied by the service (done in
-  Dannan's kit, above), and `internal` (500) is in the error table.
-  Check our routes, `openapi.json` and the stand-in against both.
+- People sign in at the console through Lugh, whose OIDC verifier for the
+  kit's port is not written yet, no date; it comes in `lugh-dev` with Lugh's
+  release on 0.16.0, and before that as a client-only build of a feature
+  branch in a private prefix (Tir Admin, 2026-12-23). Until then programs
+  alone sign in, by the kit's `TokenVerifier`. Tir Admin tries our real
+  manifest once the branch has the kit.
+- What stays ours beside the kit, and why (read in its headers and `api.cpp`):
+  the reading of If-Match, as `Call::if_match` wants the version now current
+  and the intake compares with the record the members hold; both listings, as a
+  list field holds one value and our tenants' `q` searches an array of hosts;
+  Retry-After on our 503s.
+- `openapi.json` stays the text the dashboard and the cases are checked
+  against until the kit carries schemas (item 1 above).
+- `aonbharr:admin` passes every route on Dannan's develop from `57a7fb25`;
+  the pair at `5ad4c7ea` is older. Dagda builds a second pair, on Dannan
+  `ae377fd7`, at `/root/dagda-0160b/`, and says when it is ready; ours moves
+  to it then.
 - Then the dashboard's `PathItem.version`; then capacity and the classical
   certificate settings (`a3922312` is in `5ad4c7ea`).
 
@@ -308,8 +282,7 @@ Next, in order:
 1. the classical certificate settings, when a Dannan release carries
    `a3922312` (it was `aa420c14` before Dannan's history moved; on its
    develop, untagged);
-2. later on the admin API: the real credential check (Dannan 0.16.0), the
-   dashboard's `PathItem.version`, `set-tenant` gaining hosts, bounds,
+2. later on the admin API: the dashboard's `PathItem.version`, `set-tenant` gaining hosts, bounds,
    durability and index;
 3. react-router 8, when `tir-admin-ui` allows it (its peer range is `^7.13`);
 4. at the merge into `develop`: the dashboard job's first hosted run is read
