@@ -13,7 +13,8 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 0.15.0, Dagda 0.8.6, tir-admin-ui 0.1.7). The last handoff is at the top of
 `COMPLETED.md`. `develop` waits for the Dagda release that carries
 `RegisterOptions::majority` before the merge (Tom: "Wait for Dagda").
-`feature/listeners` is pushed to both remotes; no cluster claim is held.
+`feature/listeners` is pushed to both remotes. One core on saturn is held
+for the admin kit's run below.
 
 Uploads write content at the tenant's durability, `durable` by default and
 never below `replicated`, and go on to the path's commit when Dagda answers
@@ -67,11 +68,11 @@ real member was driven over plain loopback with the console's shape by
      at first, then 76 of 77 of the changed ones after the mends
      (`ServeAdminApi`, `NodeAdmin*`, `NodeListeners`, `NodeSettings`, the IoC
      check). The one red, `TheAdminScopeAloneReads`, waits for a build on a
-     Dannan past 57a7fb25. The code is not committed. Next: each new case red
-     once against a deliberate break (`build/scratch/breaks.rb` writes the
-     broken copies, which go to the build node alone); `tools/ci.sh check`; the
-     dashboard's gate; the whole suite once; commit code and records apart;
-     tell Tir Admin and the coordinator. After a sync, touch every changed
+     Dannan past 57a7fb25. The code is not committed. `tools/ci.sh check` is
+     clean. Running on saturn: each new case red once against a deliberate
+     break (the broken copies are on the build node alone), then the real files
+     back and a rebuild. Next: the whole suite once; commit code and records
+     apart; tell Tir Admin and the coordinator. After a sync, touch every changed
      file on the node: rsync keeps times, so ninja can miss one. The cases
      (`serve_admin_api_test.cpp` goes through `admin::Api` with a fake
      `Verifier`, none taken out, four new: a verifier that cannot say, the
@@ -99,7 +100,8 @@ real member was driven over plain loopback with the console's shape by
      goes for the kit's, and the case for HEAD takes the kit's routes too;
    - the dashboard follows the contract's rule that `aonbharr:admin` includes
      `aonbharr:read`: the stand-in lets it read, and the sections show for
-     either scope. Written with its cases, not yet run. The stand-in's
+     either scope. Its gate passes (mars, `tools/ci.sh dashboard`, 32 of 32),
+     and both cases were seen red against a break. The stand-in's
      `/health`, `/ready` and fixed routes were already as the kit answers;
    - Dannan's pin is 0.16.0 (Dagda's stays 0.8.6), the witness's question goes
      by name. The build is on saturn, one core, sources in
