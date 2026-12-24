@@ -161,16 +161,14 @@ struct TenantLoader::Core : std::enable_shared_from_this<Core> {
   void open() {
     busy = true;
     set_state(LoaderPhase::opening);
-    store.registers().open(
-        tenants_space, tenants_options(), options.deadline, strand, guarded([](Core& core, dagda::SpaceOpened opened) {
-          core.busy = false;
-          if (!opened.opened && !is_open_here(core.store, opened.space, core.strand))
-            return core.failed("opening " + std::string(tenants_space) + ": " + opened.why);
-          if (!opened.adverts_refused.empty())
-            core.log.warn(std::to_string(opened.adverts_refused.size()) + " adverts of " + std::string(tenants_space) + " were refused: " + opened.adverts_why);
-          core.space = opened.space;
-          core.advance();
-        }));
+    store.registers().open(tenants_space, tenants_options(), options.deadline, strand, guarded([](Core& core, dagda::SpaceOpened opened) {
+                             core.busy = false;
+                             if (!opened.opened && !is_open_here(core.store, opened.space, core.strand))
+                               return core.failed("opening " + std::string(tenants_space) + ": " + opened.why);
+                             if (opened.adverts_refused) core.log.warn("an advert of " + std::string(tenants_space) + " was refused: " + opened.adverts_why);
+                             core.space = opened.space;
+                             core.advance();
+                           }));
   }
 
   void place_watch() {
