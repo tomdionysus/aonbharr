@@ -68,13 +68,8 @@ real member was driven over plain loopback with the console's shape by
      The whole suite runs once more before any merge, as it has not since the
      listeners' mend. The install plan's HAProxy part is held until the
      coordinator's round with Tom, as a file that lists every peer is a gap
-     Tir Admin raised (2026-12-24); the trial on one member goes on.
-     Next: HAProxy in front of one real member (`build/try-haproxy.sh`, one
-     core), the unit's first start, then four real members.
-     Tir Admin's trial in three browsers passed (2026-12-24); it did not cover
-     a real Lugh, step-up, more than one member, or `aonbharr:admin` alone.
-     Tom decided (relayed, 2026-12-24) that the live console waits until Lugh's
-     directory runs on the cluster; our own install is not changed by that;
+     Tir Admin raised (2026-12-24); the trial on one member is done.
+     Next: the unit's first start, then four real members;
    - after a sync, touch every changed file on the node: rsync keeps times, so
      ninja can miss one;
    - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
@@ -153,7 +148,7 @@ real member was driven over plain loopback with the console's shape by
    It is Dannan 0.15.0, Dagda 0.9.0 and our develop without the admin
    kit, which follows as an update once a Dagda release stands on 0.16; that
    update stops every node together. Owed before the install:
-   - on build nodes: the unit's first start, HAProxy in front (item 4), and
+   - on build nodes: the unit's first start, and
      four real members, their memory under the site's upload, which sets
      `cluster.memory_bytes`;
    - the cluster port forwarded at every site, which Tom will do. The nodes
@@ -165,15 +160,14 @@ real member was driven over plain loopback with the console's shape by
    space opens and its first commit is answered
    `RegisterEvidence::form_not_read`: a tenant write must take that as not
    made, and the tenants' space is founded once every member runs 0.9.0.
-4. With cores held for other work: HAProxy 3.0.11 in front of one real member
-   (Tir Admin asks for the result; the install needs it). The trial is
-   written, not run: `build/try-haproxy.sh` (git-ignored), one core, TLS and
-   HTTP/2 at the front, uploads, refusals, a member stopped and back. The
-   package is unpacked in our own directory, never installed on a node.
+4. HAProxy 3.0.11 in front of one real member: done on neptune (2026-12-24,
+   `COMPLETED.md`), as wanted but for D15 below. It ran the admin kit's build,
+   not the one to be installed.
 
 **With Dannan** (2026-12-24, D15 in the requests): its HTTP server closes at
 once after an answer given before the body's end, and a client can see a reset
-in place of our 401, 413 or 503. Dannan confirms it by reading, not yet by a
+in place of our 401, 413 or 503. Behind HAProxy a refused 16 MB upload was a
+502 once in two runs. Dannan confirms it by reading, not yet by a
 test; not in 0.16.0, and it recommends 0.17.0 to Tom. No stopgap here.
 
 **The admin API's error codes.** `timed_out` and `internal` are done and Tir

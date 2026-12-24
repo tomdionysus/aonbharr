@@ -2,6 +2,26 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-24: HAProxy in front of one real member
+
+`build/try-haproxy.sh` on neptune, one core: HAProxy 3.0.11 (Debian's, unpacked
+in our own directory with its two OpenTracing libraries) before one daemon of
+`feature/admin-kit` on the second shared pair, both on loopback. Two full runs,
+the second with a capture added; two earlier ones never started HAProxy, for a
+library that was missing, and prove nothing.
+
+As wanted in both, over HTTP/2 and HTTP/1.1: four uploads; the page, the
+fallback, the assets, the 404 and the tenant's headers; 16 MB whole; 40 requests
+on one connection and 40 with at most 20 at once, every byte compared;
+X25519MLKEM768 and X25519 at the front; the admin API not reached through it; a
+slow download whole while the member stopped; 503 while it was away and 200 once
+it was back.
+
+Not as wanted: a 16 MB upload without its key, sent with `Expect: 100-continue`,
+was 502 in the first run and 401 in the second. The member's own answer, read
+raw, is a well-formed 401 with `Connection: close`. That fits D15, the close
+with the body unread, but the failing run's bytes were not captured.
+
 ## 2026-12-24: the admin kit's schemas, HEAD and times, on the second pair
 
 On `feature/admin-kit`: the served document carries our routes' schemas, HEAD
