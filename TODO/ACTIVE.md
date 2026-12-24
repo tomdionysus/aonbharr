@@ -40,8 +40,8 @@ plugin's real API, on Dannan 0.16.0's admin kit, and serving the console;
 then everything else that is not on the critical path.
 
 **In hand: majority registers, on `feature/register-majority`** (off
-`feature/listeners`, not pushed). The code, its tests and the design note are
-in the working tree, 11 of its 13 cases green and not committed:
+`feature/listeners`, not pushed). The code, its tests, the public text and the
+design note are committed; the suite is 408 of 410 green:
 `names::register_options()` (`names/adopt.h`) at all four opens, `settle`
 writing a put's own record again, eleven new cases (the upload's and the
 admin API's below among them) and one changed
@@ -91,17 +91,19 @@ In order:
    written until 0.9.0 counts the agreed members. The coordinator is told, and
    asked whether the branch may be pushed with them red; without its word it
    stays local;
-4. queued on jupiter: the suite once (399 before, 410 with the eleven new
-   cases); then red once each, by deliberate break: `majority` false (the
-   cut-off cases), `settle` answering committed as before (the put's second
-   try); then the DESTDIR install below;
-5. code and records committed apart, the held-word scan, the push to both
-   remotes, the coordinator told. No merge into `develop` before Dagda's tag.
+4. done, 2026-12-24: each new rule seen red by a deliberate break; the suite
+   once (404 of 410), four mended, once more (408); the DESTDIR install lays
+   out its four files (`COMPLETED.md`);
+5. the push to both remotes, once the coordinator answers for the two reds or
+   0.9.0 turns them green, after the held-word scan. No merge into `develop`
+   before Dagda's tag. Next in the meantime: the four tests of serving without
+   a majority reported to Tir Admin, then `replication` as a setting, then a
+   real member driven over plain loopback.
 
 **Owed to Tir Admin**, before the kit's API goes to it: a tenant's write not
 confirmed by its deadline answers 503 `timed_out`, and one made whose record
-cannot be read back 500 `internal`. Seen red, then written and green
-(`admin_api.cpp`), not committed.
+cannot be read back 500 `internal`. Seen red, then written, green and
+committed; Tir Admin is told.
 The shared table (`../tir-admin/docs/admin-api.md`, "Errors") has these
 (agreed 2026-12-24, on its develop at `c0675aa`):
 
@@ -122,11 +124,8 @@ the install:
 
 - drive one member over plain loopback with the fallback and the tenant's
   headers (`build/try-node.sh` has tried neither, and only over TLS);
-- commit the systemd service (`packaging/`, the install rules in
-  `CMakeLists.txt`, the README's section), written 2026-12-23 and not
-  committed. systemd 257 accepts the unit and the user file; CMake has not
-  configured or installed them yet: do that with the build above, then commit
-  them on their own. The first start under the unit is still to be tried;
+- the first start under the systemd unit (`packaging/`, committed; its install
+  tried in a DESTDIR on the cluster);
 - take the exact CSP from Tir Admin's install plan once Tom has agreed it, not
   from here (the host name is chosen; it is in the session's memory, not here);
 - one live node is at a remote site and may come and go: check read-only how it

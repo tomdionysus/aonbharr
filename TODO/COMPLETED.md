@@ -32,8 +32,20 @@ and the other eight explained by reading Dagda's source at that commit:
 
 None was a fault not already known. The mends, `Uploads::was_written` and the
 admin API's two codes were then written and the thirteen run once more: 11
-green, and the two left for 0.9.0 red on those assertions alone. The suite has
-not run.
+green, and the two left for 0.9.0 red on those assertions alone. Then:
+
+- the suite once, 404 of 410. Beside the two, three cases wrote a space from
+  one peer of two before node 0 opened it, which is no majority: they now have
+  a third member with it open. The fourth was ours: a put made again wrote its
+  own record from what it carried, and now writes what it found, as it is;
+- red by deliberate break, the thirteen once each: `majority` false reddens
+  the put and the remove during a cut; `settle` answering without a commit
+  reddens the put's second try and the put during a cut;
+- the suite once more, 408 of 410, the two alone red. jupiter, release, GCC,
+  `-j1`, Dagda develop `cbe0fbf78`, Dannan 0.15.0;
+- the DESTDIR install: the daemon, the unit, the system user's file and the
+  example configuration, each path filled in. The unit has not been started.
+
 The next steps are `ACTIVE.md`'s.
 
 ## 2026-12-23: the Tenants screen searches and sorts the whole list
