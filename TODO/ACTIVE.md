@@ -61,36 +61,29 @@ real member was driven over plain loopback with the console's shape by
 **Next, in order:**
 
 1. The admin kit, on `feature/admin-kit` (2026-12-24, off
-   `feature/register-majority`; the findings are below). In hand:
-   - the code is committed (2026-12-24; the gate is in `COMPLETED.md`). The
-     suite is 425 of 428: the two that wait on Dagda 0.9.0, and
-     `TheAdminScopeAloneReads`, which waits for a build on a Dannan past
-     57a7fb25 (the second shared pair, `/root/dagda-0160b/`). The
-     daemon starts on it and answers as wanted (`build/try-admin.sh`, saturn).
-     Tir Admin drove a build of `9834102` in Chromium, Firefox and WebKit,
-     one member over loopback with a stand-in for Lugh: all eight steps passed
-     (2026-12-24). It did not cover a real Lugh, step-up, more than one
-     member, or `aonbharr:admin` alone. Its three mends are done (`COMPLETED.md`).
-     Tom decided (relayed by Tir Admin, 2026-12-24) that the live console waits
-     until Lugh's directory runs on the cluster; it says our own install is
-     not changed by that. Next: the suite on the second pair.
-     The daemon's whole start is tested here too (merged from
-     `feature/register-majority`; 2026-12-24, `COMPLETED.md`). After a sync, touch every changed file on the node:
-     rsync keeps times, so ninja can miss one;
+   `feature/register-majority`; the findings are below):
+   - in hand: the kit's schemas, HEAD, `Code::internal()` and the two time
+     settings, uncommitted in the main checkout. The suite once on the second
+     shared pair, neptune, `build-kit2/release`: 426 of 432. Two wait on Dagda
+     0.9.0; four `NodeListeners` handshake cases bound the real port 443, which
+     is in use there: a fault of the test. Its mend (loopback, any free port)
+     is written, not compiled; one core is queued on neptune. Then: that test
+     once, 13 of 13 wanted; the mend's commit; the code's; the records; push.
+     Tir Admin's trial in three browsers passed (2026-12-24); it did not cover
+     a real Lugh, step-up, more than one member, or `aonbharr:admin` alone.
+     Tom decided (relayed, 2026-12-24) that the live console waits until Lugh's
+     directory runs on the cluster; our own install is not changed by that;
+   - after a sync, touch every changed file on the node: rsync keeps times, so
+     ninja can miss one;
    - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
      kit's fixed routes, against `admin_document()`, and the kit's served
      document for its paths and scopes only. The rest is on
      Dannan's develop at `9fec587b` (2026-12-24, its gate 3132 of 3132), and
      the second shared pair carries it: `/root/dagda-0160b` on jupiter, saturn
-     and neptune, Dannan `23b3ca39` with Dagda `48b105b7c`. The coordinator
-     has said yes to the move (2026-12-24) and is sent the counts. Our part is
-     written with its cases, uncommitted in the main checkout and compiled by
-     nothing yet, as the first pair lacks these names. Next, queued: the new
-     cases against breaks of the code, wanted red, then green
-     (`/home/tom/aonbharr/pair2_build.sh` on saturn, two cores; its sources
-     and the broken copies are synced there, and nowhere else); then the suite
-     once, on one core; then the commit. The manifest's 404 is the kit's own
-     answer, so its case has no break:
+     and neptune, Dannan `23b3ca39` with Dagda `48b105b7c`, which is read and
+     never changed. The new cases were seen red against broken code there, then
+     green; the manifest's 404 is the kit's own answer, so its case has no
+     break. As written:
      - our five routes carry their summary, parameters, request body and
        responses from `openapi.json`, its `components` references written
        out, as the kit's document has schemas alone; the schemas go in
@@ -212,9 +205,11 @@ the install:
   cut off or restarted alone; a file no member in reach holds is 503. With
   four members and four copies, one cut off serves every file, and an upload
   succeeds with one away and is 503 with two away (simulated, 2026-12-24);
-- `storage.data.replicas` at 4 on every node from the first,
-  so that each holds every file; at Dagda's default of 3 each file is missing
-  from one of four, which alone answers 503 for it. Read at start: a later
+- `storage.data.replicas` is 4 in the accepted plan, and 3 against 4 is with
+  Tom (the coordinator asks him; 2026-12-24). A node fetches a file it does not
+  hold from one that does, so 4 only serves a node cut off from every peer; at
+  3 such a node answers 503 for the files it lacks, and a fifth node adds
+  capacity. Ours recommends 3; the plan stays at 4 until he answers. Read at start: a later
   raise restarts the nodes one after another, and is judged only when all have
   it. While nodes differ, one at the lower value may drop a copy the others
   count: wasted transfer, no loss seen, untested (Dagda, 2026-12-24);
@@ -273,10 +268,8 @@ into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
   Retry-After on our 503s.
 - `openapi.json` stays the text the dashboard and the cases are checked
   against until the kit carries schemas (item 1 above).
-- `aonbharr:admin` passes every route on Dannan's develop from `57a7fb25`;
-  the pair at `5ad4c7ea` is older. Dagda builds a second pair, on Dannan
-  `ae377fd7`, at `/root/dagda-0160b/`, and says when it is ready; ours moves
-  to it then.
+- `aonbharr:admin` passes every route on Dannan's develop from `57a7fb25`,
+  which the second pair carries.
 - Then the dashboard's `PathItem.version`; then capacity and the classical
   certificate settings (`a3922312` is in `5ad4c7ea`).
 
@@ -620,6 +613,26 @@ member is with the coordinator.
   what it carries and why it cannot be folded into a later one. Gates and
   test runs go on. This replaces the standing word to merge, tag and push a
   passing patch or minor release.
+
+### Any number of nodes, none special (Tom, 2026-12-24, relayed)
+
+"All projects that store data need to be: any number of nodes. nodes can come
+and go. nodes add redundancy and capacity. No node special, no (permanent)
+role special." The coordinator has accepted our audit, made from the code, and
+orders the fixes with Tom; no code is changed for it before that. Met: no node
+or permanent role is special, file bytes are spread by capacity, and a node
+serves a file it does not hold. The gaps:
+
+- A: a tenant change needs every agreed member; a majority on Dagda's 0.10.0
+  line.
+- B: no test has a node join a running cluster or be retired from one: a
+  trial on real members, in the coordinator's sequence.
+- C: path entries and tenant records are whole on every node, so a node adds
+  no room for paths: register spaces on replica sets, in Dagda, on Dannan's
+  placement and transfer (0.17.0); then our lookups, listings and counts go to
+  a holder.
+- Smaller: `storage.data.replicas` is each node's own setting; every node needs
+  a DATA directory; a fetched file is held whole in memory (G2) and not kept.
 
 ### Post-quantum only where both ends are ours, in the next minor (2026-12-13)
 
