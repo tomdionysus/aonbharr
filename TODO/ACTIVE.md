@@ -41,7 +41,7 @@ then everything else that is not on the critical path.
 
 **In hand: majority registers, on `feature/register-majority`** (off
 `feature/listeners`, not pushed). The code, its tests and the design note are
-in the working tree, compiled, not yet run and not committed:
+in the working tree, compiled, run once (2 of 13 green) and not committed:
 `names::register_options()` (`names/adopt.h`) at all four opens, `settle`
 writing a put's own record again, eleven new cases (the upload's and the
 admin API's below among them) and one changed
@@ -82,10 +82,34 @@ In order:
    are told before it changes. It reports 0.8.6, so `AONBHARR_DAGDA_VERSION`
    stays. The older prefix, `build-dev/prefix/usr`, stays for
    `feature/listeners`;
-2. one core, jupiter first (queued); check the claim is still on the board
-   before each step: two of ours left it early (the coordinator is told);
-3. the thirteen new or changed cases run once
-   (`build/scratch/new-cases.txt`), before any code is changed;
+2. done, 2026-12-24: the thirteen new or changed cases once, before any code
+   changed (`build/scratch/new-cases.txt`): 2 green, 11 red. No claim is held.
+   - Red as expected: the lone member's upload (201 on one copy) and both
+     admin code cases. The code for them may now be written.
+   - Not explained, seven, so not to be called Dagda's or ours yet. (a) Cases
+     where only node 0 opens the space
+     (`AWriteIsCommittedWithOneOfThreeMembersAway`,
+     `AMemberRestartedAlone...`, both `ServeFiles` cases, the upload with one
+     away): "held by 1 of the 2 nodes a majority of 3 needs". Suspected, not
+     proved: a peer that never opened the space cannot hold its head, so the
+     fixtures must open the tenant's space on every node, as every member's
+     loader does. The uploads' second try after the heal is likely the same.
+     (b) The three cut-off cases open it on node 1 too: puts commit there, but
+     node 1's register read answers "no head of this space is decoded here
+     yet" for 30 s (`dagda/context.cpp`, "no head of this space"). Unknown why:
+     read how a node comes to decode a head it holds. (c) In the first of
+     them the put made again, still cut off, answered committed: suspected
+     Dagda's count of active nodes after `dead_after`, not checked.
+   - `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` stopped at (b),
+     before its real question; nothing is to be told of it yet;
+   - The fixture's `held_by` writes a failure each time `until` asks, so the
+     log grew to 212 MB: make it answer without `EXPECT` while waiting.
+3. prove (a), (b), (c) in Dagda's source at our commit, extracted to
+   `build/scratch/dagda-cbe/` (model: its test
+   `SimStore.AMajorityRegisterCommitOutlivesItsNodeAndOneCutOffSaysItStandsHereAlone`);
+   mend the fixtures, or report to Dagda and the coordinator if the fault is
+   its; then one core (check the claim is on the board before each step: two
+   of ours left it early, and the coordinator is told);
 4. the lone member's upload seen red, then `Uploads::was_written` changed;
    red once each, by deliberate break: `majority` false (the cut-off cases),
    then `settle` answering committed as before (the put's second try). Then
