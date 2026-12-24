@@ -2,18 +2,19 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
-## 2026-12-24: handoff, nothing built or run
+## 2026-12-24: handoff, Dagda's prefix built, nothing of ours compiled
 
 Tom ruled, through the coordinator, on writes short of their copies: a 503
 stands, and an upload is acknowledged only on a majority of its replication
 set (`ACTIVE.md`, Decisions). Written and not compiled, in the working tree of
-`feature/register-majority`: the majority registers and ten new cases, and the
+`feature/register-majority`: the majority registers and eleven new cases, and the
 systemd service. P3.3's new text is agreed and waits for the code. Found by
 reading: an unconfirmed tenant write answers the wrong code; its tests are
 written. Settled with others: the shared codes `timed_out`,
 `short_of_majority` and `no_majority`; Dagda's answers on copies and
 majorities; and our proposal for each register space's rule, open with Tom.
-Dagda's prefix is being built on mars; the next steps are `ACTIVE.md`'s.
+Dagda develop `cbe0fbf78` on Dannan 0.15.0 is built, library only, and on all
+four build machines; nothing has run on it. The next steps are `ACTIVE.md`'s.
 
 ## 2026-12-23: the Tenants screen searches and sorts the whole list
 
