@@ -54,12 +54,21 @@ std::string refusal(const std::string& name, const dannan::supervise::ListenerSe
   return {};
 }
 
+// The same on loopback and any free port: a listener binds when it starts, and a node that runs
+// these cases may have its own server on 443.
+dannan::supervise::ListenerSettings bindable(listen::CertificatePaths paths) {
+  auto out = given(std::move(paths));
+  out.address = "127.0.0.1";
+  out.port = 0;
+  return out;
+}
+
 // A listener as the daemon sets it up, and clients that reach it in memory.
 class Handshakes {
  public:
   explicit Handshakes(const aonbharr::test::Key& key)
       : _paths(aonbharr::test::write_self_signed(_directory.path(), "server", key)),
-        _listener(_io, listener_config("https", given(_paths), std::make_shared<listen::Certificates>(_paths), dannan::test::suite_tuning()), &_time),
+        _listener(_io, listener_config("https", bindable(_paths), std::make_shared<listen::Certificates>(_paths), dannan::test::suite_tuning()), &_time),
         _connector(_io, {}, &_time) {
     _listener.start(_io.get_executor(), [](std::shared_ptr<listen::Stream>) {});
   }
