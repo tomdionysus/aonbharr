@@ -417,7 +417,7 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
           tenant = names::decode_tenant(written.record);
         } catch (const names::BadTenant&) {
           // The intake has written it; what it holds is learned with GET.
-          return exchange.respond(unavailable("unavailable", "the write was made and its record cannot be read here"));
+          return exchange.respond(admin_error(Status::internal_server_error, "internal", "the write was made and its record cannot be read here"));
         }
         auto out = json_answer(add ? Status::created : Status::ok, described(id, tenant));
         out.headers.set(Field::etag, tag_of(tenant));
@@ -438,7 +438,7 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
       case Outcome::unknown:
         break;
     }
-    exchange.respond(unavailable("unavailable", "the write is not confirmed; whether it was made is learned with GET"));
+    exchange.respond(unavailable("timed_out", "the write is not confirmed; whether it was made is learned with GET"));
   }
 
   void list(const ExchangePtr& exchange) {
