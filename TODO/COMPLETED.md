@@ -2,6 +2,31 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-24: the unit's first start, D15's bytes, and four real members
+
+On neptune, one core, nice 19, with `feature/register-majority`'s build
+(Dannan 0.15.0, Dagda develop `cbe0fbf78`). Each script is in `build/`.
+
+- **The unit**, `try-unit.sh`, once, all as wanted: started and healthy in 2 s,
+  as its own user, never enabled, one capability, `NoNewPrivs` and seccomp on;
+  custody from a sealed test credential; a tenant taken up on a reload; a file
+  put and read back whole, again after a stop and start; killed, and healthy
+  again in 10 s. Everything added was removed and seen gone by `getent`,
+  `systemctl status` and `ls`; no other service was restarted.
+- **D15**, `force-reset.sh` and `force-partial.sh`, once each: the reset is
+  captured. HAProxy still handed on the 401, so the 502 was not made again.
+  The bytes are described at D15 in the requests file.
+- **Four members**, `try-four.sh`, two runs. The first proves nothing: the script
+  kept a shell's process id for each daemon's, so its reload reached no daemon;
+  mended. The second: four seen by each within a second; a tenant taken up
+  by all; 64 files, eight at once, in 6 s, all 201 and whole on all four; one
+  member stopped and then a second killed, the site still whole on the rest;
+  with two away an upload and a DELETE were 503; with both back uploads were
+  taken through three members. **Not as wanted:** with one of four stopped an
+  upload was 503, for the `durable` level (`ACTIVE.md`, Decisions). The run
+  ended there, before its last comparisons. Memory: 76 MB at most at rest,
+  427 MB at most on the member that took the upload, 90 MB on the others.
+
 ## 2026-12-24: HAProxy in front of one real member
 
 `build/try-haproxy.sh` on neptune, one core: HAProxy 3.0.11 (Debian's, unpacked
