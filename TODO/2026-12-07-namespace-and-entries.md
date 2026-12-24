@@ -723,6 +723,63 @@ past 8 KiB together refused by `encode()`, `decode_tenant()` and the command; a
 base that is behind its peers; a second change left while the first is
 applied; a change's age in the log.
 
+## Two records for one tenant
+
+Proposed 2026-12-24, not built; for Dagda 0.9.0, read on its
+`feature/keep-both` and not yet compiled against. Tom's rule is that the
+tenants' space keeps both of two records written on the two sides of a split,
+and that an administrator settles them.
+
+**Options by name.** `register_options()` splits in two, both with `majority`:
+the paths' spaces ask for `later_write_wins`, the tenants' for `keep_both`.
+
+**What is served while two stand.**
+
+- A retired record beats any other.
+- Otherwise the settings are those of the greatest register, and the upload
+  keys only those that every register holds, so that a key withdrawn on one
+  side stays withdrawn. A key added on one side does not work until the settle.
+- Each node logs WARN once for the tenant, by id and count, never a value, and
+  Status names it. A register that will not decode refuses the tenant, as now.
+
+**What names an entry.** A register's version no longer does, since the key may
+hold more. The entry's digest is SHA-256 over its registers' tokens
+(`RegisterMap::token`), ascending. It takes the version's place in three:
+
+- the witness's answer, `HeldTenant` (format 4), so that members agree only when
+  they hold the same registers;
+- the change's base (format 4), so that a change found begun is made again only
+  to the entry it was begun on;
+- the admin API's ETag and If-Match, which cover every register shown.
+
+To be proved on real members first: that a token is the same on every member
+once they have converged, a register's dot and `adopted` included.
+
+**The settle.**
+
+- `replace` writes with `RegisterExpect::settling`, naming every token the ask
+  read; `create` stays on `absent()`. With one register that is the conditional
+  write there is now.
+- `judge` and `prepare` hold a change to be made only when its fields are met
+  and the entry holds one register: a change that asks for what is served
+  already still settles.
+- The base is the served record as above, so a settle never brings back a
+  withdrawn key.
+- A retired record is settled as retired. No change makes it a tenant again.
+
+**What a commit's evidence means.** `form_not_read`, and `refused`, are not
+made: the file stays and is retried. `short_of_majority` stands on this node
+and may yet reach the others: it is unknown, with `held`, `needed` and
+`members` for the caller, and so are `may_land` and `stopped`.
+
+**Proofs**, each a test first: two records made on the two sides of a split are
+both held after the heal; a retired one wins in either order; a key withdrawn
+on one side is refused while two stand and after the settle; members holding
+different registers do not agree; a change found begun on two registers is not
+made to one; a change that asks for what is served settles; a settle that names
+one of two is refused; `form_not_read` keeps the file; each format's strict
+decoding, fuzzed.
+
 ## Response headers by name
 
 Tom, 2026-12-13: keep the ten, and let a tenant add other response headers by
