@@ -126,6 +126,28 @@ aonbharrd
 `aonbharrd --help` lists every setting; one that is missing or cannot be used
 stops the start, naming it.
 
+### As a systemd service
+
+`cmake --install` puts `aonbharr.service` under `lib/systemd/system`, its
+system user under `lib/sysusers.d`, and an example `config.yaml` under the
+documentation's `examples`. Nothing is written to `/etc`. The service runs as
+the user `aonbharr`, keeps its state and files in `/var/lib/aonbharr`, and
+takes its custody from a systemd credential, sealed once on each member after
+the configuration and the cluster's key are in place:
+
+```sh
+systemd-sysusers
+install -d -o aonbharr -g aonbharr -m 0700 /var/lib/aonbharr /var/lib/aonbharr/data
+install -d -m 0700 /etc/credstore.encrypted
+runuser -u aonbharr -- aonbharrd --cluster-state /var/lib/aonbharr \
+  --init-custody --cluster-custody-credential aonbharr-custody \
+  | systemd-creds encrypt --name=aonbharr-custody - /etc/credstore.encrypted/aonbharr-custody
+systemctl enable --now aonbharr
+```
+
+`systemctl reload aonbharr` is the `SIGHUP` above. A data directory or spool
+outside `/var/lib/aonbharr` needs a drop-in with `ReadWritePaths=`.
+
 ## Adding a tenant
 
 A tenant is a set of host names and the files served under them. On any one

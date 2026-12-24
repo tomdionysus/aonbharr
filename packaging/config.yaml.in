@@ -1,0 +1,49 @@
+#
+# Aonbharr - The File Server and Edge
+#
+# Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+# Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+#
+# Aonbharr's configuration, installed as @CMAKE_INSTALL_FULL_SYSCONFDIR@/aonbharr/config.yaml.
+# AONBHARR_* variables and the command line win over it; `aonbharrd --help` lists every setting.
+
+log:
+  level: info
+  format: text
+
+cluster:
+  state: "/var/lib/aonbharr"
+  # The same file on every member, readable by the service's user alone.
+  key: "@CMAKE_INSTALL_FULL_SYSCONFDIR@/aonbharr/cluster.key"
+  custody:
+    credential: aonbharr-custody
+  # Other members to join by, as HOST:PORT.
+  # bootstrap: []
+  # listen:
+  #   address: "0.0.0.0"
+  #   port: SET THIS
+  #   advertise: SET THIS
+
+storage:
+  data:
+    path: "/var/lib/aonbharr/data"
+    # Required: the most bytes the store holds here. The node does not start until it is set.
+    # limit: 0
+    # Free bytes left to the rest of the filesystem.
+    # reserve_free: 0
+
+# Files. A listener on loopback given no certificate serves plain HTTP, for a proxy on the same
+# machine, and logs a warning at each start; any other address needs its certificate.
+https:
+  listen:
+    address: "127.0.0.1"
+    port: 443
+  # tls:
+  #   certificate: "@CMAKE_INSTALL_FULL_SYSCONFDIR@/aonbharr/tls/cert.pem"
+  #   key: "@CMAKE_INSTALL_FULL_SYSCONFDIR@/aonbharr/tls/key.pem"
+
+# Health, metrics and the admin API.
+operations:
+  listen:
+    address: "127.0.0.1"
+    port: 8443
