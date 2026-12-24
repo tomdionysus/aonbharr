@@ -146,10 +146,19 @@ the install:
   another branch than the one we build (`feature/register-gc`): each
   node ranks owners and repairs by its own value, up to the nodes present.
   A value above the nodes is clamped, and `replicated` waits for a majority of
-  the set (Dagda, 2026-12-23). Dagda still owes: whether a raise repairs what
-  is stored, and whether nodes that differ can drop a copy;
-- the numbers for Tom, once Dagda's design is settled: how many of three and
-  of four may be away. "Three of four", told to Tom, was withdrawn on 2026-12-23;
+  the set (Dagda, 2026-12-23). Answered from its code, 2026-12-24: the value is
+  read at start, so each node takes a new one at its restart, and repair then
+  brings what is stored up to it (its test does so from 1 to 2). While nodes
+  differ a node at the lower value may drop a copy the others count, once that
+  many owners hold it: wasted transfer, no loss seen, untested. So the
+  console's nodes start at 4 from the first; a later raise restarts them one
+  after another, and is judged only when all have it;
+- the numbers for Tom: how many of three and of four may be away. From Dagda's
+  answers (2026-12-24, read, not run): in 0.9.0 a register's majority is of the
+  agreed members, dead and stood-down ones counted until retired, so a write
+  needs 2 of 3 or 3 of 4, and either cluster takes writes with one member away
+  and not with two; with 4 copies an upload's bytes need 3 of 4 too. What is
+  still served with more away waits for our four tests. "Three of four", told to Tom, was withdrawn on 2026-12-23;
 - decide again whether a tenant's add or change needs every member (the
   coordinator, 2026-12-23: any node may vanish, so it must not; the decision of
   2026-12-11 was for the trial). Majority commits remove its first reason, that
