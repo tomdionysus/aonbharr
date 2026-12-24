@@ -385,6 +385,17 @@ Dannan `f785470b` (`feature/admin-kit`), behind option A (a large value
 sent again) and register forwarding, all in 0.16.0; the coordinator says
 when it lands, and the API refuses everyone until then (2026-12-14).
 
+**Proposed, not agreed: closed prefixes** (asked by Tir Admin, 2026-12-24;
+recommended for 0.2.0, the coordinator and Tom to decide). A tenant's rule of
+prefix, audience and scope: a served path under it needs a Lugh token.
+Judged before the lookup, so a missing path, a redirect and the fallback give
+the same 401 as a wrong scope; served `no-store`. It needs Dannan 0.16.0's
+`Verifier` port, Lugh's adapter for it and a new tenant record format, with a
+planned step for live records. Moving tenant changes to a majority must settle
+a cut-off member that still holds the old rule. Tir Admin is asked for the
+audience, 401 or 503 without Lugh's keys, and the paths. Until then a private
+entry is 401 to everyone.
+
 **Before live, not for the trial** (agreed with the coordinator): a key
 withdrawn while an upload runs (checked at the request's head only), to be
 settled with the shut-off; shutting a tenant off (a state in the record, not
