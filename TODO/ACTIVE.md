@@ -13,8 +13,7 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 0.15.0, Dagda 0.8.6, tir-admin-ui 0.1.7). The last handoff is at the top of
 `COMPLETED.md`. `develop` waits for the Dagda release that carries
 `RegisterOptions::majority` before the merge (Tom: "Wait for Dagda").
-All four feature branches are pushed to both remotes. Running: the
-four-member trial at `cluster.memory_bytes` 512 MiB, one core, claim `four`.
+All four feature branches are pushed to both remotes. No claim is held.
 
 **Jobs on the build nodes** (the coordinator, 2026-12-24): the board clears a
 claim five minutes after asking for it, and a session waiting on a job never
@@ -82,10 +81,7 @@ real member was driven over plain loopback with the console's shape by
      Done on 2026-12-24 (`COMPLETED.md`): D15's capture, the unit's first
      start, and four real members. Next, through the claim queue on
      any build node:
-     1. `build/try-four.sh` with `cluster.memory_bytes` at 512 MiB: at 768 MiB
-        it ran to its last comparisons (`COMPLETED.md`). The figure for the
-        install plan is chosen from the two.
-     2. the first compile of `feature/keep-both` (item 3), and the whole suite
+     the first compile of `feature/keep-both` (item 3), and the whole suite
         on `feature/admin-kit`.
    - after a sync, touch every changed file on the node: rsync keeps times, so
      ninja can miss one;

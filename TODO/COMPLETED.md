@@ -18,6 +18,9 @@ On `feature/register-majority` (Dannan 0.15.0, Dagda develop `cbe0fbf78`).
   every member served every file whole, the one written meanwhile too; all four
   stopped with exit 0. Memory at most: 366 MB on the member that took the upload,
   76 to 185 MB on the others.
+- **The same at 512 MiB**, once: the same answers, the 64 files in 10 s, 291 MB at
+  most on the member that took the upload, 76 to 159 MB on the others. The
+  install plan takes 512 MiB.
 - **A member stopped cleanly holds up `durable` for 31 s**, which fits Dannan's
   `dead_after` of 30 s. Sent to Dagda.
 - A try before it proved nothing: the script waited for a log line that Dagda
