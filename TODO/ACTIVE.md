@@ -74,17 +74,15 @@ nodes active now, so a member cut off for longer than `dead_after` commits
 alone. The finding may be named in our files (the coordinator, 2026-12-24).
 In order:
 
-1. two cores on mars, held since 01:14Z on 2026-12-24 (the queue gave mars, not
-   jupiter or saturn). The sources and Dannan 0.15.0 are there in
-   `/home/tom/aonbharr/build-cbe0fbf78`, our tree beside it in
-   `/home/tom/aonbharr/aonbharr`; `prefix-cbe.sh` installs Dagda develop
-   `cbe0fbf78`, library only, in `prefix/usr`. The older prefix on jupiter and
-   saturn, `build-dev/prefix/usr`, stays for `feature/listeners`;
-2. the finished prefix is copied to all four Pis at that same path (Tom's rule,
-   relayed 2026-12-23: build dependencies everywhere); Lir, Lugh, Louhi (who
-   copies it) and the coordinator are told when it is there, with the commit: promised;
-3. `AONBHARR_DAGDA_VERSION` moves to the version the build reports, a fresh
-   configure, both libraries checked with `ldd`;
+1. two cores on any machine (queued again, 2026-12-24). The prefix is built and
+   on all four at `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr`: Dagda
+   develop `cbe0fbf78` on Dannan 0.15.0, library only, fixtures installed;
+   Lir, Lugh, Louhi and the coordinator are told, and are told again before it
+   changes. The older prefix on jupiter and saturn, `build-dev/prefix/usr`,
+   stays for `feature/listeners`;
+2. our tree is copied to all four; copy it again if it changes;
+3. the build reports 0.8.6, so `AONBHARR_DAGDA_VERSION` stays; a fresh
+   configure in `build-majority/release`, both libraries checked with `ldd`;
 4. the lone member's upload seen red, then `Uploads::was_written` changed;
    red once each, by deliberate break: `majority` false (the cut-off cases),
    then `settle` answering committed as before (the put's second try). Then
