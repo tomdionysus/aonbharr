@@ -43,7 +43,8 @@ then everything else that is not on the critical path.
 `feature/listeners`, not pushed). The code, its tests and the design note are
 in the working tree, formatted, not compiled and not committed:
 `names::register_options()` (`names/adopt.h`) at all four opens, `settle`
-writing a put's own record again, eight new cases and one changed
+writing a put's own record again, eleven new cases (the upload's and the
+admin API's below among them) and one changed
 (`APutMadeAgainFindsItsOwnRecordAndConfirmsIt`, which had required that a put
 made again write nothing). DELETE needed no change: it always commits.
 
@@ -192,10 +193,9 @@ fits what is written.
 
 **Next: the Dannan 0.16.0 items, on a feature branch off
 `feature/register-majority`** once that is green. Dagda's branch for it is
-ready (2026-12-23): `feature/dannan-0160` at `e4aaea8bd`, on Dannan
-`5ad4c7ea`, holding everything in `cbe0fbf78`, majority included. It
-compiles, and at `c32134309` its whole suite is green on `5ad4c7ea` (Dagda,
-2026-12-24: 1652 of 1655, the known 3 skipped). It merges
+ready: `feature/dannan-0160` at `c32134309`, on Dannan `5ad4c7ea`, holding
+everything in `cbe0fbf78`, majority included. Its whole suite is green there
+(Dagda, 2026-12-24: 1652 of 1655, the known 3 skipped). It merges
 into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
 
 - A Dannan-only prefix is on every Pi (the coordinator),
