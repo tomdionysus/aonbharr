@@ -15,9 +15,11 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 `RegisterOptions::majority` before the merge (Tom: "Wait for Dagda").
 `feature/listeners` is pushed to both remotes. No cluster claim is held.
 
-Uploads write content at the tenant's durability, `durable` by default and
-never below `replicated`, and go on to the path's commit when Dagda answers
-`met` and a majority of the set the evidence names holds it.
+Uploads write content at the tenant's durability and go on to the path's
+commit when Dagda answers `met` and a majority of the set the evidence names
+holds it. In hand on `feature/register-majority`: the default moves from
+`durable` to `replicated` (Decisions). The code, tests and documents are
+written and not yet compiled.
 
 `feature/listeners` builds against `build-dev/prefix/usr` on jupiter and
 saturn (suite 399 of 399); leave that prefix for it. On that branch the
@@ -72,13 +74,16 @@ real member was driven over plain loopback with the console's shape by
      Done on 2026-12-24 (`COMPLETED.md`): D15's capture, the unit's first
      start, and four real members, in part. Next, through the claim queue on
      any build node:
-     1. `build/try-four.sh` again, on the majority build, when the level below is
-        settled: an upload tried until it is taken with one member stopped, at
-        `durable` and at `replicated`, and the time each took. The last run ended
-        at its first check after both members came back, as the upload it looked
-        for had been refused; the site compared on all four after a return, the
-        memory at the end and the clean stops are still to be seen.
-     2. The memory so far, at `cluster.memory_bytes` 768 MiB: 76 MB at most at
+     1. the default level on `feature/register-majority`: its new cases seen
+        red and then green, the suite once, pushed, then merged into
+        `feature/admin-kit` and `feature/keep-both`;
+     2. `build/try-four.sh` again with that binary, to its last comparisons: an
+        upload taken at once with one of four stopped and the count its answer
+        carries; how long a stopped member stays counted as live, by a
+        `durable` tenant's upload tried until it is taken (the figure goes to
+        Dagda, the coordinator copied); the site compared on all four after a
+        return, the memory at the end and the clean stops.
+     3. The memory so far, at `cluster.memory_bytes` 768 MiB: 76 MB at most at
         rest, and 427 MB at most on the member that took 64 files, eight at
         once, with four of 16 MB.
    - after a sync, touch every changed file on the node: rsync keeps times, so
@@ -317,8 +322,8 @@ Next, in order:
 1. the classical certificate settings, when a Dannan release carries
    `a3922312` (it was `aa420c14` before Dannan's history moved; on its
    develop, untagged);
-2. later on the admin API: the dashboard's `PathItem.version`, `set-tenant` gaining hosts, bounds,
-   durability and index;
+2. later on the admin API: the dashboard's `PathItem.version`, `set-tenant` gaining hosts, bounds
+   and index;
 3. react-router 8, when `tir-admin-ui` allows it (its peer range is `^7.13`);
 4. at the merge into `develop`: the dashboard job's first hosted run is read
    once and reported to the coordinator;
@@ -559,8 +564,8 @@ member is with the coordinator.
   a WARN at start, as Dannan's v1 rule asks. A missing or unreadable
   `cluster.key` is refused by its setting.
 - **Uploads keep the tenant's durability** (2026-12-14, the coordinator's
-  ask): `durable` by default, never below `replicated`; only the names
-  registers wait for Dagda's majority.
+  ask), never below `replicated`; only the names registers wait for Dagda's
+  majority.
 - **An acknowledged upload is on a majority of its replication set** (Tom,
   2026-12-24, through the coordinator: "hosts that promise survival of a node
   loss (Aonbharr) use `replicated`"). Dagda's levels do not change; a write
@@ -570,15 +575,16 @@ member is with the coordinator.
   `replicated`. A path entry needs the same of its register's commit, which
   waits on what Dagda's answer reports, and a settle, which waits on Dagda's
   draft.
-- **Open, to the coordinator with our recommendation (2026-12-24):** the
-  default level. `durable` waits for every member of the file's set that the
-  store still counts as live, so with four copies on four nodes a stopped
-  node has every upload answered 503 until it is counted gone: seen at once
-  and 23 s after a clean stop, the first with three of four copies on
-  disk. `replicated` needs the majority alone, absent members
-  counted, which is what P3.3 promises. We recommend `replicated` as the
-  default and for the console's tenant; until it is answered the default
-  stays.
+- **`replicated` is the default level, for tenants and for the console's**
+  (2026-12-24, the coordinator, from Tom's answer above; it replaces the
+  `durable` asked for on 2026-12-14). `durable` waits for every member of the
+  file's set still counted as live, so with four copies on four nodes a
+  stopped node had every upload answered 503 until it was counted gone: seen
+  at once and 23 s after a clean stop, the first with three of four copies on
+  disk. `replicated` needs the majority alone, absent members counted, which is
+  what P3.3 promises. A tenant may still choose `durable`, by
+  `tenant.durability`; the documents say what each promises, the upload's
+  answer says how many disks hold the file, and the changelog names the change.
 - **The copies kept of each file are the operator's, `storage.data.replicas`,
   with no most of ours** (2026-12-24): 3 by default, Dagda's own number, at
   least 1. Dagda keeps no more than there are members, so a limit here would
