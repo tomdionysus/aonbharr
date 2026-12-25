@@ -2,6 +2,14 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-25: the dashboard takes a directory as its path alone
+
+On `feature/admin-kit`. The API lists a directory with a `path` and no
+`version`, but the dashboard's `PathItem` required one and its stand-in gave
+one. The stand-in's case was red first (22 of 23), then the whole dashboard
+gate once on mars: 35 of 35, with `tsc` and both builds. No screen shows the
+version, so nothing on the page changes.
+
 ## 2026-12-24: the admin API says why the tenants are not loaded
 
 On `feature/admin-kit`, `8b5e9e4`; the coordinator asked. The 503 before the
