@@ -15,20 +15,15 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 `RegisterOptions::majority` before the merge (Tom: "Wait for Dagda").
 All four feature branches are pushed to both remotes. No claim is held.
 
-**In hand** (2026-12-25, the coordinator: build ahead while the releases are
-waited for), both on `feature/admin-kit`:
+**In hand**: nothing that can go on before Dagda's repin branch carries
+Dannan's `92b859af`; the coordinator says when. Then `feature/admin-kit` is
+built there once, to prove `test/fixtures/on_world.h` on `contract::Cancel`.
 
-1. the five test schedules (item 1 of "Next, in order"). The case is
-   `ServeSpool.ItsScheduleGivesACancelThatDropsTheTask`, run red first on mars
-   against a cancel that does nothing; then `build/scratch/sched_all.rb`
-   changes the fixture and the five places, and `ServeSpool*`, `ServeUploads*`
-   and `NamesTenantIntake*` run once;
-2. `set-tenant` gaining hosts, bounds and index. The change's format 3 carries
-   them already and the admin API's PUT uses them; what is left is in
-   `node/settings.cpp`: `tenant_change()` refuses them, and there is no
-   `tenant.index` setting, for `add-tenant` either. Tests first in
-   `node_settings_test.cpp` and one real command in
-   `tools_aonbharrd_test.cpp`.
+`set-tenant` takes hosts, bounds and the index since 2026-12-25, on
+`feature/admin-kit`. It merges into `develop` only with `feature/keep-both`: a
+change that names hosts would bring a retired tenant back, as the admin API's
+PUT can on this branch today, and the check against it (`why_not_written`) is
+there.
 
 **The first install waits for Dannan 0.16.0** (the coordinator, 2026-12-25;
 Decisions): Dagda 0.9.0 waits for it and is built on it, and the admin kit
@@ -94,93 +89,25 @@ real member was driven over plain loopback with the console's shape by
    - done and committed (2026-12-24, `COMPLETED.md`): the kit's schemas, HEAD,
      `Code::internal()` and the two time settings. Two cases stay red until
      Dagda 0.9.0. The merge waits for Dannan's 0.16.0 and Dagda's tag on it.
-     The whole suite runs once more before any merge, as it has not since the
-     listeners' mend. The install plan's HAProxy part is held until the
+     The whole suite runs once more, on the tagged pins, before any merge.
+     The install plan's HAProxy part is held until the
      coordinator's round with Tom, as a file that lists every peer is a gap
      Tir Admin raised (2026-12-24); the trial on one member is done.
-     Done on 2026-12-24 (`COMPLETED.md`): D15's capture, the unit's first
-     start, and four real members. Next, through the claim queue on
-     any build node:
-     nothing until a tag. The whole suite on
-     `feature/admin-kit` since the merge is run (2026-12-24, on mars): 432 of
-     434, the two red waiting on Dagda 0.9.0. It runs again on the tagged pins.
+     Its whole suite ran on 2026-12-24 (mars): 432 of 434, the two red
+     waiting on Dagda 0.9.0. The design as settled is in `COMPLETED.md`;
    - after a sync, touch every changed file on the node: rsync keeps times, so
      ninja can miss one;
-   - `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
-     kit's fixed routes, against `admin_document()`, and the kit's served
-     document for its paths and scopes only. The rest is on
-     Dannan's develop at `9fec587b` (2026-12-24, its gate 3132 of 3132), and
-     the second shared pair carries it: `/root/dagda-0160b` on jupiter, saturn
-     and neptune, Dannan `23b3ca39` with Dagda `48b105b7c`, which is read and
-     never changed. The new cases were seen red against broken code there, then
-     green; the manifest's 404 is the kit's own answer, so its case has no
-     break. As written:
-     - our five routes carry their summary, parameters, request body and
-       responses from `openapi.json`, its `components` references written
-       out, as the kit's document has schemas alone; the schemas go in
-       `ApiOptions::schemas`, from a function beside `admin_document()` that the
-       root calls. The kit adds the path's captures and the `default` answer
-       itself. `RouteOptions::list` and `item_schema` are not used: the kit
-       would promise a sort by every field, and the paths sort by path alone.
-       A page's `limit` is described with the bounds in force. The served
-       document is checked whole, and every reference in it must resolve;
-     - `RouteOptions::head` in place of each read added for both methods, and
-       the case for HEAD takes the kit's own routes too;
-     - `Code::internal()` in place of our own in `serve/admin_api.cpp`;
-       `short_of_majority()` and its evidence come with Dagda 0.9.0;
-     - no `admin.web`: `CommonOptions::manifest` left empty, so the manifest
-       answers 404 and not `{}`;
-     - `admin.deadline_ms` and `admin.transfer_ms` are settings here, under the
-       kit's names and unit and at its defaults, as a slow client is an
-       operator's to allow for. `admin.write_deadline` is ours, in seconds,
-       and stays; we have no stream, so the stream settings are not declared;
    - the worker pool's schedule returns a cancel in 0.16.0
-     (`contract::Schedule`, `contract::Cancel`; on Dannan's
-     `feature/cancel-schedule`, `ac311b9f`, not on its develop yet). Only five
+     (`contract::Schedule`, `contract::Cancel`; on Dannan's develop since
+     2026-12-25, `92b859af`; Dagda's repin onto it is still to come). Only five
      places in our tests set one, and we have no `dannan::Time` of our own.
      All five take it from `test/fixtures/on_world.h`, written to fit the type
      of today and the new one. The coordinator says when a pair of Dannan and
      Dagda carries it; then it is built there once, and at the repin the
      fixture gives way to Dannan's own `World::schedule_cancel`;
-   - Dannan's pin there is 0.16.0 (Dagda's stays 0.8.6). The build is on
-     saturn, in `/home/tom/aonbharr/admin-kit-src/build-kit/release`;
-   - the settings and the root (`node_admin_test.cpp`, the settings' and the
-     listeners' cases), as settled on 2026-12-24:
-     - `admin.tokens`, a `Setting::Kind::node` read by `admin::tokens_from`, a
-       bad entry refused at start by its name. A `TokenStore` adapter reads the
-       settings again through `node::program_reader` on a reload, on a worker
-       as the certificates are; a list that cannot be read leaves the old one;
-     - `admin.origins`, a list: the origins CORS admits, none by default;
-     - `admin.web`, a directory: the dashboard's build (`build/client`), whose
-       `tir-admin.json` is the manifest and whose `assets/` the module. None
-       given: no module served;
-     - the kit's `Common` serves `/health` and `/ready`, as the contract gives
-       their bodies, so the operations server is handed no readiness; not ready
-       while the node's health is `not_ready` or it drains;
-     - `/api/v1/cluster` is drawn from the agreed roster: present is up,
-       draining leaving, silent and departed down (the contract's rule). A
-       member's version is an advert each member sets, as Dannan carries none;
-     - `write_wait` is `admin.write_deadline` and 5 s; `NoCaller` goes;
-     - all of it but the wiring is one unit, `aonbharr/node/admin.h`: the
-       module's directory read (`read_console_module`), the tokens' adapter,
-       the cluster's members from `DannanRoutes::members()` and the roster,
-       `/ready` and the checks from `status::Readiness`. `/ready` is open to
-       anyone, so it names the checks that fail and never their reasons, which
-       may hold a path; `/api/v1/node` gives the reasons, to a reader;
-     - the module's site has the directory of the manifest's `entry` as its
-       root and is served at that directory's path (`/assets/`), all of it
-       immutable, as every name there carries its content's hash. With no
-       `admin.web` the manifest answers `{}`, as the kit always serves the
-       route: 0.16.0 will answer 404 instead;
-     - `http.header_bytes` stays a setting, as nginx's is one, and its default
-       becomes Dannan's 64 KiB, which is past nginx's 32 KiB;
-     - `/api/v1/cluster`'s id is the cluster id derived from the cluster key,
-       which peers already show each other;
-     - `admin.web` is read at start alone, and a new console build needs a
-       restart: the kit's manifest is fixed when it is made, so listing the
-       files again at a reload would serve a module nothing names;
-     - a classical certificate pair on a listener is refused at start until
-       the browser relaxation is built, as Dannan 0.16.0 adds its settings;
+   - Dannan's pin there is 0.16.0 (Dagda's stays 0.8.6). The build is on mars,
+     in `/home/tom/aonbharr/admin-kit-src/build-kit2/release`, on the second
+     shared pair `/root/dagda-0160b` (read, never changed);
    - the docs are in step (README, LLMS.yaml, the packaged configuration, the
      admin API's note).
 2. The install plan: the coordinator accepted draft 3 on 2026-12-24
@@ -190,7 +117,7 @@ real member was driven over plain loopback with the console's shape by
    It is Dannan 0.16.0, Dagda 0.9.0 and our develop with the admin kit
    merged, so no later update stops every node for the kit. Owed before the
    install:
-   - on build nodes: the unit's first start, and
+   - on build nodes, again on the tagged pair: the unit's first start, and
      four real members, their memory under the site's upload, which sets
      `cluster.memory_bytes`;
    - the cluster port forwarded at every site, which Tom will do. The nodes

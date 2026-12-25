@@ -2,6 +2,26 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-25: set-tenant takes every setting, and the tests' schedules cancel
+
+On `feature/admin-kit`, on Dannan `23b3ca39` and Dagda `48b105b7c`.
+
+- `set-tenant` takes `tenant.hosts`, `tenant.entries_max`, `tenant.upload_max`
+  and `tenant.index`, and `add-tenant` the index. Red first (four cases).
+- The five worker pools of the tests take their schedule from
+  `test/fixtures/on_world.h`, whose task can be cancelled, as Dannan 0.16.0
+  asks. Red first, against a cancel that did nothing. Not yet built on 0.16.0.
+- `ServeSpool*`, `ServeUploads*`, `NamesTenantIntake*`, `NodeSettings` and
+  `Aonbharrd` once: 150 of 152. One red was the new index case's own
+  expectation, mended: `NodeSettings` 34 of 34 after it.
+- The other was `ABodySentInChunksIsAnEntryOfTheLengthThatCame`, which read the
+  spool's use without waiting for the worker that closes the file. With that
+  close held 3 s it is red at its last line, and green once it waits; green on
+  the real code. The first failure's own message was lost, so that this race
+  was its cause is likely and not proved. The runner keeps the whole output now.
+
+The whole suite was not run; it runs on the tagged pins.
+
 ## 2026-12-25: law 2 reserves a share for background work
 
 `docs/principles-and-laws.md`, `5dae2a7`, text alone; the wording is Dagda's
@@ -14,6 +34,76 @@ On `feature/admin-kit`. The API lists a directory with a `path` and no
 one. The stand-in's case was red first (22 of 23), then the whole dashboard
 gate once on mars: 35 of 35, with `tsc` and both builds. No screen shows the
 version, so nothing on the page changes.
+
+## 2026-12-24: the admin kit's design, as settled and built
+
+Moved from the plan on 2026-12-25; all of it is on `feature/admin-kit`.
+
+- `TheDocumentDescribesWhatIsAnswered` checks our answers, and those of the
+  kit's fixed routes, against `admin_document()`, and the kit's served
+  document for its paths and scopes only. The rest is on
+  Dannan's develop at `9fec587b` (2026-12-24, its gate 3132 of 3132), and
+  the second shared pair carries it: `/root/dagda-0160b` on jupiter, saturn
+  and neptune, Dannan `23b3ca39` with Dagda `48b105b7c`, which is read and
+  never changed. The new cases were seen red against broken code there, then
+  green; the manifest's 404 is the kit's own answer, so its case has no
+  break. As written:
+  - our five routes carry their summary, parameters, request body and
+    responses from `openapi.json`, its `components` references written
+    out, as the kit's document has schemas alone; the schemas go in
+    `ApiOptions::schemas`, from a function beside `admin_document()` that the
+    root calls. The kit adds the path's captures and the `default` answer
+    itself. `RouteOptions::list` and `item_schema` are not used: the kit
+    would promise a sort by every field, and the paths sort by path alone.
+    A page's `limit` is described with the bounds in force. The served
+    document is checked whole, and every reference in it must resolve;
+  - `RouteOptions::head` in place of each read added for both methods, and
+    the case for HEAD takes the kit's own routes too;
+  - `Code::internal()` in place of our own in `serve/admin_api.cpp`;
+    `short_of_majority()` and its evidence come with Dagda 0.9.0;
+  - no `admin.web`: `CommonOptions::manifest` left empty, so the manifest
+    answers 404 and not `{}`;
+  - `admin.deadline_ms` and `admin.transfer_ms` are settings here, under the
+    kit's names and unit and at its defaults, as a slow client is an
+    operator's to allow for. `admin.write_deadline` is ours, in seconds,
+    and stays; we have no stream, so the stream settings are not declared;
+- the settings and the root (`node_admin_test.cpp`, the settings' and the
+  listeners' cases), as settled on 2026-12-24:
+  - `admin.tokens`, a `Setting::Kind::node` read by `admin::tokens_from`, a
+    bad entry refused at start by its name. A `TokenStore` adapter reads the
+    settings again through `node::program_reader` on a reload, on a worker
+    as the certificates are; a list that cannot be read leaves the old one;
+  - `admin.origins`, a list: the origins CORS admits, none by default;
+  - `admin.web`, a directory: the dashboard's build (`build/client`), whose
+    `tir-admin.json` is the manifest and whose `assets/` the module. None
+    given: no module served;
+  - the kit's `Common` serves `/health` and `/ready`, as the contract gives
+    their bodies, so the operations server is handed no readiness; not ready
+    while the node's health is `not_ready` or it drains;
+  - `/api/v1/cluster` is drawn from the agreed roster: present is up,
+    draining leaving, silent and departed down (the contract's rule). A
+    member's version is an advert each member sets, as Dannan carries none;
+  - `write_wait` is `admin.write_deadline` and 5 s; `NoCaller` goes;
+  - all of it but the wiring is one unit, `aonbharr/node/admin.h`: the
+    module's directory read (`read_console_module`), the tokens' adapter,
+    the cluster's members from `DannanRoutes::members()` and the roster,
+    `/ready` and the checks from `status::Readiness`. `/ready` is open to
+    anyone, so it names the checks that fail and never their reasons, which
+    may hold a path; `/api/v1/node` gives the reasons, to a reader;
+  - the module's site has the directory of the manifest's `entry` as its
+    root and is served at that directory's path (`/assets/`), all of it
+    immutable, as every name there carries its content's hash. With no
+    `admin.web` the manifest answers `{}`, as the kit always serves the
+    route: 0.16.0 will answer 404 instead;
+  - `http.header_bytes` stays a setting, as nginx's is one, and its default
+    becomes Dannan's 64 KiB, which is past nginx's 32 KiB;
+  - `/api/v1/cluster`'s id is the cluster id derived from the cluster key,
+    which peers already show each other;
+  - `admin.web` is read at start alone, and a new console build needs a
+    restart: the kit's manifest is fixed when it is made, so listing the
+    files again at a reload would serve a module nothing names;
+  - a classical certificate pair on a listener is refused at start until
+    the browser relaxation is built, as Dannan 0.16.0 adds its settings.
 
 ## 2026-12-24: the admin API says why the tenants are not loaded
 
