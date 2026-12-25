@@ -59,5 +59,9 @@ operations:
 #       scopes: ["aonbharr:read"]
 #   # The origins whose pages may call the API.
 #   origins: []
+#   # The Lugh issuers whose tokens are taken too, each as its tokens name it, and the
+#   # PEM file of roots their certificates chain to, the system's when left out.
+#   issuers: ["https://SET THIS"]
+#   issuer_ca: SET THIS
 #   # The console module's build.
 #   web: SET THIS

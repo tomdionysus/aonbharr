@@ -57,6 +57,8 @@ set(AONBHARR_DANNAN_VERSION "0.16.0")
 set(AONBHARR_DAGDA_VERSION "0.8.6")
 find_package(dannan ${AONBHARR_DANNAN_VERSION} CONFIG REQUIRED)
 find_package(dagda ${AONBHARR_DAGDA_VERSION} EXACT CONFIG REQUIRED)
+# Lugh's client, a static library: the check of an identity provider's tokens at the admin API.
+find_package(lugh CONFIG REQUIRED)
 
 # Every TSan run passes the stack's one list of suppressions, which Dannan's package names;
 # tools/ci.sh reads its path here.

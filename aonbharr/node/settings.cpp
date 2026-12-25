@@ -15,6 +15,7 @@
 
 #include "aonbharr/names/path.h"
 #include "aonbharr/node/admin.h"
+#include "aonbharr/node/issuers.h"
 #include "aonbharr/node/listeners.h"
 #include "aonbharr/serve/cache_control.h"
 #include "aonbharr/serve/field_text.h"
@@ -73,6 +74,15 @@ names::TenantHeader by_name(const std::string& item) {
   while (at < item.size() && (item[at] == ' ' || item[at] == '\t')) ++at;
   header.value = item.substr(at);
   return header;
+}
+
+// Whether `issuer` is an issuer's identifier as its tokens may name it: https, a host, and no query or
+// fragment (OpenID Connect Discovery 1.0, 3). Lugh's client reads the rest of it.
+bool is_issuer(const std::string& issuer) {
+  constexpr std::string_view scheme = "https://";
+  if (issuer.compare(0, scheme.size(), scheme) != 0 || issuer.size() == scheme.size()) return false;
+  if (issuer[scheme.size()] == '/' || issuer[scheme.size()] == ':') return false;
+  return std::none_of(issuer.begin(), issuer.end(), [](unsigned char c) { return c <= ' ' || c >= 0x7f || c == '?' || c == '#'; });
 }
 
 // tenant.hosts in the record's order, each once; empty when it is not given.
@@ -172,6 +182,8 @@ void add_settings(config::Reader& reader) {
   dannan::supervise::add_listener_settings(reader, std::string(settings_prefix), "https", https_default_port);
   dannan::supervise::add_listener_settings(reader, std::string(settings_prefix), "operations", operations_default_port);
   dannan::supervise::add_relaxation_setting(reader, std::string(settings_prefix), plain_loopback, plain_loopback_allows);
+  dannan::supervise::add_relaxation_setting(reader, std::string(settings_prefix), issuer_groups, issuer_groups_allows);
+  dannan::supervise::add_relaxation_setting(reader, std::string(settings_prefix), issuer_peer, issuer_peer_allows);
   reader.settings.push_back({"http.header_line_bytes", Kind::value, "--http-header-line-bytes", "AONBHARR_HTTP_HEADER_LINE_BYTES",
                              "the longest request line or header line stored or keyed (default 8192)"});
   reader.settings.push_back({"http.header_bytes", Kind::value, "--http-header-bytes", "AONBHARR_HTTP_HEADER_BYTES",
@@ -193,6 +205,10 @@ void add_settings(config::Reader& reader) {
   reader.settings.push_back({"admin.tokens", Kind::node, "", "", "the admin API's bearer tokens, for programs: [{subject, name, sha3_256, scopes}]"});
   reader.settings.push_back(
       {"admin.origins", Kind::list, "--admin-origins", "AONBHARR_ADMIN_ORIGINS", "the origins a browser may call the admin API from (default none)"});
+  reader.settings.push_back({"admin.issuers", Kind::list, "--admin-issuers", "AONBHARR_ADMIN_ISSUERS",
+                             "the Lugh issuers whose tokens the admin API takes, each as its tokens name it (default none)"});
+  reader.settings.push_back({"admin.issuer_ca", Kind::value, "--admin-issuer-ca", "AONBHARR_ADMIN_ISSUER_CA",
+                             "the PEM file of roots the issuers' certificates chain to (default the system's)"});
   reader.settings.push_back({"admin.web", Kind::value, "--admin-web", "AONBHARR_ADMIN_WEB", "the directory of the console's plugin as built"});
   reader.settings.push_back({"spool.path", Kind::value, "--spool-path", "AONBHARR_SPOOL_PATH", "the directory uploads wait in, the spool's alone"});
   reader.settings.push_back({"spool.limit", Kind::value, "--spool-limit", "AONBHARR_SPOOL_LIMIT", "the most bytes uploads hold in the spool"});
@@ -246,6 +262,8 @@ NodeSettings node_settings(const config::Settings& settings) {
   out.operations = dannan::supervise::listener_settings(settings, "operations", operations_default_port);
   if (out.operations.address.empty()) out.operations.address = operations_default_address;
   out.plain_loopback = dannan::supervise::relaxation_setting(settings, plain_loopback, plain_loopback_allows);
+  out.issuer_groups = dannan::supervise::relaxation_setting(settings, issuer_groups, issuer_groups_allows);
+  out.issuer_peer = dannan::supervise::relaxation_setting(settings, issuer_peer, issuer_peer_allows);
   out.header_line_bytes = header_line_bytes(settings);
   constexpr int64_t most = std::numeric_limits<int64_t>::max();
   if (const auto head = settings.number("http.header_bytes", 1, most)) {
@@ -270,6 +288,11 @@ NodeSettings node_settings(const config::Settings& settings) {
   if (const auto wait = settings.number("admin.deadline_ms", 1, admin_wait_most.count())) out.admin_deadline = std::chrono::milliseconds(*wait);
   if (const auto wait = settings.number("admin.transfer_ms", 1, admin_wait_most.count())) out.admin_transfer = std::chrono::milliseconds(*wait);
   out.admin_origins = settings.list("admin.origins");
+  out.admin_issuers = settings.list("admin.issuers");
+  for (const auto& issuer : out.admin_issuers)
+    if (!is_issuer(issuer)) throw config::ConfigError("admin.issuers holds what is not an https:// URL with a host and no query or fragment");
+  out.admin_issuer_ca = settings.path_of("admin.issuer_ca");
+  if (out.admin_issuer_ca && out.admin_issuers.empty()) throw config::ConfigError("admin.issuer_ca is given and admin.issuers is not");
   out.admin_web = settings.path_of("admin.web");
   (void)admin_tokens(settings);  // a token that cannot be used stops the start
   return out;

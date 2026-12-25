@@ -21,6 +21,7 @@ add_executable(aonbharr_tests
   names_tenant_test.cpp
   node_admin_test.cpp
   node_ioc_check_test.cpp
+  node_issuers_test.cpp
   node_listeners_test.cpp
   node_settings_test.cpp
   node_stand_down_test.cpp
@@ -49,7 +50,7 @@ foreach(format ${AONBHARR_FUZZ_TARGETS})
 endforeach()
 # OpenSSL by name only in the tests' certificate fixture (fixtures/tls_material.h), made as an
 # operator's are; the daemon reaches crypto through Dannan's ports alone.
-target_link_libraries(aonbharr_tests PRIVATE aonbharr dannan::testing dagda::test_fixtures GTest::gtest_main OpenSSL::SSL OpenSSL::Crypto aonbharr_warnings)
+target_link_libraries(aonbharr_tests PRIVATE aonbharr dannan::testing dagda::test_fixtures lugh::client GTest::gtest_main OpenSSL::SSL OpenSSL::Crypto aonbharr_warnings)
 # The process tests run the real daemon.
 add_dependencies(aonbharr_tests aonbharrd)
 target_compile_definitions(aonbharr_tests PRIVATE AONBHARRD_BINARY="$<TARGET_FILE:aonbharrd>"

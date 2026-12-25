@@ -30,6 +30,8 @@
 //   The relaxation loopback.plain's refusal, in the helper's section tls.relaxations (default no):
 //     whether a listener on a loopback address with no certificate is refused rather than serving
 //     plain HTTP behind a TLS front on the same host (aonbharr/node/listeners.h).
+//   The relaxations issuer.groups and issuer.peer, in the same section (default no): whether a
+//     classical key exchange, or a classical certificate, is refused of an issuer (aonbharr/node/issuers.h).
 //   http.header_line_bytes (default 8192, nginx's large_client_header_buffers line): the longest
 //     request target, Content-Type, Cache-Control and digest field taken, past it 414 or 400; the
 //     same bound reads tenant.cache. Never past Dagda's tree key bound, as a path is a key.
@@ -52,6 +54,11 @@
 //     has them ([{subject, name, sha3_256, scopes}], made by `dannan-admin token`); from the file and
 //     secrets.yaml alone, and read again at a reload. None: every request that needs a caller is 401.
 //   admin.origins: the origins a browser may call the admin API from (CORS); none by default.
+//   admin.issuers: the Lugh issuers whose access tokens the admin API takes beside admin.tokens, each an
+//     https:// URL exactly as its tokens' `iss` has it; none by default. A token is for the audience
+//     `aonbharr`. While an issuer's keys are not read, its tokens are answered 503.
+//   admin.issuer_ca: the PEM file of roots the issuers' certificates chain to; the system's by default.
+//     Refused without an issuer.
 //   admin.web: the directory of the console's plugin as built (aonbharr/node/admin.h); none by
 //     default, and then no module is served.
 //   spool.path (default "spool" under the node's state directory), spool.limit (default 1 GiB),
@@ -123,6 +130,9 @@ struct NodeSettings {
   dannan::supervise::ListenerSettings operations;
   // Plain HTTP on a loopback listener with no certificate.
   dannan::crypto::Relaxation plain_loopback;
+  // What a call to an issuer may use past the suite (aonbharr/node/issuers.h).
+  dannan::crypto::Relaxation issuer_groups;
+  dannan::crypto::Relaxation issuer_peer;
   std::size_t header_line_bytes = serve::header_line_default_bytes;
   std::size_t header_bytes = dannan::http::ServerOptions{}.header_bytes;
   std::size_t writing_max = serve::UploadsOptions{}.writing_max;
@@ -131,6 +141,8 @@ struct NodeSettings {
   std::chrono::milliseconds admin_deadline = dannan::admin::ApiOptions{}.deadline;
   std::chrono::milliseconds admin_transfer = dannan::admin::ApiOptions{}.transfer;
   std::vector<std::string> admin_origins;
+  std::vector<std::string> admin_issuers;
+  std::optional<dannan::storage::Path> admin_issuer_ca;
   std::optional<dannan::storage::Path> admin_web;
 };
 

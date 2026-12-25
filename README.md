@@ -122,7 +122,17 @@ admin:
       scopes: ["aonbharr:read"]
 ```
 
-With none, every API request that needs a credential is answered 401.
+With none, and no issuer below, every API request that needs a credential is
+answered 401.
+`admin.issuers` lists the Lugh issuers whose access tokens are taken beside
+these, each an `https://` URL exactly as its tokens name it, and
+`admin.issuer_ca` the PEM file of roots their certificates chain to (default the
+system's). A token is for the audience `aonbharr`. While an issuer's keys are not
+read, its tokens are answered `503` and never `401`; the member starts without
+them, and its files do not wait on them. An issuer's classical key exchange or
+certificate is a named relaxation, logged on each use and refused by
+`tls.relaxations.issuer.groups.refuse` or `tls.relaxations.issuer.peer.refuse`.
+
 `admin.web` is the directory of the console module's build, served beside the
 API and read when the member starts; `admin.origins` lists the origins whose
 pages may call the API, none by default.
