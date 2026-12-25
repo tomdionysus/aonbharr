@@ -24,21 +24,26 @@ coordinator. In order:
 
 1. Wire Lugh's admin verifier into `feature/admin-kit`, red first: Lugh's
    `feature/admin-verifier` `2c3dfcc`, its `docs/admin-verifier.md` the guide.
-   Designed (Decisions, "Lugh's tokens at the admin API"), nothing written yet.
+   Written (Decisions, "Lugh's tokens at the admin API"): `admin.issuers`,
+   `admin.issuer_ca`, `node/issuers`, the root. Its named tests are queued for
+   any of the three Pis, red then green (`build/scratch/trial/step3.sh both`);
+   the first try stopped at a compile error in a test, since mended, before any test
+   ran. The daemon with the verifier has not been compiled. Not committed until
+   they pass.
 2. Build on the trial set: Dannan `c5f15a453`, Dagda `trial-160` (Louhi's private
    merge), Lugh `d71d9ad` (the same client code as `2c3dfcc`). One prefix for
    every service, `/root/louhi-work/stack-160/root/usr`, Louhi's and read only:
    libdannan 0.16.0, libdagda 0.8.6, `liblugh_client.a`, so our pins match. It is
-   on saturn; Louhi copies it to the other two at the same path, and it counts as
-   absent there until Louhi says that both match. We make no copy of our own (the
+   on all three, checked alike by Louhi (2026-12-25). We make no copy of our own (the
    coordinator). Louhi's script empties the directory it works in: never run it on
    theirs. Named tests only.
 3. Three members with Tir Admin, one each on jupiter, saturn and neptune. It has
    answered (2026-12-25): its HAProxy ends TLS on each Pi and our listeners serve
    plain HTTP on loopback, files on 18473 and operations on 18474, and
    our members speak to one another on TCP 18452; one issuer and
-   one console origin, both on port 18443; the issuer's certificate is ECDSA on
-   an X25519MLKEM768 listener, so only the peer relaxation is used. It uploads:
+   one console origin, both on port 18443; the issuer's certificate and its CA
+   are ML-DSA-65 on an X25519MLKEM768 listener, so both relaxations stay
+   refused. It uploads:
    the tenant falls back to `/index.html` except under `/assets/` and for
    `/config.json`, and carries its security headers; the upload key stays in a
    0600 file on one Pi and only the path is sent. We send the commit, the binary's
@@ -49,9 +54,34 @@ coordinator. In order:
    set while all three members are up, and one member at a time is stopped only on
    our word.
 
-   Waiting on: the prefix on the other two Pis (Louhi); the issuer's name
-   resolving on the Pis (the coordinator) and its certificate (Tir Admin); the API
-   registered with prefix `aonbharr` and both scopes (Lugh).
+   At the first start, tell Tir Admin whether the member fetched Lugh's keys.
+
+   Lugh has registered the API with prefix `aonbharr` and both scopes, granted to
+   the operators' group and the console's client (2026-12-25, by its set-up script).
+   Waiting on: 2 cores (the queue).
+
+4. `NodeIssuers` reads an issuer's keys over a real HTTPS connection from a local
+   listener, with a CA file: written, in the same queued run. Our one outgoing TLS client
+   is Lugh's `RelyingParty`, which names its trust on each call.
+5. Lugh has mended its `RelyingParty`, which could be used after it was destroyed
+   during a key fetch: `feature/admin-verifier` `902ce5f`, untagged, proved under
+   ASan. The trial set has the client before it (`d71d9ad`), so the trial takes the
+   risk, at a member's stop only; the first install waits for the mend. When the
+   set moves to `902ce5f`, red first: the root gives the client its logger
+   (`trusted.keys.logger.emplace(...)`, scope `aonbharr.issuers`) and the test of an
+   issuer out of reach asks for the warning that names it. Until then a member does
+   not log a failed key fetch; a token of the issuer's answered 503 tells it.
+
+**After the trial, the admin page and plugin** (Decisions, "The shape of the admin
+interface"): the four gaps listed there, in that order. Waiting on the library's tag
+that has the shared host, and on Dannan 0.17.0.
+
+**Open, asked of the coordinator (2026-12-25):** no admin page may merge before its
+checks are green, which needs Dannan 0.17.0, while our first install merges
+`feature/admin-kit`, the plugin with it, on 0.16.0. Recommended: merge the daemon,
+the admin API and the verifier, and keep the dashboard on a branch of its own until
+its checks are green; the live console then has no Aonbharr screens at first. The
+other way is to hold the first install for 0.17.0.
 
 **After the trial**, when Dagda's repin branch carries Dannan's `92b859af`; the
 coordinator says when: `feature/admin-kit` is
@@ -663,6 +693,60 @@ member is with the coordinator.
   what it carries and why it cannot be folded into a later one. Gates and
   test runs go on. This replaces the standing word to merge, tag and push a
   passing patch or minor release.
+
+### The shape of the admin interface (2026-12-25)
+
+Tom's ruling, relayed by the coordinator: an admin interface does not care what
+name it is served under, since each is only a container for its system's plugin,
+which Tir Admin can combine; and all use the common library and look alike. The
+coordinator's decisions on it, which Tom may overrule:
+
+- **The standalone page mounts the plugin's own module.** Tir Admin writes one
+  standalone host in `tir-admin-ui` for every project; ours replaces
+  `dashboard/app/main.tsx`. Today's page is not served by `aonbharrd` and has no
+  sign-on, so nothing is lost by the change.
+- **It signs on through Lugh only**, so that Aonbharr keeps no passwords. No page
+  has a field for a token or carries one in its files (Tom, 2026-12-13);
+  `admin.tokens` stay for programs calling the API.
+- **`admin.origins` and `admin.issuers` stay**: they are configured trust. A route
+  that sets or reads a cookie takes only the `Origin` that is `https://` and the
+  `Host` asked; one that answers a bearer token and sets no cookie takes the
+  configured origins too. Dannan's kit refuses any other with 403; we write none.
+- **Choosing a tenant by Host is outside the ruling**: it is a web server's work.
+- The page heading is asked of the library; the tenant settings form stays ours,
+  built from the library's components.
+
+- **Served at the root of its own host name; no code assumes the root** (Tom,
+  2026-12-25: "No, drop path. Just domain. But - write in such a way as the
+  resulting SPA does not assume it's under the root").
+- **Real paths, an injected base, refresh and hard links** (Tom, 2026-12-25:
+  "Proper grown up RESTful paths, no amateur-hour hash or query routing, real paths,
+  path base injection (that's what the admin shell is for), refreshes work properly,
+  hard linking works properly. No exceptions."). A list's search, sort and cursor
+  stay in the query, being a view of one screen (the coordinator).
+- **The design is Tir Admin's `build/designs/admin-base.md`**, accepted by the
+  coordinator (2026-12-25), the one reference. The console's install step writes the
+  base into its page before the upload, as we recommended: a file is served as the
+  bytes stored, which its ETag and ranges rest on. So we build nothing to serve the
+  console. A tenant's fallback answers every missing path but its exceptions, a path
+  with `%2F` or a last dot too (by reading; Tir Admin tries it on the trial); it
+  cannot be kept to one base, and need not be.
+- **No admin page merges, ships or is tagged before the library's source check and
+  the routing tests are green** (the coordinator). Those need the library's part and
+  Dannan 0.17.0.
+- Our gaps against it, read in the code, and the order accepted for mending them,
+  after the trial and once the library's part is there:
+  1. browser tests on the built admin under a base that is not "/", red first, as
+     the design's item 11 lists them; we have none;
+  2. the Paths screen keeps its directory in the query (`?under=`): it becomes
+     `tenants/:id/paths/*`; `screens.tsx` names "/" for the Overview's link;
+  3. the shared host's page: `main.tsx` has a router with no base, `index.html` a
+     fixed script path, and aonbharrd serves no page on the operations listener;
+  4. the manifest's `entry` loses its leading slash, in our build and in
+     `read_console_module` together; the console refuses the old form from its 0.2.0.
+- **Dark and light** (Tom, 2026-12-25), both the library's; no colours of our own.
+
+The coordinator drafts the web standard's amendment for Tom; nobody else edits it.
 
 ### Lugh's tokens at the admin API (2026-12-25)
 
