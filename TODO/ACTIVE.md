@@ -80,8 +80,10 @@ that has the shared host, and on Dannan 0.17.0.
 compliant** (Tom, 2026-12-25, relayed by the coordinator: "Hold the releases").
 Nothing is installed before that. The daemon, the admin API and the verifier may
 still merge into `develop` on Dannan 0.16.0 and Dagda 0.9.0; the dashboard, its CI
-job and its packaging stay out of that merge, on a branch of their own, until its
-checks are green. Dagda's repin follows (the coordinator); no date.
+job, its packaging and the daemon's serving of it (`admin.web`,
+`read_console_module`) stay out of that merge, on a branch of their own, until its
+checks are green: the design lets an admin API merge only with no page, module or
+manifest entry. Dagda's repin follows (the coordinator); no date.
 
 **After the trial's build, on Dagda's repin** (green and pushed, 2026-12-25:
 `feature/dannan-0160` `6c77b6dac`, on Dannan develop `2cede831`, keep-both in; a
@@ -727,8 +729,8 @@ coordinator's decisions on it, which Tom may overrule:
   path base injection (that's what the admin shell is for), refreshes work properly,
   hard linking works properly. No exceptions."). A list's search, sort and cursor
   stay in the query, being a view of one screen (the coordinator).
-- **The design is Tir Admin's `build/designs/admin-base.md`**, accepted by the
-  coordinator (2026-12-25), the one reference. The console's install step writes the
+- **The design is Tir Admin's `docs/admin-base.md`** (its repository, `c8875e4`),
+  accepted by the coordinator (2026-12-25), the one reference. The console's install step writes the
   base into its page before the upload, as we recommended: a file is served as the
   bytes stored, which its ETag and ranges rest on. So we build nothing to serve the
   console. A tenant's fallback answers every missing path but its exceptions, a path
@@ -742,7 +744,10 @@ coordinator's decisions on it, which Tom may overrule:
   1. browser tests on the built admin under a base that is not "/", red first, as
      the design's item 11 lists them; we have none;
   2. the Paths screen keeps its directory in the query (`?under=`): it becomes
-     `tenants/:id/paths/*`; `screens.tsx` names "/" for the Overview's link;
+     `tenants/:id/paths/*`, each segment written by the library's helper, as a file
+     may be named `~`; `screens.tsx` names "/" for the Overview's link. The admin
+     API's own addresses need no such spelling: the one name in them is a tenant's
+     id, which is only `[a-z0-9-]`;
   3. the shared host's page: `main.tsx` has a router with no base, `index.html` a
      fixed script path, and aonbharrd serves no page on the operations listener;
   4. the manifest's `entry` loses its leading slash, in our build and in
