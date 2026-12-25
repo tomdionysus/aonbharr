@@ -284,7 +284,7 @@ TEST(ServeUploads, ABodySentInChunksIsAnEntryOfTheLengthThatCame) {
   const auto got = serving.get("/c");
   EXPECT_EQ(got.body(), "one two");
   EXPECT_EQ(field(got, Field::content_length), "7");
-  EXPECT_EQ(serving.spool->used(), 0u);
+  EXPECT_TRUE(serving.spool_empties());
 
   // Past the most an upload may be, it is refused once that much has come, and nothing is kept.
   const auto body = long_text(512 * 1024 + 1);
@@ -294,7 +294,7 @@ TEST(ServeUploads, ABodySentInChunksIsAnEntryOfTheLengthThatCame) {
   ASSERT_TRUE(past);
   EXPECT_EQ(past->result_int(), 413u) << past->body();
   EXPECT_EQ(serving.get("/c").body(), "one two");
-  EXPECT_EQ(serving.spool->used(), 0u);
+  EXPECT_TRUE(serving.spool_empties());
 }
 
 // "A single-page app", "The headers": an upload's answers are the tenant's as much as a file's are.
