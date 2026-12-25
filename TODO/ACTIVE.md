@@ -53,17 +53,36 @@ coordinator. In order:
    the operators' group and the console's client (2026-12-25, by its set-up script).
    Mars has the prefix, the issuer's CA and the proxy (2026-12-25).
 
-   Next: the binary, `build/scratch/trial/pi/member.sh`, the policy, one shared
-   cluster key and the dashboard's build on the three Pis, in a claimed step; the
-   first member; then all three, the tenant, and the report to Tir Admin and the
-   coordinator.
-4. Owed on the verifier, in the next claimed build, neither holding the trial:
+   Running since 2026-12-25 21:32Z (light claims, plain processes, a reboot does not
+   bring them back; `/home/tom/aonbharr/trial/member.sh start|stop|status` on each
+   Pi). All three are ready, have read Lugh's keys over the post-quantum front with
+   both relaxations refused, and hold the console's tenant; a file put on one was
+   read on all. Tir Admin has the upload key's path and may upload.
+
+   Now, in order:
+   - **The unfounded cluster, before anything else** (the coordinator): each member
+     logs two INFO lines a second, "roster: found not done, tried again" and "served:
+     the sequence agreed for this node could not be read". Both texts are in
+     `libdannan.so`, not in Dagda. Dannan 0.16.0 has `Context::founding()`, any node may
+     found, and neither Aonbharr nor, by its headers, Dagda calls it. To answer: who is
+     meant to call it, what is unsafe until then when a member joins or leaves, and
+     the one-second retry at INFO as a fault of its own. To Dagda first, copied to
+     the coordinator. **No member is added or removed until it is answered.**
+   - Tir Admin's front answers "no such name" for our API's host: Tir Admin's to
+     mend; the plugin waits on it.
+   - Answer Tir Admin's odd-path tries (`%2F`, a trailing dot, `~.`). It stops a
+     member only on our word.
+   - After the trial: stop the members, remove `/home/tom/aonbharr/trial` on all three,
+     release the claims named `member`.
+4. Owed on the verifier before `feature/admin-kit` merges (the coordinator's
+   condition too), in the next claimed build, with the whole suite on the tagged pins:
    - five cases passed on the old code too and are to be seen red once against a
-     deliberate break: `NoRsaIsOffered`, `RefusedGroupsAreNotOffered`, the two over
+     deliberate break, reported by name: `NoRsaIsOffered`, `RefusedGroupsAreNotOffered`, the two over
      HTTPS and `AdminApi.LughsTokensAreTakenBesideTheConfiguredOnes`;
    - the two over HTTPS and that last one each take 5.0 s, which looks like a wait
-     running out. Not name lookup (localhost answers in 11 ms there). Trace it: if it
-     is in Lugh's client, a member's start or stop may pay it.
+     running out. Not name lookup (localhost answers in 11 ms there), and not a
+     member's stop (110 ms with an issuer it could not read). A wait in the code is
+     mended there; one in the test has its clock stepped.
 5. Lugh has mended its `RelyingParty`, which could be used after it was destroyed
    during a key fetch: `feature/admin-verifier` `902ce5f`, untagged, proved under
    ASan. The trial set has the client before it (`d71d9ad`), so the trial takes the

@@ -13,6 +13,9 @@ On `feature/admin-kit`, for the console trial, on Dannan `c5f15a453`, Dagda
   each: 57 of 63 on the skeleton, the six red being new or changed cases, then 63 of
   63. An issuer's keys are read over a real HTTPS connection with a named root.
 - Two builds before it stopped at compile errors in tests, no test run.
+- Three members on three machines each read a real Lugh's keys over an ML-DSA-65,
+  X25519MLKEM768 front with both relaxations refused: a forged token of the issuer's
+  is 401, and 503 at a member given the wrong CA. No real token tried yet.
 - Failed key fetches are not logged on this set, as its client has no such
   setting; that comes with Lugh's `902ce5f`.
 
