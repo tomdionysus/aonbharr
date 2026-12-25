@@ -216,6 +216,19 @@ TEST(Aonbharrd, SetTenantLeavesAChangeAndSaysItIsLeft) {
   EXPECT_NE(said.find(left.string()), std::string::npos) << said;
 }
 
+TEST(Aonbharrd, SetTenantTakesHostsBoundsAndTheIndex) {
+  const dannan::test::TempDir state;
+  const auto [code, printed] = run("set-tenant --cluster-state " + state.path().string() + acme + " --tenant-index index.html");
+  ASSERT_EQ(code, 0) << printed;
+  std::ifstream file(state.path() / "tenants.d" / "acme.change", std::ios::binary);
+  const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  const auto change = aonbharr::names::decode_tenant_change(bytes);
+  EXPECT_EQ(change.hosts, (std::vector<std::string>{"acme.org"}));
+  EXPECT_EQ(change.entries_max, 1000u);
+  EXPECT_EQ(change.upload_max, 1048576u);
+  EXPECT_EQ(change.index, "index.html");
+}
+
 TEST(Aonbharrd, SetTenantRefusesWhatAddTenantDoes) {
   const auto [stateless, without] = run("set-tenant --tenant-id acme --tenant-fallback /index.html");
   EXPECT_EQ(stateless, 2) << without;

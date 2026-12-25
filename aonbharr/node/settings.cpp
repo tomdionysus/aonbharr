@@ -75,6 +75,22 @@ names::TenantHeader by_name(const std::string& item) {
   return header;
 }
 
+// tenant.hosts in the record's order, each once; empty when it is not given.
+std::vector<std::string> tenant_hosts(const config::Settings& settings) {
+  auto hosts = settings.list("tenant.hosts");
+  for (const auto& host : hosts)
+    if (!names::is_host(host)) throw config::ConfigError("tenant.hosts holds what is not a lower-case host name, or one after \"*.\"");
+  std::sort(hosts.begin(), hosts.end());
+  hosts.erase(std::unique(hosts.begin(), hosts.end()), hosts.end());
+  return hosts;
+}
+
+std::optional<uint64_t> tenant_bound(const config::Settings& settings, const char* key) {
+  const auto given = settings.number(key, 1, std::numeric_limits<int64_t>::max());
+  if (!given) return std::nullopt;
+  return static_cast<uint64_t>(*given);
+}
+
 // The fields add-tenant and set-tenant share, each checked alone; none named is an empty change.
 names::TenantChange shared_fields(const config::Settings& settings) {
   names::TenantChange out;
@@ -96,6 +112,11 @@ names::TenantChange shared_fields(const config::Settings& settings) {
     const auto asked = serve::read_cache_control({*cache}, header_line_bytes(settings));
     if (!asked.refused.empty()) throw config::ConfigError("tenant.cache cannot be used: " + asked.refused);
     out.cache = asked.policy.value_or(names::CachePolicy{});
+  }
+  if (const auto index = settings.text("tenant.index")) {
+    names::TenantChange field;
+    out.index = field.index = *index;
+    require_alone("tenant.index", field);
   }
   if (const auto durability = settings.text("tenant.durability")) {
     if (*durability == "replicated")
@@ -182,13 +203,16 @@ void add_settings(config::Reader& reader) {
   reader.settings.push_back({"tenant.id", Kind::value, "--tenant-id", "AONBHARR_TENANT_ID", "add-tenant, set-tenant: the tenant's id"});
   reader.settings.push_back(
       {"stand_down.member", Kind::value, "--stand-down-member", "AONBHARR_STAND_DOWN_MEMBER", "stand-down: the node id of the member that has gone"});
-  reader.settings.push_back({"tenant.hosts", Kind::list, "--tenant-hosts", "AONBHARR_TENANT_HOSTS", "add-tenant: the host names it answers"});
-  reader.settings.push_back({"tenant.entries_max", Kind::value, "--tenant-entries-max", "AONBHARR_TENANT_ENTRIES_MAX", "add-tenant: the most paths it holds"});
   reader.settings.push_back(
-      {"tenant.upload_max", Kind::value, "--tenant-upload-max", "AONBHARR_TENANT_UPLOAD_MAX", "add-tenant: the most bytes one upload to it carries"});
+      {"tenant.hosts", Kind::list, "--tenant-hosts", "AONBHARR_TENANT_HOSTS", "add-tenant, set-tenant: the host names it answers, all of them"});
+  reader.settings.push_back(
+      {"tenant.entries_max", Kind::value, "--tenant-entries-max", "AONBHARR_TENANT_ENTRIES_MAX", "add-tenant, set-tenant: the most paths it holds"});
+  reader.settings.push_back({"tenant.upload_max", Kind::value, "--tenant-upload-max", "AONBHARR_TENANT_UPLOAD_MAX",
+                             "add-tenant, set-tenant: the most bytes one upload to it carries"});
   reader.settings.push_back({"tenant.key", Kind::value, "--tenant-key", "AONBHARR_TENANT_KEY", "add-tenant: the id of its upload key (default first)"});
   reader.settings.push_back(tenant_setting("tenant.fallback", Kind::value, "add-tenant, set-tenant: the file that answers for a path with none"));
   reader.settings.push_back(tenant_setting("tenant.fallback_except", Kind::list, "add-tenant, set-tenant: the path prefixes the fallback does not answer for"));
+  reader.settings.push_back(tenant_setting("tenant.index", Kind::value, "add-tenant, set-tenant: the file name that answers for a path ending in /"));
   reader.settings.push_back(tenant_setting("tenant.cache", Kind::value, "add-tenant, set-tenant: the Cache-Control of files uploaded without one"));
   reader.settings.push_back(
       tenant_setting("tenant.durability", Kind::value,
@@ -311,9 +335,8 @@ std::size_t header_line_bytes(const config::Settings& settings) {
 }
 
 serve::NewTenant new_tenant(const config::Settings& settings) {
-  constexpr uint64_t most = std::numeric_limits<int64_t>::max();
   const auto required = [&settings](const char* key, const char* what) {
-    const auto given = settings.number(key, 1, most);
+    const auto given = tenant_bound(settings, key);
     if (!given) throw config::ConfigError(std::string(key) + " is required: " + what);
     return *given;
   };
@@ -321,12 +344,8 @@ serve::NewTenant new_tenant(const config::Settings& settings) {
   out.id = tenant_id(settings, "the new tenant's id");
   out.key_id = settings.text("tenant.key").value_or("first");
   if (!names::is_tenant_id(out.key_id)) throw settings.refuse("tenant.key", id_rule);
-  out.tenant.hosts = settings.list("tenant.hosts");
+  out.tenant.hosts = tenant_hosts(settings);
   if (out.tenant.hosts.empty()) throw config::ConfigError("tenant.hosts is required: the host names the tenant answers");
-  for (const auto& host : out.tenant.hosts)
-    if (!names::is_host(host)) throw config::ConfigError("tenant.hosts holds what is not a lower-case host name, or one after \"*.\"");
-  std::sort(out.tenant.hosts.begin(), out.tenant.hosts.end());
-  out.tenant.hosts.erase(std::unique(out.tenant.hosts.begin(), out.tenant.hosts.end()), out.tenant.hosts.end());
   out.tenant.entries_max = required("tenant.entries_max", "the most paths the tenant holds");
   out.tenant.upload_max = required("tenant.upload_max", "the most bytes one upload carries");
   const auto shared = shared_fields(settings);
@@ -338,10 +357,18 @@ serve::NewTenant new_tenant(const config::Settings& settings) {
 AskedChange tenant_change(const config::Settings& settings) {
   AskedChange out;
   out.id = tenant_id(settings, "the tenant to change");
-  // Passed over in silence, they would be thought changed.
-  for (const char* key : {"tenant.hosts", "tenant.entries_max", "tenant.upload_max", "tenant.key"})
-    if (settings.find(key)) throw config::ConfigError(std::string(key) + " is not changed by set-tenant");
+  // Passed over in silence, it would be thought changed.
+  if (settings.find("tenant.key")) throw config::ConfigError("tenant.key is not changed by set-tenant");
   out.change = shared_fields(settings);
+  if (settings.find("tenant.hosts")) {
+    auto hosts = tenant_hosts(settings);
+    if (hosts.empty()) throw config::ConfigError("tenant.hosts cannot be cleared: a tenant answers at least one host name");
+    names::TenantChange field;
+    out.change.hosts = field.hosts = std::move(hosts);
+    require_alone("tenant.hosts", field);
+  }
+  out.change.entries_max = tenant_bound(settings, "tenant.entries_max");
+  out.change.upload_max = tenant_bound(settings, "tenant.upload_max");
   if (names::changed_fields(out.change).empty()) throw config::ConfigError("set-tenant is given nothing to change: name a setting, empty to clear it");
   return out;
 }

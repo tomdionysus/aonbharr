@@ -202,9 +202,9 @@ is yours to remove.
 
 ## Changing a tenant
 
-What a single-page app needs of its tenant, and when its uploads are
-acknowledged, are changed by name. What is not named stays as it is, and an
-empty value clears a setting (`tenant.durability` is never empty):
+A tenant's settings are changed by name. What is not named stays as it is, and
+an empty value clears a setting, less the host names, the two bounds and
+`tenant.durability`, which are never empty:
 
 ```sh
 aonbharrd set-tenant --cluster-state <the node's state directory> --tenant-id example \
@@ -213,6 +213,11 @@ aonbharrd set-tenant --cluster-state <the node's state directory> --tenant-id ex
   --tenant-x-content-type-options nosniff --tenant-headers 'X-Robots-Tag: noindex'
 ```
 
+- `tenant.hosts` is every host name the tenant answers: name them all, as those
+  not named are no longer served. `tenant.entries_max` and `tenant.upload_max`
+  are its bounds; one set under what the tenant holds removes nothing.
+- `tenant.index` is the file name that answers for a path ending in `/`:
+  `index.html` for a new tenant, and empty for none.
 - `tenant.fallback` is the file that answers for a path that has none, and
   `tenant.fallback_except` the path prefixes it leaves at 404.
 - `tenant.cache` is the `Cache-Control` of the files uploaded without one.
