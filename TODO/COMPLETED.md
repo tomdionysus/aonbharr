@@ -2,6 +2,23 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-25: the IoC check widened, LLMS.yaml, and vite
+
+On `feature/admin-kit`, while Dagda's repin was waited for.
+
+- The IoC audit: the service names nothing outside the root that it should not.
+  The check did not look for sockets, event loops, timers, sleeps, file reads,
+  `thread_local` or Dannan's concrete adapters, and does now. Red first on all
+  18 lines of the new case, then `IocCheck` 5 of 5; the scan takes 41 ms where
+  it took 10 s, as its patterns are built once. `std::filesystem::path` and
+  `filesystem_error` are values and allowed: the second is what Dannan's
+  `durable_create_file` throws.
+- `LLMS.yaml` names the file interface, the admin API and the dashboard, and
+  passes the format's checker.
+- vite 8.4.6, in the lock file; the dashboard's gate 35 of 35. Every other npm
+  package is at its latest but react-router, which waits for `tir-admin-ui`,
+  and `@types/node`, held at Node 24's.
+
 ## 2026-12-25: set-tenant takes every setting, and the tests' schedules cancel
 
 On `feature/admin-kit`, on Dannan `23b3ca39` and Dagda `48b105b7c`.
