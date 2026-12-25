@@ -60,19 +60,29 @@ coordinator. In order:
    read on all.
 
    Now, in order:
-   - **The unfounded cluster: traced, with Dagda and Dannan.** Dannan 0.16.0 founds in
-     two steps: the cluster (`Context::founding().found()`, any node may call it), then
-     the roster, by each node's own driver. Nobody calls the first, so the driver and
-     the served gate fail and log at INFO each second (Dannan's fault, named to it).
-     Nothing we store appears to pass through Dannan's agreement; Dagda goes by
-     `members()` and `active()`. Asked: what Dagda counts majorities from while a member
-     joins or leaves unfounded, who should call `found()` (two sides of a split that
-     each found refuse each other for good, so we add no call unasked), and what
-     founding changes under stored data. **No member is added, removed or stopped until
-     it is answered**; Tir Admin is told.
+   - **The unfounded cluster: traced; no member is added, removed or stopped until it
+     is settled** (the coordinator agrees; Tir Admin is told). Dannan 0.16.0 founds in
+     two steps: the cluster (`Context::founding().found()`), then the roster, by each
+     node's own driver. Nobody in the stack calls the first, so the driver and the
+     served gate fail and log at INFO each second. Dannan answers: the lines are mended
+     in its 0.16.0 (`feature/unfounded-quiet`); while unfounded `members()` is exactly
+     the 0.15 roster, and founding does not change it yet; who founds is open and put
+     to Tom, its recommendation being that every node founds by itself, guarded by a
+     majority of `members()`. We add no call. Nothing we store appears to pass through
+     Dannan's agreement. Waiting on Dagda: what it counts majorities from while a
+     member joins or leaves, and whether anything in it needs the founding.
    - The console is uploaded (15 files) and read through all three; the fallback holds
      for `%2F`, trailing dot, `~.` and `%2E%2E` paths, directly and through the front;
-     our API's host answers there. Next: Tir Admin's sign-on with a real Lugh token.
+     our API's host answers there. The first upload carried no `Content-Type`, so
+     every file was `application/octet-stream` and Tom's browser could not open it;
+     right on all three since (six paths checked). Next: Tir Admin's sign-on with a
+     real Lugh token.
+   - Found by it, for after the trial: an upload with no `Content-Type` is stored as
+     `application/octet-stream` without a word, where nginx goes by the extension
+     (`serve/uploads.cpp`; the capability principle: a table, the operator's to change).
+     And our ETag is the content's hash alone: once conditionals are bound, a file put
+     again with another type would answer 304 and leave a browser the old type
+     (RFC 9110 8.8.1), so the tag must change with the type before D2 is bound.
    - After the trial: stop the members, remove `/home/tom/aonbharr/trial` on all three,
      release the claims named `member`.
 4. Owed on the verifier before `feature/admin-kit` merges (the coordinator's
@@ -80,10 +90,12 @@ coordinator. In order:
    - five cases passed on the old code too and are to be seen red once against a
      deliberate break, reported by name: `NoRsaIsOffered`, `RefusedGroupsAreNotOffered`, the two over
      HTTPS and `AdminApi.LughsTokensAreTakenBesideTheConfiguredOnes`;
-   - the two over HTTPS and that last one each take 5.0 s, which looks like a wait
-     running out. Not name lookup (localhost answers in 11 ms there), and not a
-     member's stop (110 ms with an issuer it could not read). A wait in the code is
-     mended there; one in the test has its clock stepped.
+   - the two over HTTPS and that last one each take 5.0 s. Not name lookup, not
+     `RelyingParty` (the last makes none) and not making an ES256 key (a daemon case
+     makes one in 110 ms). Those three are the only cases of that run with a Dannan
+     HTTP server in the test, so look at its stop: `ListenerConfig::stop_wait` is
+     5000 ms, and `stop_accepting()` called from a thread outside the io context waits
+     it out if nothing runs the context. Unproved: prove it, then mend the cause.
 5. Lugh has mended its `RelyingParty`, which could be used after it was destroyed
    during a key fetch: `feature/admin-verifier` `902ce5f`, untagged, proved under
    ASan. The trial set has the client before it (`d71d9ad`), so the trial takes the
