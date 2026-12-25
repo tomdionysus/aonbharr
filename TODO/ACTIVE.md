@@ -15,6 +15,25 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 `RegisterOptions::majority` before the merge (Tom: "Wait for Dagda").
 All four feature branches are pushed to both remotes. No claim is held.
 
+**In hand** (2026-12-25, the coordinator: build ahead while the releases are
+waited for), both on `feature/admin-kit`:
+
+1. the five test schedules (item 1 of "Next, in order"). The case is
+   `ServeSpool.ItsScheduleGivesACancelThatDropsTheTask`, run red first on mars
+   against a cancel that does nothing; then `build/scratch/sched_all.rb`
+   changes the fixture and the five places, and `ServeSpool*`, `ServeUploads*`
+   and `NamesTenantIntake*` run once;
+2. `set-tenant` gaining hosts, bounds and index. The change's format 3 carries
+   them already and the admin API's PUT uses them; what is left is in
+   `node/settings.cpp`: `tenant_change()` refuses them, and there is no
+   `tenant.index` setting, for `add-tenant` either. Tests first in
+   `node_settings_test.cpp` and one real command in
+   `tools_aonbharrd_test.cpp`.
+
+**The first install waits for Dannan 0.16.0** (the coordinator, 2026-12-25;
+Decisions): Dagda 0.9.0 waits for it and is built on it, and the admin kit
+goes in with the pair. Neither has a date.
+
 **Jobs on the build nodes** (the coordinator, 2026-12-24): the board clears a
 claim five minutes after asking for it, and a session waiting on a job never
 sees the question. So each job runs in the background under
@@ -115,17 +134,14 @@ real member was driven over plain loopback with the console's shape by
        kit's names and unit and at its defaults, as a slow client is an
        operator's to allow for. `admin.write_deadline` is ours, in seconds,
        and stays; we have no stream, so the stream settings are not declared;
-   - at the repin on the tagged 0.16.0 (the coordinator, 2026-12-25; nothing
-     before): `WorkerPoolConfig::schedule` is a `contract::Schedule`,
-     `std::function<contract::Cancel(std::chrono::milliseconds,
-     std::function<void()>)>`, where `contract::Cancel` is
-     `std::function<void()>`: never empty, safe from any thread, after the
-     task ran and twice; once cancelled the task never runs and what it holds
-     is dropped. `dannan::Time::after` returns a `Cancel` too, which a
-     caller may discard, and any `Time` of ours must return one. Only our tests set `schedule`: `test/fixtures/uploading.h:57-59`,
-     `names_tenant_intake_test.cpp:170-172` and `198`,
-     `serve_spool_opener_test.cpp:40-42`, `serve_spool_test.cpp:64-67` and
-     `355-356`;
+   - the worker pool's schedule returns a cancel in 0.16.0
+     (`contract::Schedule`, `contract::Cancel`; on Dannan's
+     `feature/cancel-schedule`, `ac311b9f`, not on its develop yet). Only five
+     places in our tests set one, and we have no `dannan::Time` of our own.
+     All five take it from `test/fixtures/on_world.h`, written to fit the type
+     of today and the new one. The coordinator says when a pair of Dannan and
+     Dagda carries it; then it is built there once, and at the repin the
+     fixture gives way to Dannan's own `World::schedule_cancel`;
    - Dannan's pin there is 0.16.0 (Dagda's stays 0.8.6). The build is on
      saturn, in `/home/tom/aonbharr/admin-kit-src/build-kit/release`;
    - the settings and the root (`node_admin_test.cpp`, the settings' and the
@@ -171,9 +187,9 @@ real member was driven over plain loopback with the console's shape by
    (`build/live/install-plan.md`, private); its go-ahead is asked again on the
    day, with everything owed below done. Every member stays needed for a
    tenant's change there: a member cut off could bring a retired tenant back.
-   It is Dannan 0.15.0, Dagda 0.9.0 and our develop without the admin
-   kit, which follows as an update once a Dagda release stands on 0.16; that
-   update stops every node together. Owed before the install:
+   It is Dannan 0.16.0, Dagda 0.9.0 and our develop with the admin kit
+   merged, so no later update stops every node for the kit. Owed before the
+   install:
    - on build nodes: the unit's first start, and
      four real members, their memory under the site's upload, which sets
      `cluster.memory_bytes`;
@@ -243,9 +259,9 @@ The shared table (`../tir-admin/docs/admin-api.md`, "Errors") has these
 
 **The console is the first site to serve**, on all four live Macha nodes, by
 hand (Tom, directly, 2026-12-23; Decisions). It needs the Dagda release with
-majority on Dannan 0.15.0, not 0.16.0, and our full gate on it. HAProxy and
+majority, 0.9.0 on Dannan 0.16.0, and our full gate on it. HAProxy and
 the site's files are Tir Admin's install plan, which goes to the coordinator
-and then to Tom. Aonbharr's own page answers 401 until the admin kit. Before
+and then to Tom. The admin kit goes in with the first install. Before
 the install:
 
 - the first start under the systemd unit (`packaging/`, committed; its install
@@ -350,7 +366,7 @@ Next, in order:
 1. the classical certificate settings, when a Dannan release carries
    `a3922312` (it was `aa420c14` before Dannan's history moved; on its
    develop, untagged);
-2. later on the admin API: `set-tenant` gaining hosts, bounds and index;
+2. `set-tenant` gaining hosts, bounds and index: in hand ("Resume here");
 3. react-router 8, when `tir-admin-ui` allows it (its peer range is `^7.13`);
 4. at the merge into `develop`: the dashboard job's first hosted run is read
    once and reported to the coordinator;
@@ -378,14 +394,14 @@ Waiting on Dagda, in its order (no dates; it reports each step):
    bound lift (the coordinator says when);
 2. G10, ordered reads over a space's values, after those;
 3. Dagda 0.9.0 (DurableStore, wrap/2, post-quantum stage 1, owed-alone; on
-   Dannan 0.15.0; one-way, as wrap/2 has no wrap/1 path and a node on 0.8.x
+   Dannan 0.16.0; one-way, as wrap/2 has no wrap/1 path and a node on 0.8.x
    cannot read what it wraps, so the move stops the whole cluster) and 0.10.0
    (the v20 layout, post-quantum stages 2 to 4; a second one-way move). The v20 prepare brings
    `register_migration_consumer(name)` and `migration_done(name)`; the
    namespace and tenant spaces are ours, and what it asks of us comes with
    its design, before it lands.
 
-Then: the pin to the Dagda release on Dannan 0.15.0 that carries majority, fixing only what it breaks;
+Then: the pin to Dagda 0.9.0 on Dannan 0.16.0, fixing only what it breaks;
 the full gate (release and one `-fsigned-char` run), `ci.sh check`,
 `LLMS.yaml` rationalised; the merge into `develop`, merged branches removed
 from both remotes (`/Users/tom/devroot/lir-develop-cluster/build/branches-order.md`);
@@ -407,7 +423,7 @@ whole-cluster restart; Dagda's versions moved later that day (below); the
 package's unit wants and is after `time-sync.target`.
 
 Dagda's versions, by Tom's choices of 2026-12-22 (the coordinator): 0.9.0
-is DurableStore on Dannan 0.15.0, with wrap/2, post-quantum stage 1 and
+is DurableStore on Dannan 0.16.0, with wrap/2, post-quantum stage 1 and
 owed-alone, and one-way: a node on 0.8.x cannot read what 0.9.0 wraps, so the
 move stops the whole cluster and cannot be undone (Dagda's correction, the
 same day). The v20 layout and post-quantum stages 2 to 4 are 0.10.0, a second
@@ -658,8 +674,8 @@ member is with the coordinator.
   functionality that isn't there, they hold. If they can build on 0.15.0,
   they should, now."): the browser fallbacks (the dual listener, dannan-ca
   certificates), the admin kit's real credential check and D14 wait for
-  Dannan 0.16.0; 0.1.0 releases on Dannan 0.15.0 with the rest, once the Dagda
-  release carrying majority is out.
+  Dannan 0.16.0. 0.1.0 was to release on Dannan 0.15.0 with the rest; since
+  2026-12-25 the Dagda release it needs is itself on 0.16.0 (below).
 - **A release only for new functionality or a need** (Tom, through the
   coordinator, 2026-12-13): "there should only ever be a release if we have
   new functionality or something needs it." Fixes alone wait for the next
@@ -676,6 +692,7 @@ member is with the coordinator.
   features."), and replaced his earlier "Wait for 0.16.0", which had been
   asked on that rule. The listener and `stand_down` are in 0.15.0; the browser
   fallbacks, dannan-ca certificates and the admin kit wait for 0.16.0.
+  Overtaken for the first install on 2026-12-25 (below).
 - **No version step without the coordinator's fresh yes** (the maintainer,
   through the coordinator, 2026-12-13): no tag, bump, release, package or
   announcement without asking first and a yes given when the work is done,
@@ -686,10 +703,16 @@ member is with the coordinator.
 
 ### Dannan 0.16.0 waits for its placement design (Tom, 2026-12-24, relayed)
 
-So the admin kit's merge, and the capacity that needs 0.16.0, come later than
-planned. `feature/admin-kit` goes on being built and tested against Dannan's
-develop, unmerged. The first install is not moved by it: it takes Dannan
-0.15.0, Dagda 0.9.0 and `feature/register-majority`.
+`feature/admin-kit` goes on being built and tested against Dannan's develop,
+unmerged.
+
+**The first install moves with it** (the coordinator, 2026-12-25, relaying
+Tom's words to Dagda, "Ask Dannan, 0.9.0 waits", then "Dannan 0.16.0"): Dagda
+0.9.0 needs 0.16.0's fair shares and is pinned to it. So the install is Dannan
+0.16.0, Dagda 0.9.0 and our develop with the admin kit merged. Why: majority
+is only in 0.9.0, and 0.9.0 is no longer made for 0.15.0. Its cost: nothing is
+served on the live nodes until 0.16.0's placement work is done. Its gain: one
+pair to prove, and no second stop of every node for the kit.
 
 ### Any number of nodes, none special (Tom, 2026-12-24, relayed)
 

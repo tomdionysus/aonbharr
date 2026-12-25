@@ -2,6 +2,11 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-25: law 2 reserves a share for background work
+
+`docs/principles-and-laws.md`, `5dae2a7`, text alone; the wording is Dagda's
+(`eed9af232`) with our own work named.
+
 ## 2026-12-25: the dashboard takes a directory as its path alone
 
 On `feature/admin-kit`. The API lists a directory with a `path` and no
