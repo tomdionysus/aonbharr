@@ -247,7 +247,7 @@ export class StandIn {
 			principal: "deploy",
 		});
 		this._paths.set("acme /", [
-			{ path: "/assets/", version: { stamp: "17", node: "n1" } },
+			{ path: "/assets/" },
 			file("/config.json", "12", 412, "application/json"),
 			file("/index.html", "11", 1830, "text/html"),
 		]);

@@ -256,6 +256,12 @@ describe("Lists", () => {
 		expect(all(standin, "/api/v1/tenants?sort=-entries_max,id", 4)).toEqual(["acme", "t7", "t4", "t1", "t8", "t5", "t2", "t6", "t3", "t0"]);
 	});
 
+	it("lists a directory as its path alone, and a file with its version", () => {
+		const got = items(call(fresh(), "GET", "/api/v1/tenants/acme/paths?under=/", { token: "reader" }));
+		expect(got.find(each => each.path === "/assets/")).toEqual({ path: "/assets/" });
+		expect(got.find(each => each.path === "/index.html")).toHaveProperty("version");
+	});
+
 	it("sorts a null after every value, either way, and passes it by no filter on its field", () => {
 		const standin = fresh();
 		const paths = (query: string) => items(call(standin, "GET", `/api/v1/tenants/acme/paths?under=/&${query}`, { token: "reader" })).map(each => each.path);

@@ -60,9 +60,10 @@ export type Tenant = TenantSettings & { id: string; upload_keys: UploadKey[] };
 
 export type Version = { stamp: string; node: string };
 
+// A directory's path ends with / and is all it has; a file has a version.
 export type PathItem = {
 	path: string;
-	version: Version;
+	version?: Version;
 	length?: number;
 	sha256?: string;
 	media_type?: string;
