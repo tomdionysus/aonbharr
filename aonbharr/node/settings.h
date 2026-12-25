@@ -60,10 +60,11 @@
 //   tenants.bytes (default 256 MiB): the most bytes the tenants' records hold, keys included, and
 //     never under one record. Past it the earlier snapshot stays in force and the node is not ready.
 //   tenant.id, tenant.hosts, tenant.entries_max, tenant.upload_max, tenant.key (default "first"):
-//     the tenant `aonbharrd add-tenant` leaves for the daemon, and the id of its upload key.
+//     the tenant `aonbharrd add-tenant` leaves for the daemon, and the id of its upload key. All but
+//     the key's id may be given to set-tenant, the hosts whole.
 //   tenant.durability (replicated or durable, default replicated; never empty): when an upload to the
 //     tenant is acknowledged (names/tenant.h), for add-tenant and set-tenant.
-//   tenant.fallback, tenant.fallback_except, tenant.cache (as Cache-Control has it), and one for each
+//   tenant.index, tenant.fallback, tenant.fallback_except, tenant.cache (as Cache-Control has it), and one for each
 //     header a tenant may set, named after it (tenant.content_security_policy): what `aonbharrd
 //     set-tenant` changes of the tenant tenant.id, an empty value clearing it, and what add-tenant
 //     may give a new one. The daemon itself reads no setting of a tenant.
@@ -165,8 +166,8 @@ names::TenantLoaderOptions tenant_loader_options(const dannan::config::Settings&
 // http.header_line_bytes, as the header says.
 std::size_t header_line_bytes(const dannan::config::Settings& settings);
 
-// The tenant add-tenant was asked for. Its bounds have no default: set-tenant does not change them,
-// and a bound of nothing would refuse every upload.
+// The tenant add-tenant was asked for. Its bounds have no default: a bound of nothing would refuse
+// every upload.
 serve::NewTenant new_tenant(const dannan::config::Settings& settings);
 
 // The setting of one of names::security_headers: "tenant." and its name, `_` for `-`. Any other name
@@ -178,7 +179,7 @@ struct AskedChange {
   names::TenantChange change;  // `left` is the caller's to say
 };
 
-// The change set-tenant was asked for. Refuses one of nothing, and the settings it cannot change.
+// The change set-tenant was asked for. Refuses one of nothing, no hosts, and the key it cannot change.
 AskedChange tenant_change(const dannan::config::Settings& settings);
 
 // The member stand-down was asked for (node/stand_down.h): stand_down.member, a node id.

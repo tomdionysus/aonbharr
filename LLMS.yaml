@@ -146,7 +146,9 @@ interfaces:
     kind: command-line
     direction: provides
     description: >-
-      Changes what a tenant's answers carry: the file that answers for a path
+      Changes a tenant's settings: its host names, given whole; the most paths
+      it holds and the most bytes one upload carries; the file name that
+      answers for a path ending in /; the file that answers for a path
       that has none, the caching of files uploaded without any, the security
       headers, and other response headers by name, less those HTTP answers
       for; and whether an upload waits for a majority of its copies (replicated,

@@ -468,6 +468,34 @@ TEST(NodeSettings, AChangeIsWhatIsNamedAndNothingElse) {
   EXPECT_EQ(asked.change, expected);
 }
 
+// "`set-tenant` may now take hosts, bounds and the index": hosts are given whole, in the record's
+// order, each once, in place of those held; an empty index clears it.
+TEST(NodeSettings, AChangeMayGiveHostsBoundsAndTheIndex) {
+  const auto asked = tenant_change(read({"--tenant-id", "acme", "--tenant-hosts", "www.acme.org", "--tenant-hosts", "acme.org", "--tenant-hosts", "acme.org",
+                                         "--tenant-entries-max", "7", "--tenant-upload-max", "9", "--tenant-index", "index.html"}));
+  names::TenantChange expected;
+  expected.hosts = {"acme.org", "www.acme.org"};
+  expected.entries_max = 7;
+  expected.upload_max = 9;
+  expected.index = "index.html";
+  EXPECT_EQ(asked.change, expected);
+
+  names::TenantChange cleared;
+  cleared.index = "";
+  EXPECT_EQ(tenant_change(read({"--tenant-id", "acme", "--tenant-index", ""})).change, cleared);
+  names::TenantChange one;
+  one.upload_max = 9;
+  EXPECT_EQ(tenant_change(read({"--tenant-id", "acme"}, FakeEnvironment({{"AONBHARR_TENANT_UPLOAD_MAX", "9"}}))).change, one) << "the rest is left alone";
+}
+
+// "The tenant record": the index name is index.html by default, and empty turns the index rule off.
+TEST(NodeSettings, ANewTenantMayBeGivenAnIndex) {
+  EXPECT_EQ(new_tenant(read(a_tenant)).tenant.index, "index.html");
+  EXPECT_EQ(new_tenant(read(a_tenant_and({"--tenant-index", "home.html"}))).tenant.index, "home.html");
+  EXPECT_EQ(new_tenant(read(a_tenant_and({"--tenant-index", ""}))).tenant.index, "");
+  EXPECT_THROW((void)new_tenant(read(a_tenant_and({"--tenant-index", "a/b"}))), config::ConfigError);
+}
+
 // "Response headers by name": tenant.headers, a list of `Name: value`, each from a repeated flag
 // whole, a name in any case kept in lower case, sorted beside the ten's own settings.
 TEST(NodeSettings, ATenantMayBeGivenHeadersByName) {
@@ -522,9 +550,13 @@ TEST(NodeSettings, ATenantIsReplicatedUnlessItAsksForDurable) {
 TEST(NodeSettings, AChangeThatCannotBeUsedIsRefusedByKey) {
   const std::vector<std::pair<std::string, std::vector<std::string>>> cases{
       {"nothing", {}},
-      {"tenant.hosts", {"--tenant-hosts", "acme.org"}},
-      {"tenant.entries_max", {"--tenant-entries-max", "5"}},
-      {"tenant.upload_max", {"--tenant-upload-max", "5"}},
+      {"tenant.hosts", {"--tenant-hosts", "ACME.org"}},
+      {"tenant.hosts", {"--tenant-hosts", ""}},
+      {"tenant.entries_max", {"--tenant-entries-max", "0"}},
+      {"tenant.entries_max", {"--tenant-entries-max", ""}},
+      {"tenant.upload_max", {"--tenant-upload-max", "0"}},
+      {"tenant.index", {"--tenant-index", "a/b"}},
+      {"tenant.index", {"--tenant-index", ".."}},
       {"tenant.key", {"--tenant-key", "ci"}},
       {"tenant.fallback", {"--tenant-fallback", "index.html"}},
       {"tenant.fallback_except", {"--tenant-fallback-except", "assets"}},
