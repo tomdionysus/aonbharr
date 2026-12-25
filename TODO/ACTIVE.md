@@ -115,14 +115,17 @@ real member was driven over plain loopback with the console's shape by
        kit's names and unit and at its defaults, as a slow client is an
        operator's to allow for. `admin.write_deadline` is ours, in seconds,
        and stays; we have no stream, so the stream settings are not declared;
-   - at the repin on the tagged 0.16.0 (the coordinator, 2026-12-24; nothing
-     before): `dannan::sched::WorkerPoolConfig::schedule` returns a cancel,
-     never empty: `std::function<void()>(std::chrono::milliseconds after,
-     std::function<void()> task)`, safe from any thread, after the task ran
-     and twice; once cancelled the task never runs and what it holds is
-     dropped. Only our tests set it: `test/fixtures/uploading.h:59`,
-     `names_tenant_intake_test.cpp:172`, `serve_spool_opener_test.cpp:42`,
-     `serve_spool_test.cpp:67` and `:356`;
+   - at the repin on the tagged 0.16.0 (the coordinator, 2026-12-25; nothing
+     before): `WorkerPoolConfig::schedule` is a `contract::Schedule`,
+     `std::function<contract::Cancel(std::chrono::milliseconds,
+     std::function<void()>)>`, where `contract::Cancel` is
+     `std::function<void()>`: never empty, safe from any thread, after the
+     task ran and twice; once cancelled the task never runs and what it holds
+     is dropped. `Context::after` returns a `Cancel` too, which a caller may
+     discard. Only our tests set `schedule`: `test/fixtures/uploading.h:57-59`,
+     `names_tenant_intake_test.cpp:170-172` and `198`,
+     `serve_spool_opener_test.cpp:40-42`, `serve_spool_test.cpp:64-67` and
+     `355-356`;
    - Dannan's pin there is 0.16.0 (Dagda's stays 0.8.6). The build is on
      saturn, in `/home/tom/aonbharr/admin-kit-src/build-kit/release`;
    - the settings and the root (`node_admin_test.cpp`, the settings' and the
