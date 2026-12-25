@@ -15,8 +15,8 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 `RegisterOptions::majority` before the merge (Tom: "Wait for Dagda").
 All four feature branches are pushed to both remotes. No claim is held.
 
-**In hand**: nothing that can go on before Dagda's repin branch carries
-Dannan's `92b859af`; the coordinator says when. Then `feature/admin-kit` is
+**Next**, when Dagda's repin branch carries Dannan's `92b859af`; the
+coordinator says when: `feature/admin-kit` is
 built there once, to prove `test/fixtures/on_world.h` on `contract::Cancel`.
 
 `set-tenant` takes hosts, bounds and the index since 2026-12-25, on
