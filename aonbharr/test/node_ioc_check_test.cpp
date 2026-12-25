@@ -6,8 +6,8 @@
 //
 
 // Inversion of control, enforced (CLAUDE.md, "Style"). Outside the composition root and the
-// adapters, nothing names a clock, the environment, a thread, a process or a file write, a
-// concrete adapter or sink, or a lock that is not Dannan's. Lugh's node_ioc_check_test.cpp is the
+// adapters, nothing names a clock, a timer, the environment, a thread, a socket, a process or a file, a
+// concrete adapter, or a lock that is not Dannan's. Lugh's node_ioc_check_test.cpp is the
 // model; a rule from the first commit, so any hit fails. The library and the daemon are checked;
 // the tests and fuzz targets are not the service. Comments are not searched: a comment naming
 // getenv is not a call.
@@ -52,15 +52,29 @@ std::vector<Pattern> patterns() {
       {"std::time(", {"std::time("}, std::regex(R"(std::time\()"), "const auto t = std::time(nullptr);"},
       {"getenv", {"getenv"}, std::regex(R"(\bgetenv\b)"), "const char* home = std::getenv(\"HOME\");"},
       {"gethostname", {"gethostname"}, std::regex(R"(\bgethostname\b)"), "gethostname(name, sizeof name);"},
-      {"thread", {"thread"}, std::regex(R"(std::j?thread\b|\bthread_pool\b)"), "std::thread worker([] {});"},
+      {"thread",
+       {"thread", "std::async", "std::condition_variable"},
+       std::regex(R"(std::j?thread\b|\bthread_pool\b|std::this_thread\b|std::async\b|std::condition_variable\w*)"),
+       "std::thread worker([] {});"},
+      // An address (asio::ip::make_address) is a value; a socket, or what makes one, is not.
+      {"socket",
+       {"tcp::", "udp::", "::socket", "local::"},
+       std::regex(R"(\b(?:tcp|udp|stream_protocol|datagram_protocol)::(?:socket|acceptor|resolver|iostream)\b|(?:^|[^\w>:])::socket\s*\()"),
+       "tcp::socket socket(executor);"},
+      // Whoever runs the event loop hands out its executor, and Dannan's Time its timers.
+      {"event loop or timer",
+       {"io_context", "system_executor", "_timer", "signal_set"},
+       std::regex(R"(\bio_context\b|\bsystem_executor\b|\b(?:steady|system|high_resolution|deadline)_timer\b|\bsignal_set\b)"),
+       "boost::asio::steady_timer timer(executor);"},
       {"fork/exec/popen",
        {"fork", "exec", "popen", "posix_spawn", "system"},
        std::regex(R"(\b(?:fork|vfork|execv\w*|execl\w*|popen|posix_spawn\w*|system)\s*\()"),
        "if (fork() == 0) {"},
-      {"file write",
-       {"ofstream", "fopen", "filesystem::"},
-       std::regex(
-           R"(std::ofstream\b|\bfopen\s*\(|std::filesystem::(?:rename|remove|remove_all|create_directories|create_directory|copy|copy_file|permissions)\b)"),
+      // Files are reached through dannan::storage::FileSystem, to read as to write; a path is a
+      // value, and so is the error dannan::identity::durable_create_file throws.
+      {"file access",
+       {"ofstream", "ifstream", "std::fstream", "fopen", "filesystem::"},
+       std::regex(R"(std::[io]?fstream\b|\bfopen\s*\(|std::filesystem::(?!path\b|filesystem_error\b)\w+)"),
        "std::filesystem::remove_all(path);"},
       {"randomness", {"RAND_bytes", "random_device"}, std::regex(R"(\bRAND_bytes\b|std::random_device\b)"), "RAND_bytes(out, 32);"},
       // A POSIX call on a file, at global scope: ::open, ::write, ::rename and the rest.
@@ -85,6 +99,11 @@ std::vector<Pattern> patterns() {
       // The store is reached through the dagda::Context the root injects; only the root makes the
       // node behind it. Its options (dagda::NodeOptions) are a value, read from the settings.
       {"concrete store", {"dagda::Node"}, std::regex(R"(\bdagda::Node\b)"), "auto store = std::make_unique<dagda::Node>(node, options);"},
+      // The real thing behind a port of Dannan's.
+      {"concrete adapter",
+       {"Posix", "StandardSuite", "StreamListener", "dannan::Node"},
+       std::regex(R"(\bPosix[A-Z]\w+|\bStandardSuite\b|\bStreamListener\b|\bdannan::Node\b)"),
+       "dannan::storage::PosixFileSystem disk;"},
       // Every lock is one of Dannan's (dannan/contract/thread_safety.h), so the thread-safety
       // analysis sees every one.
       {"unchecked lock",
@@ -94,8 +113,8 @@ std::vector<Pattern> patterns() {
       // No process-global holders: a static variable that is not constant. A function's
       // declaration has a parenthesis before its end, so it is not one.
       {"static mutable state",
-       {"static "},
-       std::regex(R"(^\s*(?:inline\s+)?static\s+(?!constexpr\b|const\b)[\w:<>]+[\w:<>,\s*&]*\s+\w+\s*[=;{])"),
+       {"static ", "thread_local"},
+       std::regex(R"(^\s*(?:inline\s+)?static\s+(?!constexpr\b|const\b)[\w:<>]+[\w:<>,\s*&]*\s+\w+\s*[=;{]|\bthread_local\b)"),
        "static std::vector<int> cache;"},
   };
 }
@@ -160,6 +179,33 @@ TEST(IocCheck, EveryPatternCatchesWhatItForbids) {
   for (const auto& pattern : patterns()) EXPECT_TRUE(pattern.matches(pattern.example)) << pattern.name;
 }
 
+TEST(IocCheck, WhatTheStyleForbidsIsForbidden) {
+  // What CLAUDE.md, "Style", keeps to the root and the adapters, one line for each way to name it.
+  const auto all = patterns();
+  for (const std::string line : {
+           "boost::asio::ip::tcp::socket socket(executor);",
+           "tcp::acceptor acceptor(context, endpoint);",
+           "asio::ip::udp::resolver resolver(executor);",
+           "const int fd = ::socket(AF_INET, SOCK_STREAM, 0);",
+           "boost::asio::io_context io;",
+           "asio::post(asio::system_executor(), work);",
+           "boost::asio::steady_timer timer(executor);",
+           "asio::signal_set signals(executor, SIGTERM);",
+           "std::this_thread::sleep_for(delay);",
+           "auto later = std::async(std::launch::async, work);",
+           "std::condition_variable changed;",
+           "std::ifstream in(path);",
+           "if (std::filesystem::exists(path)) return;",
+           "for (const auto& entry : std::filesystem::directory_iterator(path)) {",
+           "thread_local int depth = 0;",
+           "dannan::storage::PosixFileSystem disk;",
+           "dannan::crypto::openssl::StandardSuite crypto;",
+           "dannan::listen::StreamListener accepting(io, config, &time);",
+       }) {
+    EXPECT_TRUE(std::any_of(all.begin(), all.end(), [&](const Pattern& pattern) { return pattern.matches(line); })) << line;
+  }
+}
+
 TEST(IocCheck, OursAreNotTheirs) {
   // A member called now(), a namespace-qualified call, a word that only contains one, a lock of
   // Dannan's, and statics that are constant or are functions.
@@ -177,6 +223,18 @@ TEST(IocCheck, OursAreNotTheirs) {
   EXPECT_FALSE(named(all, "static mutable state").matches("static_assert(sizeof(int) == 4);"));
   EXPECT_FALSE(named(all, "static mutable state").matches("  static Outcome parse(std::string_view text);"));
   EXPECT_TRUE(named(all, "static mutable state").matches("  static int calls = 0;"));
+  // Dannan's ports, a path, an error, an address, and a parameter that is the port and not its adapter.
+  for (const std::string line : {
+           "dannan::storage::FileSystem& files;",
+           "const std::filesystem::path name(text);",
+           "} catch (const std::filesystem::filesystem_error& error) {",
+           "const auto parsed = boost::asio::ip::make_address(text, error);",
+           "boost::asio::any_io_executor executor;",
+           "const dannan::Nodes& nodes;",
+           "_time.after(delay, [] {});",
+       }) {
+    EXPECT_TRUE(std::none_of(all.begin(), all.end(), [&](const Pattern& pattern) { return pattern.matches(line); })) << line;
+  }
 }
 
 TEST(IocCheck, CommentsAreNotSearched) {
@@ -191,9 +249,10 @@ TEST(IocCheck, NothingOutsideTheCompositionRootAndTheAdapters) {
   const auto sources = service_sources(root);
   // Near the tree's own count, and raised as it grows, so a scan that finds less than the tree holds
   // fails rather than passing everything.
-  ASSERT_GE(sources.size(), 45u) << "the source tree was not found at " << root;
+  ASSERT_GE(sources.size(), 60u) << "the source tree was not found at " << root;
   for (const auto& adapter : adapters) EXPECT_TRUE(std::filesystem::exists(root / adapter)) << adapter << " is listed as an adapter and does not exist";
 
+  const auto all = patterns();
   std::vector<std::string> hits;
   for (const auto& relative : sources) {
     if (adapters.count(relative) != 0) continue;
@@ -203,7 +262,7 @@ TEST(IocCheck, NothingOutsideTheCompositionRootAndTheAdapters) {
     std::istringstream lines(strip_comments(text.str()));
     std::string line;
     for (int number = 1; std::getline(lines, line); ++number) {
-      for (const auto& pattern : patterns()) {
+      for (const auto& pattern : all) {
         if (pattern.matches(line)) hits.push_back(relative + ":" + std::to_string(number) + ": " + pattern.name + ": " + line);
       }
     }
