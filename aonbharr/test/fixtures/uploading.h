@@ -24,6 +24,7 @@
 #include "aonbharr/serve/spool.h"
 #include "aonbharr/serve/uploads.h"
 #include "aonbharr/test/fixtures/keys.h"
+#include "aonbharr/test/fixtures/on_world.h"
 #include "aonbharr/test/fixtures/serving.h"
 #include "dannan/sched/class_gate.h"
 #include "dannan/sched/worker_pool.h"
@@ -56,9 +57,7 @@ class Uploading : public HttpServing {
     const auto executor = cluster.world.io.get_executor();
     dannan::sched::WorkerPoolConfig config;
     config.threads = 3;
-    config.schedule = [this](std::chrono::milliseconds after, std::function<void()> task) {
-      cluster.world.after(static_cast<uint64_t>(after.count()), std::move(task));
-    };
+    config.schedule = aonbharr::test::on_world(cluster.world);
     pool = std::make_unique<dannan::sched::WorkerPool>(config, gates, &time, nullptr, [] { return 0.0; });
     pool->start();
     SpoolOptions bounds;

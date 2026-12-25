@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "aonbharr/serve/spool.h"
+#include "aonbharr/test/fixtures/on_world.h"
 #include "dannan/identity/crypto.h"
 #include "dannan/sched/class_gate.h"
 #include "dannan/sched/worker_pool.h"
@@ -64,9 +65,7 @@ class ServeSpool : public ::testing::Test {
     dannan::sched::WorkerPoolConfig config;
     config.threads = 3;
     config.queue_bound[static_cast<size_t>(dannan::sched::WorkClass::foreground)] = foreground_queue;
-    config.schedule = [this](std::chrono::milliseconds after, std::function<void()> task) {
-      world.after(static_cast<uint64_t>(after.count()), std::move(task));
-    };
+    config.schedule = aonbharr::test::on_world(world);
     return std::make_unique<dannan::sched::WorkerPool>(config, gates, &time, nullptr, [] { return 0.0; });
   }
   std::unique_ptr<Spool> make_spool(SpoolOptions options = bounds()) {
@@ -350,10 +349,28 @@ TEST_F(ServeSpool, AFailedDiskIsAFailureAndLogged) {
   EXPECT_GE(log->count(dannan::status::LogLevel::error, "spool"), 1u);
 }
 
+// The pool's schedule, as Dannan's contract::Schedule asks of one.
+TEST_F(ServeSpool, ItsScheduleGivesACancelThatDropsTheTask) {
+  const auto schedule = aonbharr::test::on_world(world);
+  auto held = std::make_shared<int>(0);
+  const auto cancel = schedule(std::chrono::milliseconds(5), [held] { ++*held; });
+  const auto kept = schedule(std::chrono::milliseconds(5), [held] { *held += 10; });
+  ASSERT_TRUE(cancel);
+  EXPECT_EQ(held.use_count(), 3);
+  cancel();
+  EXPECT_EQ(held.use_count(), 2) << "a cancelled task still holds what it was given";
+  cancel();
+  EXPECT_TRUE(world.run_until([&] { return held.use_count() == 1; }, 100));
+  EXPECT_EQ(*held, 10) << "the cancelled task ran, or the other did not";
+  kept();
+}
+
 TEST_F(ServeSpool, WorkNoWorkerTookInTimeIsUnavailable) {
   // Every turn of this pool comes after the operation's deadline.
   dannan::sched::WorkerPoolConfig config;
-  config.schedule = [this](std::chrono::milliseconds, std::function<void()> task) { world.after(1001, std::move(task)); };
+  config.schedule = [on = aonbharr::test::on_world(world)](std::chrono::milliseconds, std::function<void()> task) {
+    return on(std::chrono::milliseconds(1001), std::move(task));
+  };
   dannan::sched::WorkerPool late(config, gates, &time, nullptr, [] { return 0.0; });
   late.start();
   Spool spool(disk, late, time, dannan::status::ScopedLogger(log, "aonbharr.spool"), bounds());

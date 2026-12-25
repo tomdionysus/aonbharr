@@ -41,6 +41,7 @@
 #include "aonbharr/names/tenant_intake.h"
 #include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/names/tenant_witness.h"
+#include "aonbharr/test/fixtures/on_world.h"
 #include "dagda/context.h"
 #include "dagda/test/fixtures/sim_nodes.h"
 #include "dannan/identity/durable_file.h"
@@ -169,7 +170,7 @@ class NamesTenantIntake : public ::testing::Test {
     }
     dannan::sched::WorkerPoolConfig config;
     config.threads = 3;
-    config.schedule = [this](milliseconds after, std::function<void()> task) { world.after(static_cast<uint64_t>(after.count()), std::move(task)); };
+    config.schedule = aonbharr::test::on_world(world);
     pool = std::make_unique<dannan::sched::WorkerPool>(config, gates, &clock, nullptr, [] { return 0.0; });
     pool->start();
     const auto opened = call<dagda::SpaceOpened>(
