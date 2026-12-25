@@ -57,21 +57,22 @@ coordinator. In order:
    bring them back; `/home/tom/aonbharr/trial/member.sh start|stop|status` on each
    Pi). All three are ready, have read Lugh's keys over the post-quantum front with
    both relaxations refused, and hold the console's tenant; a file put on one was
-   read on all. Tir Admin has the upload key's path and may upload.
+   read on all.
 
    Now, in order:
-   - **The unfounded cluster, before anything else** (the coordinator): each member
-     logs two INFO lines a second, "roster: found not done, tried again" and "served:
-     the sequence agreed for this node could not be read". Both texts are in
-     `libdannan.so`, not in Dagda. Dannan 0.16.0 has `Context::founding()`, any node may
-     found, and neither Aonbharr nor, by its headers, Dagda calls it. To answer: who is
-     meant to call it, what is unsafe until then when a member joins or leaves, and
-     the one-second retry at INFO as a fault of its own. To Dagda first, copied to
-     the coordinator. **No member is added or removed until it is answered.**
-   - Tir Admin's front answers "no such name" for our API's host: Tir Admin's to
-     mend; the plugin waits on it.
-   - Answer Tir Admin's odd-path tries (`%2F`, a trailing dot, `~.`). It stops a
-     member only on our word.
+   - **The unfounded cluster: traced, with Dagda and Dannan.** Dannan 0.16.0 founds in
+     two steps: the cluster (`Context::founding().found()`, any node may call it), then
+     the roster, by each node's own driver. Nobody calls the first, so the driver and
+     the served gate fail and log at INFO each second (Dannan's fault, named to it).
+     Nothing we store appears to pass through Dannan's agreement; Dagda goes by
+     `members()` and `active()`. Asked: what Dagda counts majorities from while a member
+     joins or leaves unfounded, who should call `found()` (two sides of a split that
+     each found refuse each other for good, so we add no call unasked), and what
+     founding changes under stored data. **No member is added, removed or stopped until
+     it is answered**; Tir Admin is told.
+   - The console is uploaded (15 files) and read through all three; the fallback holds
+     for `%2F`, trailing dot, `~.` and `%2E%2E` paths, directly and through the front;
+     our API's host answers there. Next: Tir Admin's sign-on with a real Lugh token.
    - After the trial: stop the members, remove `/home/tom/aonbharr/trial` on all three,
      release the claims named `member`.
 4. Owed on the verifier before `feature/admin-kit` merges (the coordinator's
