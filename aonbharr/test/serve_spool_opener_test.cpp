@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "aonbharr/serve/spool_opener.h"
+#include "aonbharr/test/fixtures/on_world.h"
 #include "dannan/sched/class_gate.h"
 #include "dannan/sched/worker_pool.h"
 #include "dannan/test/fixtures/recording_sink.h"
@@ -39,9 +40,7 @@ class ServeSpoolOpener : public ::testing::Test {
   ServeSpoolOpener() {
     dannan::sched::WorkerPoolConfig config;
     config.threads = 3;
-    config.schedule = [this](std::chrono::milliseconds after, std::function<void()> task) {
-      world.after(static_cast<uint64_t>(after.count()), std::move(task));
-    };
+    config.schedule = aonbharr::test::on_world(world);
     pool = std::make_unique<dannan::sched::WorkerPool>(config, gates, &time, nullptr, [] { return 0.0; });
     pool->start();
     SpoolOptions bounds;
