@@ -16,10 +16,10 @@ which law it serves and which discipline it follows.
 
 Aonbharr is built for the people who use it and run it. A person
 downloading a file, a program fetching an asset, a publisher uploading one,
-and an operator administering the cluster are never kept waiting on
-Aonbharr's own work: cache filling nobody asked for, revalidation in the
-background, eviction, garbage collection and replication catching up give
-way to them, and an answer a client is given is never a guess about what the
+and an operator administering the cluster come before Aonbharr's own work,
+which is nonetheless never left undone: cache filling nobody asked for,
+revalidation in the background, eviction, garbage collection and replication
+catching up. An answer a client is given is never a guess about what the
 cluster holds.
 
 It is built to an elite standard of engineering practice. It recovers by
@@ -37,6 +37,11 @@ success; short of that the answer is 503 and the upload is safe to make
 again. The record of its path, and so a DELETE, is not yet held to the same:
 a member cut off from its peers long enough to count none of them as active
 commits a record alone.
+
+The reserved shares of law 2 are Dannan's and Dagda's to give, as Aonbharr
+schedules nothing itself, and the versions it is built on do not give them
+in full: under steady client work their lower classes can still be left
+waiting.
 
 The laws and disciplines below are how that principle is kept.
 
@@ -143,9 +148,11 @@ not silently weaken a guarantee, an access check or the priority contract.
 - **Speculative** work is everything nobody is waiting for: revalidation of a
   fresh-enough copy in the background, prefetch, eviction, garbage collection
   of unclaimed content, compaction of logs and metrics, diagnostics. Nobody
-  waits for it, but it may not be starved without bound: once a cache passes
-  its bound, eviction is owed progress, because a cache that cannot evict
-  cannot admit a reader's fill (law 4, discipline 5).
+  waits for it, but it must happen: none of it is switched off or starved
+  because the node is busy (law 2). A cache past its bound, a stale copy not
+  revalidated, content nothing names not collected, and logs and metrics not
+  compacted are all owed progress; eviction above all, because a cache that
+  cannot evict cannot admit a reader's fill (law 4, discipline 5).
 
 Work has exactly one class, and every part of Aonbharr that admits, paces,
 schedules or measures work reads that one class from Dannan's work classes.
@@ -177,9 +184,15 @@ itself less, never more.
    this law, and DNS steering and its peers will both take it for dead.
 2. **Thou Shalt Not Make The Client Wait. And no client may be allowed to
    make another client wait.** Downloads and uploads, with the control work
-   required to serve them, have overwhelming priority, and equal priority. No
-   cache-fill, warm-up, replication or eviction throughput improvement is
-   acceptable if it introduces client-visible delay, stalls or latency spikes.
+   required to serve them, have priority over everything but control, to a
+   point, and equal priority. Maintenance and background work must happen: a
+   share of the node's CPU, bandwidth, memory and time is always reserved for
+   it, an idle node gives it all of them, and its share rises as its backlog
+   grows, up to a bound, whatever the clients are doing. The loader has a
+   reserved share of its own. Within what is left clients come first, and
+   loader and background work may cost a client no more than their shares. The
+   shares are options with documented defaults, not part of the law; none of
+   them may be zero.
    The second clause is not a footnote: protecting clients as a class against
    loader and speculative work is only half of the law. One client must not be
    able to consume a shared resource to the point where another cannot start:
@@ -194,7 +207,8 @@ itself less, never more.
    bounded memory, fairness or an outside origin's genuine limits, but not by
    an artificial quiet period or the mere existence of other loader work. Its
    second clause makes it subordinate to law 2: loader work yields to a client
-   rather than negotiating with one.
+   rather than negotiating with one, down to its reserved share and no
+   further.
 4. **Thou Shalt Not Shoot Thyself In The Foot.** No operation, code path or
    subsystem may leave a node, a namespace or the cluster in a state it cannot
    recover from on its own. It is different in kind from the three above: laws
@@ -234,9 +248,11 @@ control > client >> loader > speculative
 
 Capacity is work-conserving where safe, but a lower class may have only a
 bounded amount of non-pre-emptible work outstanding when a higher class
-arrives. The non-zero loader share must still prove continued progress under
-sustained downloading and uploading, and so must eviction that is owed
-progress.
+arrives. The loader's share and the background share must each prove
+continued progress under sustained downloading and uploading, for every kind
+of work in the class: revalidation, prefetch, eviction, garbage collection,
+compaction and diagnostics alike. A gate that waits for the node to be quiet
+breaks this.
 
 ## Self-healing disciplines
 
@@ -304,7 +320,7 @@ waiting for slow work if doing so can block control or client progress.
 Priority inversion is a correctness failure, not merely a poor benchmark.
 Warm-ups, background revalidation, eviction, garbage collection and
 diagnostics must not delay a namespace lookup, a download in flight, an
-upload in flight or its answer.
+upload in flight or its answer by more than their shares cost (law 2).
 
 These are software scheduling invariants, not a promise that failed hardware,
 an unavailable peer or a slow outside origin has zero latency. When a
@@ -327,7 +343,9 @@ Any material change is reviewed against these questions, beside the gates in
   (Law 2.)
 - Is a warm-up, owed copy or pull-through fill held back by anything other
   than a client or a genuine hard limit? (Law 3.)
-- Can eviction that is owed progress be starved? (Law 4.)
+- Can any loader or background work be switched off, given a zero share or
+  starved because the node is busy? Does an idle node give background work
+  everything, and does its share rise with its backlog? (Laws 2 and 4.)
 - If this goes wrong where nobody can reach it, does it come back on its own?
   Can an acknowledged upload be lost, or purged content be served again?
   (Law 4.)
