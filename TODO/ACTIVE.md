@@ -26,12 +26,13 @@ coordinator. In order:
    `feature/admin-verifier` `2c3dfcc`, its `docs/admin-verifier.md` the guide.
    Designed (Decisions, "Lugh's tokens at the admin API"), nothing written yet.
 2. Build on the trial set: Dannan `c5f15a453`, Dagda `trial-160` (Louhi's private
-   merge), Lugh `d71d9ad` (the same client code as `2c3dfcc`). The prefix is on
-   saturn alone, `/root/louhi-work/stack-160/root/usr`, Louhi's and read only:
-   libdannan 0.16.0, libdagda 0.8.6, `liblugh_client.a`, so our pins match. The
-   other two Pis need the two shared libraries in a directory of ours. Louhi's
-   script empties the directory it works in: never run it on theirs. Named
-   tests only.
+   merge), Lugh `d71d9ad` (the same client code as `2c3dfcc`). One prefix for
+   every service, `/root/louhi-work/stack-160/root/usr`, Louhi's and read only:
+   libdannan 0.16.0, libdagda 0.8.6, `liblugh_client.a`, so our pins match. It is
+   on saturn; Louhi copies it to the other two at the same path, and it counts as
+   absent there until Louhi says that both match. We make no copy of our own (the
+   coordinator). Louhi's script empties the directory it works in: never run it on
+   theirs. Named tests only.
 3. Three members with Tir Admin, one each on jupiter, saturn and neptune. It has
    answered (2026-12-25): its HAProxy ends TLS on each Pi and our listeners serve
    plain HTTP on loopback, files on 18473 and operations on 18474, and
@@ -43,10 +44,14 @@ coordinator. In order:
    0600 file on one Pi and only the path is sent. We send the commit, the binary's
    path and sha256 and the start command.
 
-   Waiting on: the domain, the CA and how the Pis resolve the name (Tom, through
-   the coordinator); the layout's confirmation and who copies the libraries (the
-   coordinator); the Content-Security-Policy text (Tir Admin); the API registered
-   with prefix `aonbharr` and both scopes (Lugh).
+   The layout, the names, the CA and the Content-Security-Policy are settled
+   (2026-12-25; kept in the ignored `build/live/trial-facts.md`). The tenant is
+   set while all three members are up, and one member at a time is stopped only on
+   our word.
+
+   Waiting on: the prefix on the other two Pis (Louhi); the issuer's name
+   resolving on the Pis (the coordinator) and its certificate (Tir Admin); the API
+   registered with prefix `aonbharr` and both scopes (Lugh).
 
 **After the trial**, when Dagda's repin branch carries Dannan's `92b859af`; the
 coordinator says when: `feature/admin-kit` is
