@@ -22,22 +22,15 @@ chooses. Untagged, in private prefixes, nothing live; nothing from it is merged,
 packaged or deployed. Tir Admin runs the trial; we report to it and the
 coordinator. In order:
 
-1. Wire Lugh's admin verifier into `feature/admin-kit`, red first: Lugh's
-   `feature/admin-verifier` `2c3dfcc`, its `docs/admin-verifier.md` the guide.
-   Written (Decisions, "Lugh's tokens at the admin API"): `admin.issuers`,
-   `admin.issuer_ca`, `node/issuers`, the root. Its named tests are queued for
-   any of the three Pis, red then green (`build/scratch/trial/step3.sh both`);
-   two tries stopped at a compile error in a test, each since mended, before any
-   test ran. The daemon with the verifier has not been compiled. Not committed until
-   they pass.
-2. Build on the trial set: Dannan `c5f15a453`, Dagda `trial-160` (Louhi's private
-   merge), Lugh `d71d9ad` (the same client code as `2c3dfcc`). One prefix for
-   every service, `/root/louhi-work/stack-160/root/usr`, Louhi's and read only:
-   libdannan 0.16.0, libdagda 0.8.6, `liblugh_client.a`, so our pins match. It is
-   on all three, checked alike by Louhi (2026-12-25). We make no copy of our own (the
-   coordinator). Louhi's script empties the directory it works in: never run it on
-   theirs. Named tests only.
-3. Three members with Tir Admin, one each on jupiter, saturn and neptune. It has
+1. Lugh's admin verifier is in `feature/admin-kit` and its named tests pass
+   (2026-12-25, `COMPLETED.md`).
+2. The set: Dannan `c5f15a453`, Dagda `trial-160` (Louhi's private merge), Lugh
+   `d71d9ad`, one prefix for every service, `/root/louhi-work/stack-160/root/usr`,
+   Louhi's and read only, alike on all four Pis: libdannan 0.16.0, libdagda 0.8.6.
+   We make no copy of our own (the coordinator), and never run Louhi's script on it.
+   Our binary is `/home/tom/aonbharr/trial/bin/aonbharrd` on neptune.
+3. Three members with Tir Admin, one each on mars, saturn and neptune (mars for
+   jupiter, which went down twice; it stays on mars even if jupiter is back). It has
    answered (2026-12-25): its HAProxy ends TLS on each Pi and our listeners serve
    plain HTTP on loopback, files on 18473 and operations on 18474, and
    our members speak to one another on TCP 18452; one issuer and
@@ -58,13 +51,19 @@ coordinator. In order:
 
    Lugh has registered the API with prefix `aonbharr` and both scopes, granted to
    the operators' group and the console's client (2026-12-25, by its set-up script).
-   Waiting on: 2 cores (the queue); and Tir Admin's word on the third node, as
-   jupiter went down again on 2026-12-25, 21:19Z: mars, which has neither the prefix
-   nor the issuer's CA, or jupiter when it is back.
+   Mars has the prefix, the issuer's CA and the proxy (2026-12-25).
 
-4. `NodeIssuers` reads an issuer's keys over a real HTTPS connection from a local
-   listener, with a CA file: written, in the same queued run. Our one outgoing TLS client
-   is Lugh's `RelyingParty`, which names its trust on each call.
+   Next: the binary, `build/scratch/trial/pi/member.sh`, the policy, one shared
+   cluster key and the dashboard's build on the three Pis, in a claimed step; the
+   first member; then all three, the tenant, and the report to Tir Admin and the
+   coordinator.
+4. Owed on the verifier, in the next claimed build, neither holding the trial:
+   - five cases passed on the old code too and are to be seen red once against a
+     deliberate break: `NoRsaIsOffered`, `RefusedGroupsAreNotOffered`, the two over
+     HTTPS and `AdminApi.LughsTokensAreTakenBesideTheConfiguredOnes`;
+   - the two over HTTPS and that last one each take 5.0 s, which looks like a wait
+     running out. Not name lookup (localhost answers in 11 ms there). Trace it: if it
+     is in Lugh's client, a member's start or stop may pay it.
 5. Lugh has mended its `RelyingParty`, which could be used after it was destroyed
    during a key fetch: `feature/admin-verifier` `902ce5f`, untagged, proved under
    ASan. The trial set has the client before it (`d71d9ad`), so the trial takes the
