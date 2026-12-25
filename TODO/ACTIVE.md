@@ -69,8 +69,9 @@ coordinator. In order:
      the 0.15 roster, and founding does not change it yet; who founds is open and put
      to Tom, its recommendation being that every node founds by itself, guarded by a
      majority of `members()`. We add no call. Nothing we store appears to pass through
-     Dannan's agreement. Waiting on Dagda: what it counts majorities from while a
-     member joins or leaves, and whether anything in it needs the founding.
+     Dannan's agreement. Dagda has answered (2026-12-25): nothing we use
+     needs the founding. The coordinator keeps both holds, no `found()` and no change of
+     membership, until Tom rules; a change that cannot be avoided goes to it first.
    - The console is uploaded (15 files) and read through all three; the fallback holds
      for `%2F`, trailing dot, `~.` and `%2E%2E` paths, directly and through the front;
      our API's host answers there. The first upload carried no `Content-Type`, so
