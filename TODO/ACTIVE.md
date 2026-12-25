@@ -1,6 +1,6 @@
 # Aonbharr - Active Work
 
-Last updated: 2026-12-24. `COMPLETED.md` is the record. The history was
+Last updated: 2026-12-25. `COMPLETED.md` is the record. The history was
 rewritten on 2026-12-14 to Tom's address (`COMPLETED.md`); commit ids here
 are the new ones, and `build/before-author-fix.bundle` keeps the old. The specification
 is [`2026-12-06-spec.md`](2026-12-06-spec.md); the asks of the other
@@ -324,8 +324,7 @@ into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
   against until the kit carries schemas (item 1 above).
 - `aonbharr:admin` passes every route on Dannan's develop from `57a7fb25`,
   which the second pair carries.
-- Then the dashboard's `PathItem.version`; then capacity and the classical
-  certificate settings (`a3922312` is in `5ad4c7ea`).
+- Then capacity and the classical certificate settings (`a3922312` is in `5ad4c7ea`).
 
 **Dagda 0.10.0 carries the large-object lifecycle** (Tom, 2026-12-23,
 relayed): one design for G1, G2, Mimir's large values and Ilmarinen's needs,
@@ -351,8 +350,7 @@ Next, in order:
 1. the classical certificate settings, when a Dannan release carries
    `a3922312` (it was `aa420c14` before Dannan's history moved; on its
    develop, untagged);
-2. later on the admin API: the dashboard's `PathItem.version`, `set-tenant` gaining hosts, bounds
-   and index;
+2. later on the admin API: `set-tenant` gaining hosts, bounds and index;
 3. react-router 8, when `tir-admin-ui` allows it (its peer range is `^7.13`);
 4. at the merge into `develop`: the dashboard job's first hosted run is read
    once and reported to the coordinator;
