@@ -76,13 +76,12 @@ coordinator. In order:
 interface"): the four gaps listed there, in that order. Waiting on the library's tag
 that has the shared host, and on Dannan 0.17.0.
 
-**The first install goes without the dashboard** (the coordinator, 2026-12-25): the
-daemon, the admin API and the verifier merge on Dannan 0.16.0 as planned, and the
-dashboard stays on a branch of its own until its checks are green, which needs Dannan
-0.17.0. The live console then has no Aonbharr screens at first, and tenants are
-managed through the API. Whether that matters goes to Tom from the coordinator, with
-the release question. To do at the merge: take the dashboard, its CI job and its
-packaging out of what goes into `develop`.
+**The first install waits for Dannan 0.17.0 and the library, with the dashboard
+compliant** (Tom, 2026-12-25, relayed by the coordinator: "Hold the releases").
+Nothing is installed before that. The daemon, the admin API and the verifier may
+still merge into `develop` on Dannan 0.16.0 and Dagda 0.9.0; the dashboard, its CI
+job and its packaging stay out of that merge, on a branch of their own, until its
+checks are green. Dagda's repin follows (the coordinator); no date.
 
 **After the trial**, when Dagda's repin branch carries Dannan's `92b859af`; the
 coordinator says when: `feature/admin-kit` is
@@ -93,10 +92,6 @@ built there once, to prove `test/fixtures/on_world.h` on `contract::Cancel`.
 change that names hosts would bring a retired tenant back, as the admin API's
 PUT can on this branch today, and the check against it (`why_not_written`) is
 there.
-
-**The first install waits for Dannan 0.16.0** (the coordinator, 2026-12-25;
-Decisions): Dagda 0.9.0 waits for it and is built on it, and the admin kit
-goes in with the pair. Neither has a date.
 
 **Jobs on the build nodes** (the coordinator, 2026-12-24): the board clears a
 claim five minutes after asking for it, and a session waiting on a job never
@@ -183,8 +178,8 @@ real member was driven over plain loopback with the console's shape by
    (`build/live/install-plan.md`, private); its go-ahead is asked again on the
    day, with everything owed below done. Every member stays needed for a
    tenant's change there: a member cut off could bring a retired tenant back.
-   It is Dannan 0.16.0, Dagda 0.9.0 and our develop with the admin kit
-   merged, so no later update stops every node for the kit. Owed before the
+   It is Dannan 0.17.0, the Dagda release pinned to it, and our develop with the
+   admin kit and a compliant dashboard merged (Tom, 2026-12-25). Owed before the
    install:
    - on build nodes, again on the tagged pair: the unit's first start, and
      four real members, their memory under the site's upload, which sets
@@ -254,8 +249,8 @@ The shared table (`../tir-admin/docs/admin-api.md`, "Errors") has these
   answered and agreed" stays `unavailable`, as it needs every member.
 
 **The console is the first site to serve**, on all four live Macha nodes, by
-hand (Tom, directly, 2026-12-23; Decisions). It needs the Dagda release with
-majority, 0.9.0 on Dannan 0.16.0, and our full gate on it. HAProxy and
+hand (Tom, directly, 2026-12-23; Decisions). It needs Dannan 0.17.0, the
+Dagda release pinned to it, the library, and our full gate on them. HAProxy and
 the site's files are Tir Admin's install plan, which goes to the coordinator
 and then to Tom. The admin kit goes in with the first install. Before
 the install:
@@ -771,13 +766,11 @@ The coordinator drafts the web standard's amendment for Tom; nobody else edits i
 `feature/admin-kit` goes on being built and tested against Dannan's develop,
 unmerged.
 
-**The first install moves with it** (the coordinator, 2026-12-25, relaying
-Tom's words to Dagda, "Ask Dannan, 0.9.0 waits", then "Dannan 0.16.0"): Dagda
-0.9.0 needs 0.16.0's fair shares and is pinned to it. So the install is Dannan
-0.16.0, Dagda 0.9.0 and our develop with the admin kit merged. Why: majority
-is only in 0.9.0, and 0.9.0 is no longer made for 0.15.0. Its cost: nothing is
-served on the live nodes until 0.16.0's placement work is done. Its gain: one
-pair to prove, and no second stop of every node for the kit.
+**The first install waits for 0.17.0** (Tom, 2026-12-25, relayed: "Hold the
+releases"), replacing the same day's plan for 0.16.0 with Dagda 0.9.0. Why: it is to
+have the dashboard, and an admin page needs the shared design's checks, which need
+Dannan 0.17.0 and the library. Its cost: nothing is served on the live nodes until
+then. Merging into `develop` is not held by it.
 
 ### Any number of nodes, none special (Tom, 2026-12-24, relayed)
 
