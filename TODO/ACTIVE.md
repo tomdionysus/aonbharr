@@ -80,8 +80,12 @@ coordinator. In order:
      for `%2F`, trailing dot, `~.` and `%2E%2E` paths, directly and through the front;
      our API's host answers there. The first upload carried no `Content-Type`, so
      every file was `application/octet-stream` and Tom's browser could not open it;
-     right on all three since (six paths checked). Next: Tir Admin's sign-on with a
-     real Lugh token.
+     right on all three since (six paths checked). Tir Admin
+     signed on with a real Lugh token holding both scopes (21:47Z, headless Chromium,
+     through mars's member): Overview, Tenants, Members, Peers, Partition and Clock
+     opened with no refused request and no browser error, a reload at a deep address
+     came back to it, and Members showed 3 of 3 reachable. No change was tried.
+   - For after the trial: "You" shows the subject twice when the token has no name.
    - Found by it, for after the trial: an upload with no `Content-Type` is stored as
      `application/octet-stream` without a word, where nginx goes by the extension
      (`serve/uploads.cpp`; the capability principle: a table, the operator's to change).
