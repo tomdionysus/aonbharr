@@ -99,6 +99,8 @@ TEST(NodeSettings, EachFlagAndVariableIsMadeFromItsKey) {
       {"admin.deadline_ms", {"--admin-deadline-ms", "AONBHARR_ADMIN_DEADLINE_MS"}},
       {"admin.transfer_ms", {"--admin-transfer-ms", "AONBHARR_ADMIN_TRANSFER_MS"}},
       {"admin.origins", {"--admin-origins", "AONBHARR_ADMIN_ORIGINS"}},
+      {"admin.issuers", {"--admin-issuers", "AONBHARR_ADMIN_ISSUERS"}},
+      {"admin.issuer_ca", {"--admin-issuer-ca", "AONBHARR_ADMIN_ISSUER_CA"}},
       {"admin.web", {"--admin-web", "AONBHARR_ADMIN_WEB"}},
       {"spool.limit", {"--spool-limit", "AONBHARR_SPOOL_LIMIT"}},
       {"spool.principal_limit", {"--spool-principal-limit", "AONBHARR_SPOOL_PRINCIPAL_LIMIT"}},
@@ -297,6 +299,44 @@ TEST(NodeSettings, TheConsoleItsOriginsAndTheTokensAreTheOperators) {
   ASSERT_NE(tokens, nullptr);
   EXPECT_TRUE(tokens->flag.empty());
   EXPECT_TRUE(tokens->variable.empty());
+}
+
+// No issuer is trusted unless the operator says. Each is an https origin (OpenID Connect Discovery 1.0,
+// 3: no query or fragment), kept as written, since a token's `iss` is matched to it exactly. Roots
+// without an issuer would do nothing, and are refused rather than taken for a check.
+TEST(NodeSettings, TheIssuersOfAdminTokensAreTheOperators) {
+  const auto unset = node_settings(read({}));
+  EXPECT_TRUE(unset.admin_issuers.empty());
+  EXPECT_FALSE(unset.admin_issuer_ca);
+  const auto given = node_settings(
+      read({"--admin-issuers", "https://lugh.example:18443", "--admin-issuers", "https://[2001:db8::1]", "--admin-issuer-ca", "/etc/aonbharr/roots.pem"}));
+  EXPECT_EQ(given.admin_issuers, (std::vector<std::string>{"https://lugh.example:18443", "https://[2001:db8::1]"}));
+  EXPECT_EQ(given.admin_issuer_ca, std::filesystem::path("/etc/aonbharr/roots.pem"));
+  for (const std::string bad : {"http://lugh.example", "lugh.example", "https://", "https:///realm", "https://:443", "https://lugh.example?a",
+                                "https://lugh.example#a", "https://lugh.example /", "https://lugh.example\n"}) {
+    try {
+      (void)node_settings(read({"--admin-issuers", bad}));
+      ADD_FAILURE() << "taken: " << bad;
+    } catch (const config::ConfigError& error) {
+      EXPECT_NE(std::string(error.what()).find("admin.issuers"), std::string::npos) << error.what();
+    }
+  }
+  EXPECT_THROW((void)node_settings(read({"--admin-issuer-ca", "/etc/aonbharr/roots.pem"})), config::ConfigError);
+}
+
+// The two relaxations a call to an issuer may use are the operator's to refuse, apart (P0).
+TEST(NodeSettings, TheIssuersRelaxationsAreNamedAndRefusedApart) {
+  const auto unset = node_settings(read({}));
+  EXPECT_EQ(unset.issuer_groups.name, "issuer.groups");
+  EXPECT_EQ(unset.issuer_peer.name, "issuer.peer");
+  EXPECT_FALSE(unset.issuer_groups.refuse);
+  EXPECT_FALSE(unset.issuer_peer.refuse);
+  const auto groups = node_settings(read({"--tls-relaxations-issuer-groups-refuse", "yes"}));
+  EXPECT_TRUE(groups.issuer_groups.refuse);
+  EXPECT_FALSE(groups.issuer_peer.refuse);
+  const auto peer = node_settings(read({"--tls-relaxations-issuer-peer-refuse", "yes"}));
+  EXPECT_FALSE(peer.issuer_groups.refuse);
+  EXPECT_TRUE(peer.issuer_peer.refuse);
 }
 
 // The tenant's Cache-Control is read as the field is, within the operator's line.

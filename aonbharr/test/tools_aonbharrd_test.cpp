@@ -45,7 +45,9 @@
 #include "aonbharr/serve/upload_key.h"
 #include "aonbharr/test/fixtures/tls_material.h"
 #include "aonbharr/version.h"
+#include "dannan/identity/signing.h"
 #include "dannan/test/fixtures/temp_dir.h"
+#include "lugh/client/testing.h"
 
 namespace {
 
@@ -330,8 +332,8 @@ class RunningDaemon {
   std::string _printed;
 };
 
-// The status line of a GET of `path` from a loopback port over plain HTTP, empty for no answer.
-std::string status_line(int port, const std::string& path) {
+// The status line of a GET of `path`, with `fields` besides, from a loopback port over plain HTTP, empty for no answer.
+std::string status_line(int port, const std::string& path, const std::string& fields = {}) {
   const int connection = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
   if (connection < 0) return {};
   const timeval bound{10, 0};
@@ -341,7 +343,7 @@ std::string status_line(int port, const std::string& path) {
   to.sin_port = htons(static_cast<uint16_t>(port));
   to.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   std::string answer;
-  const std::string request = "GET " + path + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+  const std::string request = "GET " + path + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n" + fields + "\r\n";
   if (::connect(connection, reinterpret_cast<const sockaddr*>(&to), sizeof to) == 0 &&
       ::send(connection, request.data(), request.size(), MSG_NOSIGNAL) == static_cast<ssize_t>(request.size())) {
     std::array<char, 1024> buffer{};
@@ -352,56 +354,70 @@ std::string status_line(int port, const std::string& path) {
   return answer.substr(0, answer.find("\r\n"));
 }
 
+// A new member's home as the README's steps leave it: the shipped configuration, and beside it only what
+// the file leaves to the operator, the bound on the store and this machine's paths and ports.
+struct ShippedMember {
+  ShippedMember() {
+    using std::filesystem::perms;
+    for (const char* name : {"state", "data", "credentials"}) {
+      std::filesystem::create_directory(home.path() / name);
+      std::filesystem::permissions(home.path() / name, perms::owner_all);
+    }
+    std::ofstream(at("cluster.key")) << "a test's cluster";
+    std::filesystem::permissions(at("cluster.key"), perms::owner_read | perms::owner_write);
+    given = {"--config",
+             AONBHARR_EXAMPLE_CONFIG,
+             "--cluster-state",
+             at("state"),
+             "--cluster-key",
+             at("cluster.key"),
+             "--cluster-listen-address",
+             "127.0.0.1",
+             "--storage-data-path",
+             at("data"),
+             "--storage-data-limit",
+             "1000000000",
+             "--https-listen-port",
+             "0",
+             "--operations-listen-port",
+             "0"};
+    // The custody made once the configuration and the key are in place, its root printed once, alone on
+    // stdout, and kept as the credential the file names, where systemd would leave it.
+    std::string init = "--init-custody";
+    for (const auto& each : given) init += " " + each;
+    const auto [status, root] = run_apart(init);
+    made = status;
+    std::ofstream(at("credentials") + "/aonbharr-custody") << root;
+  }
+  std::string at(const char* name) const { return (home.path() / name).string(); }
+  std::string credentials() const { return "CREDENTIALS_DIRECTORY=" + at("credentials"); }
+
+  dannan::test::TempDir home;
+  std::vector<std::string> given;
+  int made = -1;
+};
+
+// The operations port in the daemon's line that says it is up, 0 for none.
+int operations_port(const std::string& up) {
+  const std::string_view before = "operations on port ";
+  const auto port = up.find(before);
+  return port == std::string::npos ? 0 : std::stoi(up.substr(port + before.size()));
+}
+
 }  // namespace
 
 // The whole composition root, on the file an operator is given. Beside it is only what the file leaves
 // to them: the bound on the store, and this machine's paths and ports in place of the system's.
 TEST(Aonbharrd, StartsOnTheShippedConfigurationAnswersHealthAndStopsCleanly) {
-  const dannan::test::TempDir home;
-  const auto at = [&home](const char* name) { return (home.path() / name).string(); };
-  using std::filesystem::perms;
-  for (const char* name : {"state", "data", "credentials"}) {
-    std::filesystem::create_directory(home.path() / name);
-    std::filesystem::permissions(home.path() / name, perms::owner_all);
-  }
-  std::ofstream(at("cluster.key")) << "a test's cluster";
-  std::filesystem::permissions(at("cluster.key"), perms::owner_read | perms::owner_write);
-
-  const std::vector<std::string> given = {"--config",
-                                          AONBHARR_EXAMPLE_CONFIG,
-                                          "--cluster-state",
-                                          at("state"),
-                                          "--cluster-key",
-                                          at("cluster.key"),
-                                          "--cluster-listen-address",
-                                          "127.0.0.1",
-                                          "--storage-data-path",
-                                          at("data"),
-                                          "--storage-data-limit",
-                                          "1000000000",
-                                          "--https-listen-port",
-                                          "0",
-                                          "--operations-listen-port",
-                                          "0"};
-
-  // As the README's steps for the service: the custody made once the configuration and the key are in
-  // place, its root printed once, alone on stdout, and kept as the credential the file names, where
-  // systemd would leave it.
-  std::string init = "--init-custody";
-  for (const auto& each : given) init += " " + each;
-  const auto [made, root] = run_apart(init);
-  ASSERT_EQ(made, 0);
-  std::ofstream(at("credentials") + "/aonbharr-custody") << root;
-
-  RunningDaemon daemon(given, {"CREDENTIALS_DIRECTORY=" + at("credentials")});
+  const ShippedMember member;
+  ASSERT_EQ(member.made, 0);
+  RunningDaemon daemon(member.given, {member.credentials()});
   const auto up = daemon.line_with(" is up: files on port ");
   ASSERT_NE(up, "") << daemon.printed();
-  const std::string_view before = "operations on port ";
-  const auto port = up.find(before);
-  ASSERT_NE(port, std::string::npos) << up;
+  const int operations = operations_port(up);
+  ASSERT_NE(operations, 0) << up;
   // The listeners open before the store is writable, and /health is 503 until it is. Another process's
   // state has no event to wait on here, so it is asked again, as a proxy's check asks, to a deadline.
-  const int operations = std::stoi(up.substr(port + before.size()));
   const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
   std::string health = status_line(operations, "/health");
   while (health == "HTTP/1.1 503 Service Unavailable" && std::chrono::steady_clock::now() < deadline) {
@@ -409,5 +425,35 @@ TEST(Aonbharrd, StartsOnTheShippedConfigurationAnswersHealthAndStopsCleanly) {
     health = status_line(operations, "/health");
   }
   EXPECT_EQ(health, "HTTP/1.1 200 OK") << daemon.printed();
+  EXPECT_EQ(daemon.stop(), 0) << daemon.printed();
+}
+
+// A member whose issuer is out of reach starts, and says to that issuer's token that it cannot tell
+// (503), while a token of another issuer, or none, is nobody's (401).
+TEST(Aonbharrd, AnIssuerOutOfReachStopsNoStartAndItsTokensAre503) {
+  const ShippedMember member;
+  ASSERT_EQ(member.made, 0);
+  auto given = member.given;
+  given.insert(given.end(), {"--admin-issuers", "https://127.0.0.1:1"});
+  RunningDaemon daemon(given, {member.credentials()});
+  const auto up = daemon.line_with(" is up: files on port ");
+  const int operations = operations_port(up);
+  ASSERT_NE(operations, 0) << daemon.printed();
+  const auto key = dannan::identity::SigningKey::generate(dannan::identity::SigningAlgorithm::es256);
+  const auto bearing = [&key](const std::string& issuer) {
+    return "Authorization: Bearer " +
+           lugh::client::testing::sign_access_token(key, "k1",
+                                                    {{"iss", issuer},
+                                                     {"sub", "u1"},
+                                                     {"aud", "aonbharr"},
+                                                     {"client_id", "console"},
+                                                     {"exp", 4'000'000'000},
+                                                     {"jti", "j1"},
+                                                     {"scope", "aonbharr:read"}}) +
+           "\r\n";
+  };
+  EXPECT_EQ(status_line(operations, "/api/v1/tenants", bearing("https://127.0.0.1:1")), "HTTP/1.1 503 Service Unavailable") << daemon.printed();
+  EXPECT_EQ(status_line(operations, "/api/v1/tenants", bearing("https://other.example")), "HTTP/1.1 401 Unauthorized");
+  EXPECT_EQ(status_line(operations, "/api/v1/tenants"), "HTTP/1.1 401 Unauthorized");
   EXPECT_EQ(daemon.stop(), 0) << daemon.printed();
 }

@@ -40,7 +40,12 @@
 #include "dannan/admin/api.h"
 #include "dannan/admin/common.h"
 #include "dannan/admin/lists.h"
+#include "dannan/admin/sign_on.h"
+#include "dannan/identity/signing.h"
 #include "dannan/test/fixtures/stepped_time.h"
+#include "lugh/client/admin_verifier.h"
+#include "lugh/client/testing.h"
+#include "lugh/client/verifier.h"
 
 namespace {
 
@@ -113,7 +118,7 @@ struct FakeIntake {
 class Administering : public HttpServing {
  public:
   explicit Administering(std::shared_ptr<const Tenants> given = keyed({{"acme", 100}, {"other", 100}}), NamespaceOptions options = {},
-                         AdminOptions admin_options = {})
+                         AdminOptions admin_options = {}, dannan::admin::Verifier* asked = nullptr)
       : HttpServing(std::move(given), 1, options) {
     api = std::make_unique<AdminApi>(
         *cluster.names, [this] { return current; }, [this] { return not_loaded; }, intake.request(), admin_options,
@@ -123,8 +128,8 @@ class Administering : public HttpServing {
     common.version = aonbharr::version;
     common.cors_origins = {console};
     common.schemas = admin_schemas();
-    kit =
-        std::make_unique<dannan::admin::Api>(common, verifier, cluster.time, wall, cluster.world.io.get_executor(), dannan::status::ScopedLogger(log, "admin"));
+    kit = std::make_unique<dannan::admin::Api>(common, asked ? *asked : verifier, cluster.time, wall, cluster.world.io.get_executor(),
+                                               dannan::status::ScopedLogger(log, "admin"));
     api->add_routes(*kit);
     // The fixed routes, as the root has them.
     dannan::admin::CommonOptions fixed;
@@ -172,6 +177,40 @@ class Administering : public HttpServing {
   std::unique_ptr<dannan::admin::Common> routes;
   std::unique_ptr<AdminApi> api;
 };
+
+// Lugh's tokens beside the configured ones, as the root puts them together: the audience and the scopes'
+// prefix are the service's name (Lugh's docs/admin-verifier.md). A token for another service or past its
+// time names nobody (401), one without the scope is 403, and one whose issuer's keys are not read yet is
+// 503 and never 401, which would send its bearer to sign on again.
+TEST(AdminApi, LughsTokensAreTakenBesideTheConfiguredOnes) {
+  const std::string issuer = "https://lugh.example";
+  const auto key = dannan::identity::SigningKey::generate(dannan::identity::SigningAlgorithm::es256);
+  const dannan::test::SteppedWall now{1'800'000'000'000};
+  lugh::client::Verifier checked({issuer}, now);
+  lugh::client::AdminVerifier from_lugh(checked, "aonbharr");
+  GrantingVerifier configured;
+  dannan::admin::FirstOf both(std::vector<dannan::admin::FirstOf::Entry>{{configured, {}}, {from_lugh, {}}});
+  const auto bearing = [&](const std::string& audience, const std::string& scope, int64_t until) {
+    return "Authorization: Bearer " +
+           lugh::client::testing::sign_access_token(
+               key, "k1", {{"iss", issuer}, {"sub", "u1"}, {"aud", audience}, {"client_id", "console"}, {"exp", until}, {"jti", "j1"}, {"scope", scope}}) +
+           "\r\n";
+  };
+  const int64_t later = 1'800'000'300;
+  const auto good = bearing("aonbharr", "aonbharr:read", later);
+
+  Administering over(keyed({{"acme", 100}}), {}, {}, &both);
+  EXPECT_EQ(over.ask_as(tenants_route, good).result_int(), 503u);
+  EXPECT_EQ(over.ask_as(tenants_route, reader).result_int(), 200u);
+
+  checked.set_keys(issuer, lugh::client::testing::jwks(key, "k1"));
+  EXPECT_EQ(over.ask_as(tenants_route, good).result_int(), 200u);
+  EXPECT_EQ(over.ask_as(tenants_route, reader).result_int(), 200u);
+  EXPECT_EQ(over.ask_as(tenants_route, bearing("louhi", "aonbharr:read", later)).result_int(), 401u);
+  EXPECT_EQ(over.ask_as(tenants_route, bearing("aonbharr", "aonbharr:read", 1'799'999'000)).result_int(), 401u);
+  EXPECT_EQ(over.ask_as(tenants_route, bearing("aonbharr", "louhi:read", later)).result_int(), 403u);
+  EXPECT_EQ(over.ask_as(tenants_route, "").result_int(), 401u);
+}
 
 // A tenant's settings, whole, as the contract's TenantSettings; `id` makes it a NewTenant.
 std::string settings_body(const std::string& id = {}, const std::string& durability = "durable", const std::string& cache = "max-age=60") {

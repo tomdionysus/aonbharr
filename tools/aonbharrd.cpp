@@ -16,7 +16,8 @@
 // each stands on the node's Status (aonbharr/node/status.h). It then listens twice (`aonbharr.serve`;
 // aonbharr/node/listeners.h): the HTTPS listener serves the tenants' files and takes their uploads, and
 // the operations listener is Dannan's admin kit (aonbharr/node/admin.h): /health, /ready, /api/v1/ and
-// the console's module. A reload reads both certificates and the admin tokens again. It refuses to
+// the console's module. Its callers are the configured tokens and, where admin.issuers names any, the
+// bearers of Lugh's (aonbharr/node/issuers.h). A reload reads both certificates and the admin tokens again. It refuses to
 // start when a linked library is not the version its headers say (aonbharr/node/versions.h).
 //
 // `aonbharrd add-tenant` leaves a new tenant for the daemon to write, and prints its upload key once
@@ -43,6 +44,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "aonbharr/names/namespace.h"
 #include "aonbharr/names/paths_health.h"
@@ -50,6 +52,7 @@
 #include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/names/tenant_witness.h"
 #include "aonbharr/node/admin.h"
+#include "aonbharr/node/issuers.h"
 #include "aonbharr/node/listeners.h"
 #include "aonbharr/node/settings.h"
 #include "aonbharr/node/stand_down.h"
@@ -72,6 +75,7 @@
 #include "dannan/admin/common.h"
 #include "dannan/admin/dannan_routes.h"
 #include "dannan/admin/lists.h"
+#include "dannan/admin/sign_on.h"
 #include "dannan/admin/tokens.h"
 #include "dannan/config/environment.h"
 #include "dannan/contract/time_source.h"
@@ -85,6 +89,8 @@
 #include "dannan/sched/worker_pool.h"
 #include "dannan/storage/file_system.h"
 #include "dannan/supervise/node_program.h"
+#include "lugh/client/admin_verifier.h"
+#include "lugh/client/relying_party.h"
 
 namespace {
 
@@ -95,6 +101,8 @@ constexpr const char* uploads_check = "aonbharr.uploads";
 // The listeners' names are their settings' too.
 constexpr const char* https_listener = "https";
 constexpr const char* operations_listener = "operations";
+// The admin kit's service, and so the audience of its tokens and what their scopes begin with.
+constexpr const char* service = "aonbharr";
 
 // Why this process may not leave a file in `state` for the daemon, empty when it may: the daemon
 // runs as the directory's owner, and could not read a file of anyone else's.
@@ -311,6 +319,10 @@ int main(int argc, char** argv) {
   std::unique_ptr<serve::AdminApi> admin_api;
   // The admin kit, in the order made: each is read by those after it.
   std::shared_ptr<dannan::admin::TokenVerifier> tokens;
+  // Lugh's side, made only where an issuer is trusted: its keys, the check, and both kinds of token.
+  std::unique_ptr<lugh::client::RelyingParty> issuers;
+  std::unique_ptr<lugh::client::AdminVerifier> issued;
+  std::unique_ptr<dannan::admin::FirstOf> callers;
   std::unique_ptr<dannan::admin::Api> kit;
   std::unique_ptr<dannan::admin::DannanRoutes> dannan_routes;
   const auto members_spec = dannan::admin::cluster_spec();
@@ -343,6 +355,10 @@ int main(int argc, char** argv) {
       members.reset();
       dannan_routes.reset();
       kit.reset();
+      callers.reset();
+      issued.reset();
+      if (issuers) issuers->stop();
+      issuers.reset();
       tokens.reset();
       if (admin_api) admin_api->stop();
       admin_api.reset();
@@ -446,9 +462,27 @@ int main(int argc, char** argv) {
     const std::string version = aonbharr::version;
     context.nodes().advertise(node::version_advert, dannan::net::Bytes(version.begin(), version.end()));
     tokens = std::make_shared<dannan::admin::TokenVerifier>(configured_tokens, sha3_256);
-    if (tokens->size() == 0) log.info("no admin.tokens: the admin API resolves no caller, and answers 401 to all that needs one");
+    // The suite's lists, and nothing classical (P0).
+    dannan::listen::TlsTuning tuning;
+    tuning.groups = crypto.suite().tls.groups;
+    tuning.signature_algorithms = crypto.suite().tls.signature_algorithms;
+    dannan::admin::Verifier* asked = tokens.get();
+    if (!settings.admin_issuers.empty()) {
+      lugh::client::RelyingParty::Settings trusted;
+      trusted.issuers = settings.admin_issuers;
+      trusted.audience = service;
+      if (settings.admin_issuer_ca) trusted.ca_path = settings.admin_issuer_ca->string();
+      trusted.tls = node::issuer_tuning(tuning, program.logger("aonbharr.issuers"), settings.issuer_groups, settings.issuer_peer);
+      issuers = std::make_unique<lugh::client::RelyingParty>(program.io(), std::move(trusted), context.time().source(), wall, environment);
+      issued = std::make_unique<lugh::client::AdminVerifier>(issuers->verifier(), service);
+      callers = std::make_unique<dannan::admin::FirstOf>(std::vector<dannan::admin::FirstOf::Entry>{{*tokens, {}}, {*issued, {}}});
+      asked = callers.get();
+      issuers->start();
+    } else if (tokens->size() == 0) {
+      log.info("no admin.tokens and no admin.issuers: the admin API resolves no caller, and answers 401 to all that needs one");
+    }
     dannan::admin::ApiOptions kit_options;
-    kit_options.service = "aonbharr";
+    kit_options.service = service;
     kit_options.version = version;
     kit_options.cors_origins = settings.admin_origins;
     kit_options.deadline = settings.admin_deadline;
@@ -457,7 +491,7 @@ int main(int argc, char** argv) {
     kit_options.page_ceiling = settings.admin.bounds.limit_max;
     kit_options.page_default = settings.admin.bounds.limit_default;
     kit_options.schemas = serve::admin_schemas();
-    kit = std::make_unique<dannan::admin::Api>(kit_options, *tokens, context.time().source(), wall, context.time().executor(), program.logger("aonbharr.api"));
+    kit = std::make_unique<dannan::admin::Api>(kit_options, *asked, context.time().source(), wall, context.time().executor(), program.logger("aonbharr.api"));
     admin_api->add_routes(*kit);
     dannan_routes = std::make_unique<dannan::admin::DannanRoutes>(
         *kit, context.nodes(), context.hlc(), context.time().source(), wall, [&joined = program.node()] { return joined.votes(); }, clock_offset_bound);
@@ -503,10 +537,6 @@ int main(int argc, char** argv) {
     // A plain listener is a relaxation in use, WARNed at each start; a refused one stopped the read.
     if (!files_certificates) (void)settings.plain_loopback.admit(log, settings.https.address, "plain HTTP on " + std::string(https_listener));
     if (!operations_certificates) (void)settings.plain_loopback.admit(log, settings.operations.address, "plain HTTP on " + std::string(operations_listener));
-    // The suite's lists, and nothing classical (P0).
-    dannan::listen::TlsTuning tuning;
-    tuning.groups = crypto.suite().tls.groups;
-    tuning.signature_algorithms = crypto.suite().tls.signature_algorithms;
     operations_accepting = std::make_unique<dannan::listen::StreamListener>(
         program.io(), node::listener_config(operations_listener, settings.operations, operations_certificates, tuning), &context.time().source());
     files_accepting = std::make_unique<dannan::listen::StreamListener>(
