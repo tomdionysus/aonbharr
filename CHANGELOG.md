@@ -12,5 +12,6 @@ Changed:
 
 Added:
 
+- `set-tenant` changes a tenant's host names, its bounds and its index file, and `add-tenant` takes the index file.
 - `tenant.durability` (`--tenant-durability`) for `add-tenant` and `set-tenant`: `replicated` or `durable`.
 - The answer to an upload carries `write.held`, how many disks hold the file when it is acknowledged.
