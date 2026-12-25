@@ -15,7 +15,34 @@ required, ask interactively. No sibling has released since 2026-12-14 (Dannan
 `RegisterOptions::majority` before the merge (Tom: "Wait for Dagda").
 All four feature branches are pushed to both remotes. No claim is held.
 
-**Next**, when Dagda's repin branch carries Dannan's `92b859af`; the
+**In hand: the console trial** (Tom's wish, relayed by the coordinator,
+2026-12-25): three members on three build Pis serve the Tir Admin console with
+Lugh's sign-on and the service plugins, that evening or the next day, as Tom
+chooses. Untagged, in private prefixes, nothing live; nothing from it is merged,
+packaged or deployed. Tir Admin runs the trial; we report to it and the
+coordinator. In order:
+
+1. Wire Lugh's admin verifier into `feature/admin-kit`, red first: Lugh's
+   `feature/admin-verifier` `2c3dfcc`, its `docs/admin-verifier.md` the guide.
+   Nothing is written yet. New settings: the trusted issuers, the CA bundle, and
+   the relaxations of a call to an issuer (Lugh's `docs/client.md`: groups and
+   peer), each logged and refusable. `RelyingParty` is made, started and stopped
+   by the root, stopped after the API. The audience, Lugh's `scope_prefix` and
+   the kit's service are one name, `aonbharr`.
+   The configured tokens (`TokenVerifier`) and Lugh's stand behind Dannan's
+   `admin::FirstOf` (`admin/sign_on.h`, in develop at `c5f15a453`), in that
+   order: the first that resolves answers, and an issuer whose keys are unread
+   stays 503, never 401. Nothing of ours is written for it.
+2. Build on the trial set: Dannan `c5f15a453`, Dagda `trial-160` (Louhi's private
+   merge), Lugh `d71d9ad` (the same client code as `2c3dfcc`). The prefix is on
+   saturn alone, `/root/louhi-work/stack-160/root/usr`, Louhi's and read only.
+   Another Pi builds its own, in a directory of ours: Louhi's script empties the
+   one it works in. What version the trial Dagda reports against our exact pin
+   is to be checked. Named tests only.
+3. Three members with Tir Admin. To ask it: the issuer's address and CA, the
+   console's origin, the ports, the module's directory, and which three Pis.
+
+**After the trial**, when Dagda's repin branch carries Dannan's `92b859af`; the
 coordinator says when: `feature/admin-kit` is
 built there once, to prove `test/fixtures/on_world.h` on `contract::Cancel`.
 
@@ -252,12 +279,10 @@ into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
   `/root/dagda-0160/dagda-prefix/usr`, both read-only, so we build neither.
   Dagda says before either changes.
 - Wire 4 alone: every node of a cluster stops and starts together.
-- People sign in at the console through Lugh, whose OIDC verifier for the
-  kit's port is not written yet, no date; it comes in `lugh-dev` with Lugh's
-  release on 0.16.0, and before that as a client-only build of a feature
-  branch in a private prefix (Tir Admin, 2026-12-23). Until then programs
-  alone sign in, by the kit's `TokenVerifier`. Tir Admin tries our real
-  manifest now, with a token (item 1 above).
+- People sign in at the console through Lugh, whose verifier for the kit's
+  port is written, on its `feature/admin-verifier` (`2c3dfcc`); it comes in
+  `lugh-dev` with Lugh's release on 0.16.0. Until ours is wired to it (the
+  trial, above) programs alone sign in, by the kit's `TokenVerifier`.
 - What stays ours beside the kit, and why (read in its headers and `api.cpp`):
   the reading of If-Match, as `Call::if_match` wants the version now current
   and the intake compares with the record the members hold; both listings, as a
