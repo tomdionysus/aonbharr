@@ -65,10 +65,14 @@ coordinator. In order:
      two steps: the cluster (`Context::founding().found()`), then the roster, by each
      node's own driver. Nobody in the stack calls the first, so the driver and the
      served gate fail and log at INFO each second. Dannan answers: the lines are mended
-     in its 0.16.0 (`feature/unfounded-quiet`); while unfounded `members()` is exactly
-     the 0.15 roster, and founding does not change it yet; who founds is open and put
-     to Tom, its recommendation being that every node founds by itself, guarded by a
-     majority of `members()`. We add no call. Nothing we store appears to pass through
+     in its 0.16.0 (`feature/unfounded-quiet`: the driver and the gate wait for the
+     founding itself, and each line is said once per reason); `members()` stays the
+     0.15 roster at founding. **Tom's ruling (relayed by Dannan, 2026-12-25): the host
+     decides who founds; Dannan does not found by itself.** Dagda's recommendation
+     fits it: one explicit `found()` from any one node, naming the whole set, only when
+     every node lists all the others active, never on a timer. We add no call now;
+     whether `aonbharrd` gets such an act of the operator's is to be settled with the
+     coordinator when we pin Dannan 0.16.0. Nothing we store appears to pass through
      Dannan's agreement. Dagda has answered (2026-12-25): nothing we use
      needs the founding. The coordinator keeps both holds, no `found()` and no change of
      membership, until Tom rules; a change that cannot be avoided goes to it first.
