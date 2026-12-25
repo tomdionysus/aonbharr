@@ -2,6 +2,22 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-25: Lugh's tokens at the admin API
+
+On `feature/admin-kit`, for the console trial, on Dannan `c5f15a453`, Dagda
+`trial-160` and Lugh's client `d71d9ad`, all untagged.
+
+- `admin.issuers`, `admin.issuer_ca`, `node/issuers` and the root's wiring
+  (`ACTIVE.md`, Decisions, "Lugh's tokens at the admin API").
+- `NodeSettings`, `NodeIssuers`, `AdminApi`, `Aonbharrd` and `IocCheck`, once
+  each: 57 of 63 on the skeleton, the six red being new or changed cases, then 63 of
+  63. An issuer's keys are read over a real HTTPS connection with a named root.
+- Two builds before it stopped at compile errors in tests, no test run.
+- Failed key fetches are not logged on this set, as its client has no such
+  setting; that comes with Lugh's `902ce5f`.
+
+The whole suite was not run; it runs on the tagged pins.
+
 ## 2026-12-25: the IoC check widened, LLMS.yaml, and vite
 
 On `feature/admin-kit`, while Dagda's repin was waited for.
