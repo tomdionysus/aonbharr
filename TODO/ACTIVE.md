@@ -76,12 +76,13 @@ coordinator. In order:
 interface"): the four gaps listed there, in that order. Waiting on the library's tag
 that has the shared host, and on Dannan 0.17.0.
 
-**Open, asked of the coordinator (2026-12-25):** no admin page may merge before its
-checks are green, which needs Dannan 0.17.0, while our first install merges
-`feature/admin-kit`, the plugin with it, on 0.16.0. Recommended: merge the daemon,
-the admin API and the verifier, and keep the dashboard on a branch of its own until
-its checks are green; the live console then has no Aonbharr screens at first. The
-other way is to hold the first install for 0.17.0.
+**The first install goes without the dashboard** (the coordinator, 2026-12-25): the
+daemon, the admin API and the verifier merge on Dannan 0.16.0 as planned, and the
+dashboard stays on a branch of its own until its checks are green, which needs Dannan
+0.17.0. The live console then has no Aonbharr screens at first, and tenants are
+managed through the API. Whether that matters goes to Tom from the coordinator, with
+the release question. To do at the merge: take the dashboard, its CI job and its
+packaging out of what goes into `develop`.
 
 **After the trial**, when Dagda's repin branch carries Dannan's `92b859af`; the
 coordinator says when: `feature/admin-kit` is
