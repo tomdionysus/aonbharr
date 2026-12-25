@@ -24,23 +24,29 @@ coordinator. In order:
 
 1. Wire Lugh's admin verifier into `feature/admin-kit`, red first: Lugh's
    `feature/admin-verifier` `2c3dfcc`, its `docs/admin-verifier.md` the guide.
-   Nothing is written yet. New settings: the trusted issuers, the CA bundle, and
-   the relaxations of a call to an issuer (Lugh's `docs/client.md`: groups and
-   peer), each logged and refusable. `RelyingParty` is made, started and stopped
-   by the root, stopped after the API. The audience, Lugh's `scope_prefix` and
-   the kit's service are one name, `aonbharr`.
-   The configured tokens (`TokenVerifier`) and Lugh's stand behind Dannan's
-   `admin::FirstOf` (`admin/sign_on.h`, in develop at `c5f15a453`), in that
-   order: the first that resolves answers, and an issuer whose keys are unread
-   stays 503, never 401. Nothing of ours is written for it.
+   Designed (Decisions, "Lugh's tokens at the admin API"), nothing written yet.
 2. Build on the trial set: Dannan `c5f15a453`, Dagda `trial-160` (Louhi's private
    merge), Lugh `d71d9ad` (the same client code as `2c3dfcc`). The prefix is on
-   saturn alone, `/root/louhi-work/stack-160/root/usr`, Louhi's and read only.
-   Another Pi builds its own, in a directory of ours: Louhi's script empties the
-   one it works in. What version the trial Dagda reports against our exact pin
-   is to be checked. Named tests only.
-3. Three members with Tir Admin. To ask it: the issuer's address and CA, the
-   console's origin, the ports, the module's directory, and which three Pis.
+   saturn alone, `/root/louhi-work/stack-160/root/usr`, Louhi's and read only:
+   libdannan 0.16.0, libdagda 0.8.6, `liblugh_client.a`, so our pins match. The
+   other two Pis need the two shared libraries in a directory of ours. Louhi's
+   script empties the directory it works in: never run it on theirs. Named
+   tests only.
+3. Three members with Tir Admin, one each on jupiter, saturn and neptune. It has
+   answered (2026-12-25): its HAProxy ends TLS on each Pi and our listeners serve
+   plain HTTP on loopback, files on 18473 and operations on 18474, and
+   our members speak to one another on TCP 18452; one issuer and
+   one console origin, both on port 18443; the issuer's certificate is ECDSA on
+   an X25519MLKEM768 listener, so only the peer relaxation is used. It uploads:
+   the tenant falls back to `/index.html` except under `/assets/` and for
+   `/config.json`, and carries its security headers; the upload key stays in a
+   0600 file on one Pi and only the path is sent. We send the commit, the binary's
+   path and sha256 and the start command.
+
+   Waiting on: the domain, the CA and how the Pis resolve the name (Tom, through
+   the coordinator); the layout's confirmation and who copies the libraries (the
+   coordinator); the Content-Security-Policy text (Tir Admin); the API registered
+   with prefix `aonbharr` and both scopes (Lugh).
 
 **After the trial**, when Dagda's repin branch carries Dannan's `92b859af`; the
 coordinator says when: `feature/admin-kit` is
@@ -652,6 +658,23 @@ member is with the coordinator.
   what it carries and why it cannot be folded into a later one. Gates and
   test runs go on. This replaces the standing word to merge, tag and push a
   passing patch or minor release.
+
+### Lugh's tokens at the admin API (2026-12-25)
+
+- **The configured tokens and Lugh's stand behind Dannan's `admin::FirstOf`, in
+  that order.** The first that resolves answers; an issuer whose keys are unread
+  is 503, never 401. Louhi does the same, and nothing of ours is written for it.
+- **`admin.issuers` lists the issuers trusted, matched to `iss` exactly;
+  `admin.issuer_ca` names the PEM roots their HTTPS chains to**, the system's when
+  empty, and is refused without an issuer. The audience, Lugh's scope prefix and
+  the kit's service are one name, `aonbharr`, and no setting.
+- **A call to an issuer has two named relaxations, `issuer.groups` (X25519 or
+  P-256) and `issuer.peer` (a classical certificate)**, each logged at WARN and
+  refused by a setting: P0 names what an outside end cannot do. The classical
+  signatures are offered even when refused, so that the certificate is refused by
+  name and logged.
+- The root makes `lugh::client::RelyingParty`, starts it, and stops it after the
+  servers and the kit.
 
 ### Dannan 0.16.0 waits for its placement design (Tom, 2026-12-24, relayed)
 
