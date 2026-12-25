@@ -83,9 +83,16 @@ still merge into `develop` on Dannan 0.16.0 and Dagda 0.9.0; the dashboard, its 
 job and its packaging stay out of that merge, on a branch of their own, until its
 checks are green. Dagda's repin follows (the coordinator); no date.
 
-**After the trial**, when Dagda's repin branch carries Dannan's `92b859af`; the
-coordinator says when: `feature/admin-kit` is
-built there once, to prove `test/fixtures/on_world.h` on `contract::Cancel`.
+**After the trial's build, on Dagda's repin** (green and pushed, 2026-12-25:
+`feature/dannan-0160` `6c77b6dac`, on Dannan develop `2cede831`, keep-both in; a
+branch, not a release): build `feature/admin-kit` there once in a private build, to
+prove `test/fixtures/on_world.h` on `contract::Cancel`, with
+`-Werror=return-type`, as a schedule's lambda that returns on one path only compiles
+with a warning and crashes. Dagda posts the shared, read-only prefix on the claim
+board: waiting on that. It lacks two of Dagda's commits our tenant loader needs,
+`88cefefc3` and `5f0d17deb`, which come with 0.9.0: the loader's changes for a short
+read and the named members wait for them, and a red in the loader's cases there is
+read against those two first. Merging waits for the tags.
 
 `set-tenant` takes hosts, bounds and the index since 2026-12-25, on
 `feature/admin-kit`. It merges into `develop` only with `feature/keep-both`: a
