@@ -121,8 +121,8 @@ real member was driven over plain loopback with the console's shape by
      std::function<void()>)>`, where `contract::Cancel` is
      `std::function<void()>`: never empty, safe from any thread, after the
      task ran and twice; once cancelled the task never runs and what it holds
-     is dropped. `Context::after` returns a `Cancel` too, which a caller may
-     discard. Only our tests set `schedule`: `test/fixtures/uploading.h:57-59`,
+     is dropped. `dannan::Time::after` returns a `Cancel` too, which a
+     caller may discard, and any `Time` of ours must return one. Only our tests set `schedule`: `test/fixtures/uploading.h:57-59`,
      `names_tenant_intake_test.cpp:170-172` and `198`,
      `serve_spool_opener_test.cpp:40-42`, `serve_spool_test.cpp:64-67` and
      `355-356`;
