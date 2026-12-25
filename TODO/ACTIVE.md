@@ -27,8 +27,8 @@ coordinator. In order:
    Written (Decisions, "Lugh's tokens at the admin API"): `admin.issuers`,
    `admin.issuer_ca`, `node/issuers`, the root. Its named tests are queued for
    any of the three Pis, red then green (`build/scratch/trial/step3.sh both`);
-   the first try stopped at a compile error in a test, since mended, before any test
-   ran. The daemon with the verifier has not been compiled. Not committed until
+   two tries stopped at a compile error in a test, each since mended, before any
+   test ran. The daemon with the verifier has not been compiled. Not committed until
    they pass.
 2. Build on the trial set: Dannan `c5f15a453`, Dagda `trial-160` (Louhi's private
    merge), Lugh `d71d9ad` (the same client code as `2c3dfcc`). One prefix for
@@ -58,7 +58,9 @@ coordinator. In order:
 
    Lugh has registered the API with prefix `aonbharr` and both scopes, granted to
    the operators' group and the console's client (2026-12-25, by its set-up script).
-   Waiting on: 2 cores (the queue).
+   Waiting on: 2 cores (the queue); and Tir Admin's word on the third node, as
+   jupiter went down again on 2026-12-25, 21:19Z: mars, which has neither the prefix
+   nor the issuer's CA, or jupiter when it is back.
 
 4. `NodeIssuers` reads an issuer's keys over a real HTTPS connection from a local
    listener, with a CA file: written, in the same queued run. Our one outgoing TLS client
