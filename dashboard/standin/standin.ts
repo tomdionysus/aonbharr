@@ -152,7 +152,7 @@ function listed(all: Item[], url: URL, spec: ListSpec, paged: boolean): { items:
 
 const tenant_list: ListSpec = {
 	fields: { id: "string", durability: "string", entries_max: "number", upload_max: "number", cache: "string", index: "string", fallback: "string" },
-	listed: { durability: ["replicated", "durable"] },
+	listed: { durability: ["persisted", "replicated", "durable"] },
 	text: ["id", "hosts", "cache", "index", "fallback"],
 	key: "id",
 	default_sort: ["id"],
@@ -184,7 +184,7 @@ function settings(parsed: Record<string, unknown>) {
 	if (missing.length > 0) throw invalid(`fields the route needs: ${missing.join(", ")}`);
 	const wrong = [
 		!strings(parsed.hosts) && "hosts",
-		!["replicated", "durable"].includes(parsed.durability as string) && "durability",
+		!["persisted", "replicated", "durable"].includes(parsed.durability as string) && "durability",
 		!count(parsed.entries_max) && "entries_max",
 		!count(parsed.upload_max) && "upload_max",
 		typeof parsed.cache !== "string" && "cache",

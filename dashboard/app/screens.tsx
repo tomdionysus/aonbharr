@@ -162,6 +162,7 @@ function SettingsForm({ start, busy, submit, refused, children }: { start: Tenan
 			<label className="field">
 				Uploads acknowledged when
 				<select value={durability} onChange={event => setDurability(event.target.value as TenantSettings["durability"])}>
+					<option value="persisted">persisted</option>
 					<option value="replicated">replicated</option>
 					<option value="durable">durable</option>
 				</select>
