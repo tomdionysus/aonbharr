@@ -150,6 +150,10 @@ is a new token (`node/administrators.h`).
 - A credential is asked of the cluster's tokens, then the issuers, then the
   node's own setting. Only the last is a break-glass (`node/break_glass.h`):
   WARN and a report to the cluster on each use.
+- The node's own setting grants nothing its copy of the space shows as withdrawn (Tom,
+  2026-12-26): a token whose hash is withdrawn; an issuer whose URL a withdrawn record names, or
+  whose seeded identity is withdrawn, unless a record that stands names that URL. A node cut off
+  honours its setting until the withdrawal reaches it. To be built.
 - A node that waits has only its own setting, and says nothing of its use.
 - A credential the node does not know while its copy of the space is not whole is answered
   503 with a bare message, never 401; the reason is logged (`node/held_administrators.h`).
