@@ -3,7 +3,7 @@
   "info": {
     "title": "Aonbharr admin API",
     "version": "1",
-    "description": "The operations API of a node, in the common shape of ../tir-admin/docs/admin-api.md: who is asking, the cluster, the node and its checks, the tenants, and a tenant's paths a directory at a time. Every answer carries Cache-Control: no-store. Every failure answers {\"error\":{\"code\",\"message\"}}, on the common code table. A field or query parameter a route does not know is refused. A list is sorted, filtered and searched whole by the service, then cut to pages by cursor and limit; a cursor carries the sort, filter and search it was read under and is refused with others. A change to a tenant needs If-Match with the ETag it was read at: 428 without it, 412 when it is stale. x-scope is the scope each route needs: aonbharr:read to read, aonbharr:admin to change; none for /health and /ready. A request without a credential, or with one that does not resolve, is 401 with WWW-Authenticate: Bearer realm=\"aonbharr\"; one lacking the scope is 403."
+    "description": "The operations API of a node, in the common shape of ../tir-admin/docs/admin-api.md: who is asking, the cluster, the node and its checks, the tenants, and a tenant's paths a directory at a time. Every answer carries Cache-Control: no-store. Every failure answers {\"error\":{\"code\",\"message\"}}, on the common code table. A field or query parameter a route does not know is refused. A list is sorted, filtered and searched whole by the service, then cut to pages by cursor and limit; a cursor carries the sort, filter and search it was read under and is refused with others. A tenant is a merged object: a change is judged by what this node holds and never refused because others are out of reach. If-Held with the ETag it was read at guards it: 412 when this node holds another. A tag in If-Match is refused. A write that fewer nodes hold than it is meant for has succeeded and says so in Tir-Spread and the body's spread. x-scope is the scope each route needs: aonbharr:read to read, aonbharr:admin to change; none for /health and /ready. A request without a credential, or with one that does not resolve, is 401 with WWW-Authenticate: Bearer realm=\"aonbharr\"; one lacking the scope is 403."
   },
   "servers": [
     {
@@ -119,7 +119,7 @@
     },
     "/tenants": {
       "get": {
-        "summary": "The tenants, retired ones not included; sorted by id unless asked otherwise",
+        "summary": "The tenants this node holds, ended ones not included; sorted by id unless asked otherwise",
         "x-scope": "aonbharr:read",
         "parameters": [
           {
@@ -153,7 +153,14 @@
                     "items": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/Tenant"
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/Tenant"
+                          },
+                          {
+                            "$ref": "#/components/schemas/TenantUnreadable"
+                          }
+                        ]
                       }
                     },
                     "next": {
@@ -175,14 +182,14 @@
         }
       },
       "post": {
-        "summary": "Add a tenant: 409 duplicate when its id is held, a retired one's included",
+        "summary": "Add a tenant, under an identity drawn for it: 409 duplicate when one here has its name",
         "x-scope": "aonbharr:admin",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewTenant"
+                "$ref": "#/components/schemas/TenantSettings"
               }
             }
           }
@@ -193,7 +200,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Tenant"
+                  "$ref": "#/components/schemas/TenantWritten"
                 }
               }
             },
@@ -203,6 +210,9 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "Tir-Spread": {
+                "$ref": "#/components/headers/Tir-Spread"
               }
             }
           },
@@ -219,7 +229,7 @@
         }
       ],
       "get": {
-        "summary": "One tenant",
+        "summary": "One tenant, and where its claims stand",
         "x-scope": "aonbharr:read",
         "responses": {
           "200": {
@@ -227,13 +237,20 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Tenant"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Tenant"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TenantUnreadable"
+                    }
+                  ]
                 }
               }
             },
             "headers": {
               "ETag": {
-                "description": "The tenant's version, strong",
+                "description": "The tenant's version, strong; none for one that cannot be read whole",
                 "schema": {
                   "type": "string"
                 }
@@ -246,11 +263,11 @@
         }
       },
       "put": {
-        "summary": "Change a tenant's settings, given whole; its id and keys are not changed here",
+        "summary": "Change a tenant's name and settings, given whole; its keys are not changed here",
         "x-scope": "aonbharr:admin",
         "parameters": [
           {
-            "$ref": "#/components/parameters/if_match"
+            "$ref": "#/components/parameters/if_held"
           }
         ],
         "requestBody": {
@@ -269,7 +286,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Tenant"
+                  "$ref": "#/components/schemas/TenantWritten"
                 }
               }
             },
@@ -279,8 +296,52 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "Tir-Spread": {
+                "$ref": "#/components/headers/Tir-Spread"
               }
             }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "End a tenant for good",
+        "x-scope": "aonbharr:admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/if_held"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ended, and held by fewer nodes than the end is meant for",
+            "headers": {
+              "Tir-Spread": {
+                "$ref": "#/components/headers/Tir-Spread"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "spread"
+                  ],
+                  "properties": {
+                    "spread": {
+                      "$ref": "#/components/schemas/Spread"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Ended"
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -487,13 +548,13 @@
         },
         "description": "Keeps items with the text in any text field, case ignored"
       },
-      "if_match": {
-        "name": "If-Match",
+      "if_held": {
+        "name": "If-Held",
         "in": "header",
-        "required": true,
         "schema": {
           "type": "string"
-        }
+        },
+        "description": "The ETag the tenant was read at: 412 aonbharr.not_held, and nothing written, when this node holds another. It does not say that no other node was asked to change it"
       }
     },
     "responses": {
@@ -688,6 +749,7 @@
       "TenantSettings": {
         "type": "object",
         "required": [
+          "name",
           "hosts",
           "durability",
           "entries_max",
@@ -699,6 +761,11 @@
           "headers"
         ],
         "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
+            "description": "Its name, which a change may give anew"
+          },
           "hosts": {
             "type": "array",
             "items": {
@@ -753,75 +820,29 @@
         },
         "additionalProperties": false
       },
-      "NewTenant": {
+      "ClaimState": {
+        "type": "string",
+        "enum": [
+          "confirmed",
+          "waiting",
+          "taken by another"
+        ]
+      },
+      "Spread": {
         "type": "object",
         "required": [
-          "id",
-          "hosts",
-          "durability",
-          "entries_max",
-          "upload_max",
-          "cache",
-          "index",
-          "fallback",
-          "fallback_except",
-          "headers"
+          "held",
+          "sought"
         ],
+        "description": "Only when fewer nodes hold the write than it is meant for; it stands, and reaches the rest",
         "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
-          },
-          "hosts": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "The names the tenant answers to, as Host or SNI gives them"
-          },
-          "durability": {
-            "type": "string",
-            "enum": [
-              "persisted",
-              "replicated",
-              "durable"
-            ]
-          },
-          "entries_max": {
+          "held": {
             "type": "integer",
-            "minimum": 0,
-            "description": "The most entries its namespace holds"
+            "minimum": 0
           },
-          "upload_max": {
+          "sought": {
             "type": "integer",
-            "minimum": 0,
-            "description": "The largest upload, in bytes"
-          },
-          "cache": {
-            "type": "string",
-            "description": "Cache-Control for what it serves, as given"
-          },
-          "index": {
-            "type": "string",
-            "description": "The file a directory's path serves"
-          },
-          "fallback": {
-            "type": "string",
-            "description": "The path served for one that names nothing; empty for none"
-          },
-          "fallback_except": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Prefixes of paths never given the fallback"
-          },
-          "headers": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Response headers it adds, names in lower case"
+            "minimum": 1
           }
         },
         "additionalProperties": false
@@ -830,6 +851,7 @@
         "type": "object",
         "required": [
           "id",
+          "name",
           "hosts",
           "durability",
           "entries_max",
@@ -839,11 +861,19 @@
           "fallback",
           "fallback_except",
           "headers",
-          "upload_keys"
+          "upload_keys",
+          "claims"
         ],
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "description": "Its identity, drawn when it was added and never another's"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
+            "description": "Its name, which a change may give anew"
           },
           "hosts": {
             "type": "array",
@@ -901,6 +931,157 @@
             "items": {
               "$ref": "#/components/schemas/UploadKey"
             }
+          },
+          "claims": {
+            "type": "object",
+            "required": [
+              "name",
+              "hosts"
+            ],
+            "description": "Where its claim on its name and on each host stands; a host is served once its claim is confirmed",
+            "properties": {
+              "name": {
+                "$ref": "#/components/schemas/ClaimState"
+              },
+              "hosts": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ClaimState"
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "TenantWritten": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "hosts",
+          "durability",
+          "entries_max",
+          "upload_max",
+          "cache",
+          "index",
+          "fallback",
+          "fallback_except",
+          "headers",
+          "upload_keys",
+          "claims"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "description": "Its identity, drawn when it was added and never another's"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
+            "description": "Its name, which a change may give anew"
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names the tenant answers to, as Host or SNI gives them"
+          },
+          "durability": {
+            "type": "string",
+            "enum": [
+              "persisted",
+              "replicated",
+              "durable"
+            ]
+          },
+          "entries_max": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The most entries its namespace holds"
+          },
+          "upload_max": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The largest upload, in bytes"
+          },
+          "cache": {
+            "type": "string",
+            "description": "Cache-Control for what it serves, as given"
+          },
+          "index": {
+            "type": "string",
+            "description": "The file a directory's path serves"
+          },
+          "fallback": {
+            "type": "string",
+            "description": "The path served for one that names nothing; empty for none"
+          },
+          "fallback_except": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Prefixes of paths never given the fallback"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Response headers it adds, names in lower case"
+          },
+          "upload_keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadKey"
+            }
+          },
+          "claims": {
+            "type": "object",
+            "required": [
+              "name",
+              "hosts"
+            ],
+            "description": "Where its claim on its name and on each host stands; a host is served once its claim is confirmed",
+            "properties": {
+              "name": {
+                "$ref": "#/components/schemas/ClaimState"
+              },
+              "hosts": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ClaimState"
+                }
+              }
+            },
+            "additionalProperties": false
+          },
+          "spread": {
+            "$ref": "#/components/schemas/Spread"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TenantUnreadable": {
+        "type": "object",
+        "required": [
+          "id",
+          "unreadable"
+        ],
+        "description": "A tenant this node cannot read whole; it can be ended",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "description": "Its identity, drawn when it was added and never another's"
+          },
+          "unreadable": {
+            "type": "string",
+            "description": "Why"
           }
         },
         "additionalProperties": false
@@ -1001,6 +1182,14 @@
           }
         },
         "additionalProperties": false
+      }
+    },
+    "headers": {
+      "Tir-Spread": {
+        "description": "held=<n>, sought=<m>: only when fewer nodes hold the write than it is meant for",
+        "schema": {
+          "type": "string"
+        }
       }
     }
   }
