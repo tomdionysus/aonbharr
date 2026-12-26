@@ -36,6 +36,7 @@ add_library(aonbharr STATIC
   node/settings.cpp
   node/stand_down.cpp
   node/administrators.cpp
+  node/administrators_seed.cpp
   node/break_glass.cpp
   node/standing.cpp
   node/status.cpp

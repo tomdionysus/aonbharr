@@ -21,6 +21,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "dannan/admin/tokens.h"
@@ -60,6 +61,10 @@ dannan::net::Bytes encode(const TrustedIssuer& issuer);
 dannan::net::Bytes encode_withdrawal();
 dannan::admin::Token decode_token(std::span<const uint8_t> digest, std::span<const uint8_t> bytes);
 TrustedIssuer decode_issuer(std::span<const uint8_t> bytes);
+
+// The marks of the seed (node/administrators_seed.h): no records, kept for good, their keys never used again.
+inline constexpr std::string_view seed_judged_key = "seed/judged";
+inline constexpr std::string_view seed_finished_key = "seed/finished";
 
 struct Administrators {
   std::vector<dannan::admin::Token> tokens;
