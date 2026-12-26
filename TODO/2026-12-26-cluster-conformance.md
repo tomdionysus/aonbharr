@@ -75,6 +75,32 @@ existing stores the act names the path spaces' kind and rule. Tests of one node
 run the act too. `admin.tokens` and the issuers become a seed at founding and
 then a break-glass, logged WARN on each use.
 
+## Administrators
+
+The cluster's own from founding (3.8). A record for each token, in a merged
+space of their own, `aonbharr.administrators`: the key is the token's SHA3-256,
+which is of 32 random bytes and so an identity already; the value is its
+subject, name and scopes. An issuer is a record of the same space, keyed by 16
+random bytes, with the root that signs its certificate in the record, as a file
+on one node is no use to the others.
+
+A withdrawal always wins over a change made cut off: a right taken away does not
+come back. The later write wins every other difference, so a withdrawal is a key
+of its own, `withdrawn/<key>`, written once and never removed, and no rule is
+asked of Dagda for it. An identity is never given twice: to let someone in again
+is a new token (`node/administrators.h`).
+
+- The `member` event with the cause "founded" writes the founding node's
+  `admin.tokens` and issuers there, once. A node that joins writes none of its own.
+- A credential is asked of the cluster's tokens, then the issuers, then the
+  node's own setting. Only the last is a break-glass (`node/break_glass.h`):
+  WARN and a report to the cluster on each use.
+- A node that waits has only its own setting, and says nothing of its use.
+- Making and withdrawing one is an admin route (`aonbharr:admin`), which is to be
+  designed with the page for it. It takes the hash, never the token.
+
+It needs G1 (a space opened with its kind and rule) and D1 (the event).
+
 ## What goes
 
 - The refusal of a plain put that others keep racing (`names/namespace.cpp`): its last
