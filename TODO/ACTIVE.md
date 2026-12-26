@@ -43,10 +43,14 @@ In order:
      Dannan's operator route, behind its check of the node's key, with step 7;
    - `node/administrators_seed.*`, the seed of the administrators, in three steps each held before
      the next. Nothing calls it before Dannan's `member` event (step 7);
+   - `node/held_administrators.*`, which answers 503 and never 401 for a credential this node does
+     not know while its copy of the administrators is not whole. Wired with step 7;
    - the smoke test's list of fuzz targets, which two new targets had made red.
    Committed too: the dashboard's part of the one-node level, its gate green (`COMPLETED.md`).
-2. Next: `no_entry` answered 503 with the reason for the administrators, and the port's mapping
-   onto Dagda's header revision 3 (`1f0584be5`, `stands_now`). With the adapters: `add-tenant`
+2. Next: the tenant admin API over `TenantWrites`, tests first against the fake space and claims (the
+   note, "Tenants"), then its OpenAPI document and the dashboard's screens; the daemon keeps its
+   present API until the adapters exist. Then the port's mapping onto Dagda's header revision 3
+   (`1f0584be5`, `stands_now`). With the adapters: `add-tenant`
    and `set-tenant` write the new files, the admin API goes onto `TenantWrites`, and
    `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
@@ -301,6 +305,10 @@ tests written with their code were not each watched failing.
   In any other case the design names, an operator starts it. Whether the old
   state had administrators is judged once and written first, so a run cut short does not take its
   own first records for the old state's. A seeded issuer's identity is of the founding's id and its URL.
+- **A credential unknown on a copy that is not whole is 503, never 401** (2026-12-26, ours): such a node
+  has not heard of every administrator, and a 401 would send its bearer to sign in again. Whether the
+  copy is whole is read before the search, so one made whole meanwhile is not taken as searched whole.
+  One the copy does know comes in, and the reason goes to the log only.
 - Removing an administrator is final (Tom, 2026-12-26): the mark beats any later edit and is
   kept for good, and letting the person in again is a new identity. `node/administrators.*`
   does this already.
