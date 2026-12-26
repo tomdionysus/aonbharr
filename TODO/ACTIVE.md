@@ -58,8 +58,11 @@ In order:
    shape on `TenantWrites` (the note); both go in with the adapters. Then who asks again for
    claims that wait, for old names kept and for those of a tenant that has ended
    (`claims_of_the_ended`): the loader, when the claims or the cluster's reach change.
-   To settle: an old name kept is forgotten in a crash, and no other node may give it
-   up on its own view.
+   Asked of the coordinator on 2026-12-26: an old name kept is forgotten in a crash, and no
+   other node may give it up on its own view. We recommend that a claim holds the identity
+   and the merged version of the field that asked for it, so that any node may give it up by
+   a compare on that key; the other way is a command of the operator. Neither is built until
+   the answer.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
