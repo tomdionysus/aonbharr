@@ -35,6 +35,7 @@ add_executable(aonbharr_tests
   node_settings_test.cpp
   node_stand_down_test.cpp
   node_administrators_test.cpp
+  node_administrators_seed_test.cpp
   node_break_glass_test.cpp
   node_standing_test.cpp
   node_status_test.cpp

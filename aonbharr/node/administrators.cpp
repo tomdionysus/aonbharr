@@ -137,6 +137,7 @@ TrustedIssuer decode_issuer(std::span<const uint8_t> bytes) {
 Administrators administrators_of(const std::map<std::string, Bytes>& entries) {
   Administrators out;
   for (const auto& [key, value] : entries) {
+    if (key == seed_judged_key || key == seed_finished_key) continue;
     if (key.starts_with(withdrawn_prefix) || entries.contains(withdrawn_key(key))) continue;
     try {
       if (key.starts_with(token_prefix)) {
