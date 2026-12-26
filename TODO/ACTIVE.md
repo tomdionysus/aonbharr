@@ -64,11 +64,12 @@ In order:
      a member still arriving, with part of a space, answers 503 and not 404 for a
      path it does not find, by `SetState::caught_up`; a cut-off member that had
      caught up answers 404;
-   - next: tenant changes decided. First, as pure code with its tests: from the
+   - next: tenant changes decided. Written, never built (`names/tenant_claims.h`,
+     `plan_change`, `test/names_tenant_claims_test.cpp`): from the
      record held, the record wanted and the tenant's random identity, the keys that
      change together (the record by identity, the name claim, a claim for each host
      added or dropped) and what each expects (`Expect::absent` for a new claim,
-     `at_is` for what was read). Then a port of ours for the decided records, with a
+     `at_is` for what was read). Next, a port of ours for the decided records, with a
      fake, in the shapes of Dannan's `cluster/registers.h`; then
      `names/tenant_intake.cpp` onto it, with the every-member check, the witness
      and the lease removed. First-decided claims take the place of a host claimed
