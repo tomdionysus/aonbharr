@@ -25,6 +25,7 @@ add_executable(aonbharr_tests
   node_listeners_test.cpp
   node_settings_test.cpp
   node_stand_down_test.cpp
+  node_break_glass_test.cpp
   node_standing_test.cpp
   node_status_test.cpp
   node_versions_test.cpp
