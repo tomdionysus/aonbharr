@@ -118,7 +118,7 @@ void check(const Tenant& tenant) {
     if (!is_host(tenant.hosts[i])) throw BadTenant("tenant: a host name outside the grammar");
     if (i > 0 && tenant.hosts[i - 1] >= tenant.hosts[i]) throw BadTenant("tenant: hosts out of order or repeated");
   }
-  if (tenant.durability != Durability::replicated && tenant.durability != Durability::durable) throw BadTenant("tenant: an unknown durability");
+  if (!durability_of(static_cast<uint8_t>(tenant.durability))) throw BadTenant("tenant: an unknown durability");
   const CachePolicy& cache = tenant.cache;
   if (cache.inherit) throw BadTenant("tenant: a cache default that inherits");
   if (!is_index(tenant.index)) throw BadTenant("tenant: an index name that is not one segment in normal form");
@@ -133,6 +133,30 @@ void check(const Tenant& tenant) {
 }
 
 }  // namespace
+
+std::string_view durability_name(Durability level) {
+  switch (level) {
+    case Durability::replicated:
+      return "replicated";
+    case Durability::durable:
+      return "durable";
+    case Durability::persisted:
+      return "persisted";
+  }
+  return {};
+}
+
+std::optional<Durability> durability_named(std::string_view name) {
+  for (const auto level : {Durability::persisted, Durability::replicated, Durability::durable})
+    if (name == durability_name(level)) return level;
+  return std::nullopt;
+}
+
+std::optional<Durability> durability_of(uint8_t value) {
+  const auto level = static_cast<Durability>(value);
+  if (durability_name(level).empty()) return std::nullopt;
+  return level;
+}
 
 bool is_tenant_id(std::string_view id) {
   if (id.empty() || id.size() > label_max_bytes || id.front() == '-' || id.back() == '-') return false;
@@ -206,10 +230,9 @@ Tenant decode_tenant(std::span<const uint8_t> bytes) {
     // Each host takes at least its length; a count past what remains cannot be met.
     if (hosts > in.remaining() / 4) throw BadTenant("tenant: more hosts than bytes");
     for (uint16_t i = 0; i < hosts; ++i) tenant.hosts.push_back(in.string(host_max_bytes));
-    const uint8_t durability = in.u8();
-    if (durability != static_cast<uint8_t>(Durability::replicated) && durability != static_cast<uint8_t>(Durability::durable))
-      throw BadTenant("tenant: an unknown durability");
-    tenant.durability = static_cast<Durability>(durability);
+    const auto durability = durability_of(in.u8());
+    if (!durability) throw BadTenant("tenant: an unknown durability");
+    tenant.durability = *durability;
     tenant.entries_max = in.u64();
     tenant.upload_max = in.u64();
     tenant.cache = read_cache(in);

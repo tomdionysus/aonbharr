@@ -88,7 +88,7 @@ json::object described(const std::string& id, const names::Tenant& tenant) {
   return {
       {"id", id},
       {"hosts", std::move(hosts)},
-      {"durability", tenant.durability == names::Durability::replicated ? "replicated" : "durable"},
+      {"durability", std::string(names::durability_name(tenant.durability))},
       {"entries_max", tenant.entries_max},
       {"upload_max", tenant.upload_max},
       {"cache", cache_control(tenant.cache)},
@@ -149,14 +149,9 @@ std::vector<std::string> texts_of(const json::object& body, std::string_view nam
 names::Tenant tenant_of(const json::object& body, std::size_t cache_bytes) {
   names::Tenant out;
   out.hosts = texts_of(body, "hosts");
-  const auto durability = text_of(body, "durability");
-  if (durability == "replicated") {
-    out.durability = names::Durability::replicated;
-  } else if (durability == "durable") {
-    out.durability = names::Durability::durable;
-  } else {
-    throw BadBody("durability is replicated or durable");
-  }
+  const auto durability = names::durability_named(text_of(body, "durability"));
+  if (!durability) throw BadBody("durability is persisted, replicated or durable");
+  out.durability = *durability;
   out.entries_max = count_of(body, "entries_max");
   out.upload_max = count_of(body, "upload_max");
   const auto cache = text_of(body, "cache");

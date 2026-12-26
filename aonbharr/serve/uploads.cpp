@@ -43,23 +43,50 @@ using ExchangePtr = std::shared_ptr<Exchange>;
 constexpr std::string_view stopping = "the server is stopping";
 constexpr std::string_view not_stored = "the upload cannot be stored now";
 
-void answer(const Reply& reply, Status status, const json::object& body, const std::string& etag = {}) {
+// How many members hold a file, of those that are to: its set, in reach or not.
+struct Spread {
+  std::size_t held = 0;
+  std::size_t sought = 0;
+  bool is_short() const { return held < sought; }
+};
+
+Spread spread_of(const dagda::store::WriteEvidence& written) {
+  const auto in_set = std::count_if(written.replicas.begin(), written.replicas.end(), [](const auto& copy) { return copy.in_set; });
+  return {written.acknowledged(), static_cast<std::size_t>(in_set)};
+}
+
+// The stack's web standard, "Changes": a write short of its spread has succeeded, and says so in a header and
+// in the body. One that reached it says nothing of it.
+void answer(const Reply& reply, Status status, json::object body, const std::string& etag = {}, const Spread& spread = {}) {
   dannan::http::Response out;
   out.status = status;
   out.headers.set(Field::content_type, "application/json");
   if (!etag.empty()) out.headers.set(Field::etag, etag);
+  if (spread.is_short()) {
+    out.headers.set("Tir-Spread", "held=" + std::to_string(spread.held) + ", sought=" + std::to_string(spread.sought));
+    body["spread"] = json::object{{"held", spread.held}, {"sought", spread.sought}};
+  }
   out.body = boost::json::serialize(body);
   reply.respond(std::move(out));
 }
 
 // What a client is told of a file that fewer hold than its tenant asks for. It names no node.
-std::string not_confirmed(std::size_t held, std::size_t members, dagda::Durability level) {
-  return "not confirmed: members that hold the file: " + std::to_string(held) + "; its set: " + std::to_string(members) + "; asked for: `" +
+std::string not_confirmed(const Spread& spread, dagda::Durability level) {
+  return "not confirmed: members that hold the file: " + std::to_string(spread.held) + "; its set: " + std::to_string(spread.sought) + "; asked for: `" +
          dagda::store::durability_name(level) + "`; send it again";
+}
+
+// For the log: each member and what became of its copy.
+std::string copies_of(const dagda::store::WriteEvidence& written) {
+  std::string out;
+  for (const auto& copy : written.replicas) out += "; " + to_string(copy.node) + " " + dagda::store::replica_state_name(copy.state) + " " + copy.why;
+  return out;
 }
 
 dagda::Durability level_of(names::Durability asked) {
   switch (asked) {
+    case names::Durability::persisted:
+      return dagda::Durability::persisted;
     case names::Durability::replicated:
       return dagda::Durability::replicated;
     case names::Durability::durable:
@@ -425,15 +452,13 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
 
   void was_written(const UploadPtr& upload, dagda::store::WriteEvidence written) {
     // P3.3: a majority of the object's set at `replicated` and at `durable`, as a level that counts only the members it
-    // can see is met by one copy where this node sees no other.
-    const auto members =
-        static_cast<std::size_t>(std::count_if(written.replicas.begin(), written.replicas.end(), [](const auto& copy) { return copy.in_set; }));
-    if (!written.met || written.cancelled || written.acknowledged() < members / 2 + 1) {
-      std::string copies;
-      for (const auto& copy : written.replicas) copies += "; " + to_string(copy.node) + " " + dagda::store::replica_state_name(copy.state) + " " + copy.why;
-      log.warn(upload->path + ": the object is short of the copies its tenant asks for" + copies);
+    // can see is met by one copy where this node sees no other. One is all that `persisted` asks for.
+    const auto spread = spread_of(written);
+    const auto needed = upload->level == dagda::Durability::persisted ? 1 : spread.sought / 2 + 1;
+    if (!written.met || written.cancelled || spread.held < needed) {
+      log.warn(upload->path + ": the object is short of the copies its tenant asks for" + copies_of(written));
       if (written.cancelled) return give_up(upload, Status::service_unavailable, not_stored);
-      return give_up(upload, Status::service_unavailable, not_confirmed(written.acknowledged(), members, upload->level));
+      return give_up(upload, Status::service_unavailable, not_confirmed(spread, upload->level));
     }
     upload->written = std::move(written);
     if (!left(*upload)) return late(upload);
@@ -447,10 +472,13 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
   void was_committed(const UploadPtr& upload, const names::PathWrite& made) {
     using names::WriteOutcome;
     switch (made.outcome) {
-      case WriteOutcome::committed:
+      case WriteOutcome::committed: {
+        const auto spread = spread_of(upload->written);
+        if (spread.is_short()) log.warn(upload->path + ": stored, and not every member that is to hold it is known to" + copies_of(upload->written));
         upload->body.reset();
-        answer(upload->reply, made.replaced ? Status::ok : Status::created, told(*upload, made), entity_tag(upload->entry));
+        answer(upload->reply, made.replaced ? Status::ok : Status::created, told(*upload, made), entity_tag(upload->entry), spread);
         return leave();
+      }
       case WriteOutcome::full:
         return give_up(upload, Status::insufficient_storage, "the tenant holds all the paths it may");
       case WriteOutcome::unfinished:
@@ -475,9 +503,7 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
             {"length", upload.length},
             {"sha256", hex(upload.sha256)},
             {"version", version_of(made.version)},
-            {"write", json::object{{"durability", dagda::store::durability_name(upload.written.ack_level)},
-                                   {"held", upload.written.acknowledged()},
-                                   {"copies", std::move(copies)}}}};
+            {"write", json::object{{"durability", dagda::store::durability_name(upload.written.ack_level)}, {"copies", std::move(copies)}}}};
   }
 
   // --- Delete -----------------------------------------------------------------------------------

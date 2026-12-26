@@ -21,6 +21,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -53,13 +54,22 @@ bool is_tenant_id(std::string_view id);
 // (`*.example.org`), never alone.
 bool is_host(std::string_view host);
 
-// The least durability an upload is acknowledged at (spec 5.2); Aonbharr's own values. At either, a majority of the
-// file's replication set has it on disk, members that are away counted; `durable` waits for every member of the set
-// still counted as live besides, so one that has just stopped has its uploads answered 503 until it is counted gone.
+// The least durability an upload is acknowledged at (spec 5.2); Aonbharr's own values, by the stack's names. At
+// `replicated` and `durable` a majority of the file's replication set has it on disk, members that are away counted;
+// `durable` waits for every member of the set still counted as live besides, so one that has just stopped has its
+// uploads answered 503 until it is counted gone. At `persisted` one disk has it, and the loss of that disk before
+// the others have copied it loses the file: the tenant's to choose, never the default.
 enum class Durability : uint8_t {
   replicated = 1,
   durable = 2,
+  persisted = 3,
 };
+
+// Its name in the settings, the admin API and the answers.
+std::string_view durability_name(Durability level);
+// Nothing for any other name, or any other value.
+std::optional<Durability> durability_named(std::string_view name);
+std::optional<Durability> durability_of(uint8_t value);
 
 // A key of the tenant's own: the verifier is a keyed hash under the key (serve/upload_key.h), never
 // the key; the scope is one path prefix in normal form, matched at segment boundaries.

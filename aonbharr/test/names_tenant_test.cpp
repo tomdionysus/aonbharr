@@ -133,6 +133,8 @@ TEST(NamesTenant, RoundTripsEverythingItCarries) {
   least.durability = Durability::replicated;
   least.index = "";
   EXPECT_EQ(decode_tenant(encode(least)), least);
+  least.durability = Durability::persisted;
+  EXPECT_EQ(decode_tenant(encode(least)), least);
 
   Tenant most = sample();
   most.hosts = {"*.example.org", "a.example.org", "example.org", "xn--caf-dma.example"};
@@ -214,7 +216,7 @@ TEST(NamesTenant, RefusesWhatFormatThreeDoesNotDefine) {
       {"a bare wildcard", [](Raw& r) { r.hosts = {"*"}; }},
       {"a 254-byte host", [](Raw& r) { r.hosts = {std::string(254, 'a')}; }},
       {"durability 0", [](Raw& r) { r.durability = 0; }},
-      {"durability 3", [](Raw& r) { r.durability = 3; }},
+      {"durability 4", [](Raw& r) { r.durability = 4; }},
       {"a cache default that inherits", [](Raw& r) { r.flags = 0x01, r.max_age = 0; }},
       {"an unknown cache flag", [](Raw& r) { r.flags = 0x30; }},
       {"a max-age without its flag", [](Raw& r) { r.flags = 0x00; }},
@@ -399,7 +401,7 @@ TEST(NamesTenant, WritesNothingItCouldNotRead) {
       {"hosts out of order", [](Tenant& t) { t.hosts = {"b.org", "a.org"}; }},
       {"a host twice", [](Tenant& t) { t.hosts = {"a.org", "a.org"}; }},
       {"a bad host", [](Tenant& t) { t.hosts = {"a..org"}; }},
-      {"durability 3", [](Tenant& t) { t.durability = static_cast<Durability>(3); }},
+      {"durability 4", [](Tenant& t) { t.durability = static_cast<Durability>(4); }},
       {"a cache default that inherits", [](Tenant& t) { t.cache = {.inherit = true}; }},
       {"a cache policy that inherits and sets", [](Tenant& t) { t.cache = {.inherit = true, .no_store = true}; }},
       {"an index of two segments", [](Tenant& t) { t.index = "a/b"; }},

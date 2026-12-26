@@ -890,6 +890,32 @@ TEST(ServeAdminApi, ATenantIsAddedAndAnsweredWithItsTag) {
   EXPECT_EQ(tag.front(), '"');
 }
 
+// openapi.json, `durability`; "Lists": a field whose values the document lists is sorted in the order listed.
+TEST(ServeAdminApi, EveryLevelTheDocumentListsIsTakenAnsweredAndSortedAsListed) {
+  const auto schemas = admin_document().at("components").at("schemas").as_object();
+  std::vector<std::string> levels;
+  for (const auto& level : schemas.at("Tenant").at("properties").at("durability").at("enum").as_array()) levels.emplace_back(level.as_string());
+  ASSERT_EQ(levels, (std::vector<std::string>{"persisted", "replicated", "durable"}));
+  for (const auto& level : levels) {
+    SCOPED_TRACE(level);
+    Administering serving;
+    const auto got = serving.send("POST", "/api/v1/tenants", settings_body("fresh", level));
+    ASSERT_EQ(got.result_int(), 201u) << got.body();
+    EXPECT_EQ(text_at(object_of(got), "durability"), level);
+    ASSERT_EQ(serving.intake.asked.size(), 1u);
+    EXPECT_EQ(serving.intake.asked.front().record.durability, durability_named(level));
+  }
+
+  // By id they stand in another order than by level.
+  Administering serving(keyed({{"a", 1}, {"b", 1}, {"c", 1}}, [](Tenant& tenant) {
+    const auto& host = tenant.hosts.front();
+    tenant.durability = host == "a.org" ? Durability::durable : host == "b.org" ? Durability::persisted : Durability::replicated;
+  }));
+  EXPECT_EQ(every_tenant(serving, "sort=durability&limit=1", 1), (std::vector<std::string>{"b", "c", "a"}));
+  EXPECT_EQ(every_tenant(serving, "sort=-durability&limit=1", 1), (std::vector<std::string>{"a", "c", "b"}));
+  EXPECT_EQ(every_tenant(serving, "filter[durability]=persisted", 100), (std::vector<std::string>{"b"}));
+}
+
 TEST(ServeAdminApi, AChangeIsOfTheRecordIfMatchNamesAndAnsweredWithItsTag) {
   Administering serving;
   ASSERT_SERVES(serving, "acme");
