@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 
 #include <boost/asio/io_context.hpp>
+#include <boost/asio/post.hpp>
 #include <chrono>
 #include <filesystem>
 #include <functional>
@@ -91,7 +92,8 @@ class Issuer {
   }
   ~Issuer() {
     bool stopped = false;
-    _server->stop([&stopped] { stopped = true; });
+    // On the io context: from outside, the listener waits for its acceptor's close, which nothing else runs.
+    boost::asio::post(_io, [this, &stopped] { _server->stop([&stopped] { stopped = true; }); });
     EXPECT_TRUE(_until([&stopped] { return stopped; })) << "the issuer never stopped";
   }
 
@@ -156,7 +158,7 @@ TEST(NodeIssuers, AnIssuerWhoseCertificateHasAnotherRootGivesNoKeys) {
   const auto status = issuer.read_keys(other.chain);
   EXPECT_EQ(status.state, KeysState::waiting);
   EXPECT_EQ(status.keys, 0u);
-  EXPECT_NE(status.last_error, "");
+  EXPECT_NE(status.last_error.find("the server's certificate: "), std::string::npos) << status.last_error;
 }
 
 }  // namespace
