@@ -52,8 +52,20 @@ void answer(const Reply& reply, Status status, const json::object& body, const s
   reply.respond(std::move(out));
 }
 
+// What a client is told of a file that fewer hold than its tenant asks for. It names no node.
+std::string not_confirmed(std::size_t held, std::size_t members, dagda::Durability level) {
+  return "not confirmed: members that hold the file: " + std::to_string(held) + "; its set: " + std::to_string(members) + "; asked for: `" +
+         dagda::store::durability_name(level) + "`; send it again";
+}
+
 dagda::Durability level_of(names::Durability asked) {
-  return asked == names::Durability::replicated ? dagda::Durability::replicated : dagda::Durability::durable;
+  switch (asked) {
+    case names::Durability::replicated:
+      return dagda::Durability::replicated;
+    case names::Durability::durable:
+      return dagda::Durability::durable;
+  }
+  throw std::logic_error("an unknown durability");  // the record's reader refuses it
 }
 
 // RFC 9112 7: the coding's name in any case, with the list's whitespace around it.
@@ -412,15 +424,16 @@ struct Uploads::Core : std::enable_shared_from_this<Core> {
   }
 
   void was_written(const UploadPtr& upload, dagda::store::WriteEvidence written) {
-    // P3.3: a majority of the object's set, whatever the level: one that counts only the members it can see is met by
-    // one copy where this node sees no other.
+    // P3.3: a majority of the object's set at `replicated` and at `durable`, as a level that counts only the members it
+    // can see is met by one copy where this node sees no other.
     const auto members =
         static_cast<std::size_t>(std::count_if(written.replicas.begin(), written.replicas.end(), [](const auto& copy) { return copy.in_set; }));
     if (!written.met || written.cancelled || written.acknowledged() < members / 2 + 1) {
       std::string copies;
       for (const auto& copy : written.replicas) copies += "; " + to_string(copy.node) + " " + dagda::store::replica_state_name(copy.state) + " " + copy.why;
       log.warn(upload->path + ": the object is short of the copies its tenant asks for" + copies);
-      return give_up(upload, Status::service_unavailable, not_stored);
+      if (written.cancelled) return give_up(upload, Status::service_unavailable, not_stored);
+      return give_up(upload, Status::service_unavailable, not_confirmed(written.acknowledged(), members, upload->level));
     }
     upload->written = std::move(written);
     if (!left(*upload)) return late(upload);
