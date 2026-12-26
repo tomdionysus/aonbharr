@@ -70,8 +70,9 @@ In order:
      asks for it (4g, 3.7): `claims_others_want` works out who asks.
      To write, red first: the admin API,
      the operator's files (`names/tenant_intake.cpp` loses the every-member check,
-     the witness and the lease) and `names/route.h`, which serves a host by its
-     claim;
+     the witness and the lease). `HostTable::of_claims` with `hosts_served` serves a
+     host by its claim, written with a case, not built; the loader still builds the
+     old table until G5;
    - "waiting, not founded" on the operations listener: `node/standing.h` judges
      the node's states as the check `aonbharr.cluster`, with its tests, never
      built. Dannan's `Cluster::states` and its events feed it at step 7 (the
@@ -283,6 +284,9 @@ built now and the several-keys rule waits for its model.
   tenant, which a record decided whole cannot. It replaces `keep_both` for tenant
   records, below, and the record decided with its claims in one change. Its cost: a
   change of several fields can be seen part way for a moment.
+- **A renamed tenant keeps its old name until the new one is confirmed**, unless
+  another tenant asks for it (2026-12-26, the design's 3.7). Why: a rename that
+  loses would leave it with no name, and two that swap would wait on each other.
 - **What a tenant was made as is one value, and each change a key over it**
   (2026-12-26). Why: merged keys arrive one by one, so a tenant made as many keys
   could be served before its security headers were there. An upload key is known by
