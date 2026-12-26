@@ -74,14 +74,12 @@ In order:
    - on the same branch, as they change with the swap and not before it: the document
      (`aonbharr/admin/openapi.json`), the dashboard's client (`app/api.ts`) and its stand-in
      (`standin/standin.ts`: options `spread`, `waiting`, `unreadable`, and `acme_id`) are written.
-     To write: `app/screens.tsx` (name and claims in the list and on the tenant, `Tenant <name>`
-     as the title, a tenant that cannot be read whole, an end that asks first by `useConfirm`,
-     `aonbharr.not_held` said beside Save, and a form with the name in place of the id), then
-     `screens.test.tsx` and `standin.test.ts` (`oneOf` in its validator, ids by `acme_id`,
-     `If-Held`, a tag in `If-Match` refused, `DELETE`, short spread, claims, unreadable), and
-     `ServeTenantApi` cases that check the daemon's answers against the document. `ServeAdminApi`
-     checks the document against the present routes, so it is red there until the swap. Nothing of
-     it has been run;
+     So are the screens (name and claims, an end that asks first, a tenant that cannot be read
+     whole, `aonbharr.not_held` said beside Save) and both test files. Their run is queued, one
+     core on any machine (`build/scratch/run_dash_ifheld.sh`): one set of deliberate breaks for
+     the red, then as written. To write: `ServeTenantApi` cases that check the daemon's answers
+     against the document. `ServeAdminApi` checks the document against the present routes, so it
+     is red there until the swap;
    - `If-Held` and the spread's words are in the library's `feature/one-look` and in no tag: 0.1.7,
      which `dashboard/package.json` names, sends only `If-Match`. The dashboard's branch is tried
      with that library in a private copy, and its pin moves to 0.1.8 once tagged;
@@ -89,6 +87,8 @@ In order:
    With the adapters: `add-tenant` and `set-tenant` write the new files, the admin API goes onto
    `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
    Settled for the API while reading (the note, "Tenants", holds the rest):
+   - a POST takes no `Change-Id`: the web standard asks it of high-rate user data only, and an add
+     sent twice is refused by its name, 409;
    - `claims` is `{"name": <state>, "hosts": {<host>: <state>}}`; a tenant's list has `name` as a
      field to sort, filter and search on, by a shape of its own (`named_tenant_list()`);
    - a tenant with an entry that cannot be read, or still arriving, is not left out: the list and
