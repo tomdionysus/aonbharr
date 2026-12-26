@@ -2,6 +2,24 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-26: the first pieces of the cluster design, seen red and green
+
+On neptune, one core, named cases once, on the trial's private prefix.
+
+- `feature/admin-kit` (`d69d5ba`): the test servers stopped at once, and an issuer whose
+  certificate has another root. `ServeDrain` 4 of 4 and `NodeIssuers` 6 of 6; all
+  five cases that had passed on the old code have been red against a deliberate break.
+- `feature/cluster-model`: `4410f2a` the port for object reads and the 500, `53173bf` the
+  standing, `b898281` the break-glass, `10daba0` the administrators, `8153cbc` tenants as
+  merged fields with decided claims. Only the first is used by the daemon.
+- Breaks: two answers of the object reads swapped, 2 of 23 red, the two new cases; the
+  claims' two breaks, 6 and 4 of 10 red, all ten between them; the tenant writer's two,
+  6 and 6 of 9, all nine between them.
+- As written: 229 passed, 1 failed, an intake case (`ACTIVE.md`, "Resume here").
+
+The tree was built whole and committed in pieces; no commit was built by itself. The
+whole suite was not run.
+
 ## 2026-12-26: a plain PUT never loses to others' writes
 
 On `feature/cluster-model` (`1ec87ec`, `22c7330`), neptune, one core, named cases once.
@@ -15,25 +33,10 @@ since moved to an undefined one, and one that waits for Dagda (`ACTIVE.md`).
 Where the work stands is `ACTIVE.md`, "Resume here". Done today, on neptune with one
 core, named cases only:
 
-- `feature/admin-kit`: all five cases that passed on the old code have gone red
-  against a deliberate break, four by the first two breaks and the fifth by the root's
-  alone. Mended, the drain and issuers cases were 9 of 10, the one red being my
-  assertion's wording, since corrected and not yet run again. The three `ServeDrain`
-  cases that waited 5 to 10 s take under 0.6 s. Not committed until that case is green.
-- `feature/cluster-model`: two red tests committed. Written and not yet built: the
-  plain PUT, the 503's words, `persisted`, the port for object reads, the node's
-  standing, the administrators and the break-glass, and tenants as merged fields with
-  decided claims. The way not taken for tenants is in the ignored
-  `build/scratch/way-b/`.
+- `feature/admin-kit`: the test debt, and `feature/cluster-model`: the first pieces, both in
+  the entry above. The way not taken for tenants is in the ignored `build/scratch/way-b/`.
 
-Draft 4g of the design read (changes 52 to 88) and answered, no objection. Written from
-it, not built: a renamed tenant keeps its old name until the new one is confirmed. The
-claims joined the queued run, with two builds that break them.
-
-Also written and not built, in the same run: the host table by decided claims, two
-tenants that swap names, and `names/tenant_writes.*` with nine cases and two breaking
-builds. Written after that run's snapshot, so for the next: an upload's short spread
-said in `Tir-Spread` and the body, and the admin API's case for every durability level.
+Draft 4g of the design read (changes 52 to 88) and answered, no objection.
 
 The whole suite was not run.
 
