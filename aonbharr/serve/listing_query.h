@@ -130,4 +130,7 @@ bool keeps(const ListingQuery& asked, const ListShape& shape, const dannan::json
 // keeps() for the paths' listing.
 bool keeps(const ListingQuery& asked, const dannan::json::object& item);
 
+// The page of a list held whole: those of `items` the query keeps, in its order, past its cursor.
+dannan::json::object whole_page(const ListingQuery& query, const ListShape& shape, std::vector<dannan::json::object> items);
+
 }  // namespace aonbharr::serve

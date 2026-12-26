@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -404,5 +405,20 @@ bool keeps(const ListingQuery& asked, const ListShape& shape, const json::object
 }
 
 bool keeps(const ListingQuery& asked, const json::object& item) { return keeps(asked, path_list(), item); }
+
+dannan::json::object whole_page(const ListingQuery& query, const ListShape& shape, std::vector<dannan::json::object> items) {
+  std::erase_if(items, [&](const auto& item) { return !keeps(query, shape, item) || !past_cursor(query, shape, item); });
+  const bool more = items.size() > query.limit;
+  const auto shown = more ? query.limit : items.size();
+  std::partial_sort(items.begin(), items.begin() + static_cast<std::ptrdiff_t>(shown), items.end(),
+                    [&](const auto& a, const auto& b) { return comes_before(query, shape, a, b); });
+  items.resize(shown);
+  dannan::json::object out;
+  out["next"] = more ? dannan::json::value(list_cursor(query, shape, items.back())) : dannan::json::value(nullptr);
+  dannan::json::array page;
+  for (auto& item : items) page.emplace_back(std::move(item));
+  out["items"] = std::move(page);
+  return out;
+}
 
 }  // namespace aonbharr::serve
