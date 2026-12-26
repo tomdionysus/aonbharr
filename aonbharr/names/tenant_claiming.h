@@ -71,6 +71,16 @@ struct ClaimsSettled {
   std::vector<std::string> why;   // for a log, one for each
 };
 
+// The tenants this node holds and where the claims of each stand, as read and nothing asked for.
+struct TenantsStanding {
+  bool answered = false;  // else the tenants could not be read: `why`
+  TenantsHeld here;
+  // Of each tenant here, by key, each it wants, as ClaimsSettled::states says them. All wait when the claims
+  // could not be read.
+  std::map<TenantIdentity, std::map<std::string, ClaimState>> states;
+  std::vector<std::string> why;  // for a log, one for each thing not read
+};
+
 struct TenantClaimingOptions {
   std::chrono::milliseconds deadline{10000};  // of each call on the space and the keys
   std::size_t at_once = 8;                    // claims in hand for one settling; at least 1
@@ -86,6 +96,8 @@ class TenantClaiming {
   void settle(const TenantIdentity& identity, boost::asio::any_io_executor executor, std::function<void(ClaimsSettled)> done);
   // Those of every tenant; `states` and `kept` stay empty.
   void settle_all(boost::asio::any_io_executor executor, std::function<void(ClaimsSettled)> done);
+  // Decides nothing. `only`: the claims of that tenant alone; none: of all.
+  void look(std::optional<TenantIdentity> only, boost::asio::any_io_executor executor, std::function<void(TenantsStanding)> done);
 
  private:
   TenantSpace& _space;

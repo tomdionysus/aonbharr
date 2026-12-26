@@ -13,6 +13,7 @@
 
 #include <boost/asio/io_context.hpp>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -63,6 +64,16 @@ struct Claiming {
   }
   ClaimsSettled settle_all() {
     return only([&](auto done) { claiming.settle_all(io.get_executor(), std::move(done)); });
+  }
+
+  TenantsStanding look(std::optional<TenantIdentity> identity = std::nullopt) {
+    std::vector<TenantsStanding> answers;
+    claiming.look(identity, io.get_executor(), [&](TenantsStanding standing) { answers.push_back(std::move(standing)); });
+    EXPECT_TRUE(answers.empty()) << "answered inline";
+    io.restart();
+    io.run();
+    EXPECT_EQ(answers.size(), 1U);
+    return answers.empty() ? TenantsStanding{} : answers.front();
   }
 
   boost::asio::io_context io;
@@ -129,6 +140,58 @@ TEST(NamesTenantClaiming, AnAnswerThatWasLostIsWaitingAndAskingAgainTells) {
   EXPECT_EQ(again.states, (States{{"name/acme", ClaimState::confirmed}}));
   EXPECT_TRUE(again.kept.empty());
   EXPECT_FALSE(again.again);
+}
+
+TEST(NamesTenantClaiming, ALookSaysWhereEachClaimStandsAndDecidesNothing) {
+  Claiming here;
+  here.write(own, acme({"example.org", "shared.org"}));
+  here.write(other, acme({}, "bolt"));
+  here.keys.hold("host/example.org", own);
+  here.keys.hold("host/shared.org", other);
+  here.keys.hold("name/bolt", other);
+  const auto stood = here.look();
+  EXPECT_TRUE(stood.answered);
+  EXPECT_EQ(stood.here.tenants.size(), 2U);
+  EXPECT_EQ(stood.states.at(own),
+            (States{{"host/example.org", ClaimState::confirmed}, {"host/shared.org", ClaimState::taken_by_another}, {"name/acme", ClaimState::waiting}}));
+  EXPECT_EQ(stood.states.at(other), (States{{"name/bolt", ClaimState::confirmed}}));
+  EXPECT_TRUE(here.keys.asked.empty());
+  EXPECT_TRUE(here.space.writes.empty());
+
+  const auto one = here.look(own);
+  EXPECT_EQ(one.here.tenants.size(), 2U);
+  EXPECT_EQ(one.states, (std::map<TenantIdentity, States>{{own, stood.states.at(own)}}));
+}
+
+// A look and a settling say the same of one claim: it is had only by the entry that asks for it now.
+TEST(NamesTenantClaiming, ALookCallsAHostTakenBackWaitingUntilItIsClaimedAgain) {
+  Claiming here;
+  here.write(own, acme({"example.org"}));
+  here.settle();
+  here.write(own, acme({}));
+  here.write(own, acme({"example.org"}));
+  EXPECT_EQ(here.look().states.at(own).at("host/example.org"), ClaimState::waiting);
+  EXPECT_EQ(here.settle().states.at("host/example.org"), ClaimState::confirmed);
+  EXPECT_EQ(here.look().states.at(own).at("host/example.org"), ClaimState::confirmed);
+}
+
+TEST(NamesTenantClaiming, ALookThatCannotReadTheClaimsSaysTheyWaitAndOneWithoutTheTenantsSaysNothing) {
+  Claiming here;
+  here.write(own, acme({"example.org"}));
+  here.settle();
+  here.keys.unreadable = true;
+  const auto unclaimed = here.look();
+  EXPECT_TRUE(unclaimed.answered);
+  EXPECT_EQ(unclaimed.states.at(own), (States{{"host/example.org", ClaimState::waiting}, {"name/acme", ClaimState::waiting}}));
+  EXPECT_EQ(unclaimed.why.size(), 1U);
+
+  here.keys.unreadable = false;
+  here.space.unreadable = true;
+  const auto nothing = here.look();
+  EXPECT_FALSE(nothing.answered);
+  EXPECT_TRUE(nothing.here.tenants.empty());
+  EXPECT_TRUE(nothing.states.empty());
+  EXPECT_FALSE(nothing.why.empty());
 }
 
 TEST(NamesTenantClaiming, AClaimIsGivenUpOnlyWhereTheChangeThatDroppedItIsHere) {
