@@ -60,11 +60,13 @@ In order:
    shape on `TenantWrites` (the note); both go in with the adapters. Then who asks again for
    claims that wait, for old names kept and for those of a tenant that has ended
    (`claims_of_the_ended`): the loader, when the claims or the cluster's reach change.
-   In hand beside it: any node finishes a rename (Decisions, "Claims on names given up"),
-   as a pure rule in new files, `names/claim_record.*` with its test and a fuzz target: a
-   claim's encoding, and what is due of the claims read (to take, to write again, to give
-   up). Then `ClaimKeys` carries the record and compares on it, lists every decided claim,
-   and the keeper that asks again is built on the rule.
+   In hand beside it, in `build/model-tree` on `feature/cluster-model`: four commits made
+   here and not pushed until their runs are green (tenant writes; the one-node level with
+   the short spread; the operator's files; the rule for claims, `names/claim_record.*`).
+   Over them, not committed: `TenantClaiming` works out what is due from the entries and the
+   claims it reads (`names/tenant_space.h`, `ClaimKeys::decide`, `settle`, `settle_all`), so
+   no caller says what was dropped. Its tests are being moved onto it. Then the keeper that
+   calls `settle_all` when the tenants, the claims or the cluster's reach change.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
@@ -294,7 +296,13 @@ tests written with their code were not each watched failing.
   a tenant needs no version, as its mark is never removed.
 - A claim is confirmed only while it names the entry that asks now, at the version that
   stands; else it is written again. `Covering` does not tell "it stands" from "written
-  since", so this is asked of Dagda through the coordinator; until then only our fake says it.
+  since"; Dagda has accepted a flag for it, `CoveringRead::stands_now`, in its header's
+  revision 3. A host compares by the flag, never by a version's bytes.
+- The entries are read after the look at the versions, never before: older entries would show
+  a name taken back as one given up.
+- Removing an administrator is final (Tom, 2026-12-26): the mark beats any later edit and is
+  kept for good, and letting the person in again is a new identity. `node/administrators.*`
+  does this already.
 
 ### The operator's files over merged tenants (2026-12-26)
 
