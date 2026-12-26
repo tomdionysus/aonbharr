@@ -2,6 +2,54 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-26: a plain PUT never loses to others' writes
+
+On `feature/cluster-model` (`1ec87ec`, `22c7330`), neptune, one core, named cases once.
+Red: 170 passed and 4 failed, `NamesNamespace.APlainPutIsMadeHoweverOftenOthersWriteItsPath`
+and three `ServeUploads` cases on the words of the 503. On the code: those four pass; 171
+passed and 4 failed, all of the one-node level: three older refusal cases that used its value,
+since moved to an undefined one, and one that waits for Dagda (`ACTIVE.md`).
+
+## 2026-12-26: handoff, conforming to the cluster design
+
+Where the work stands is `ACTIVE.md`, "Resume here". Done today, on neptune with one
+core, named cases only:
+
+- `feature/admin-kit`: all five cases that passed on the old code have gone red
+  against a deliberate break, four by the first two breaks and the fifth by the root's
+  alone. Mended, the drain and issuers cases were 9 of 10, the one red being my
+  assertion's wording, since corrected and not yet run again. The three `ServeDrain`
+  cases that waited 5 to 10 s take under 0.6 s. Not committed until that case is green.
+- `feature/cluster-model`: two red tests committed. Written and not yet built: the
+  plain PUT, the 503's words, `persisted`, the port for object reads, the node's
+  standing, the administrators and the break-glass, and tenants as merged fields with
+  decided claims. The way not taken for tenants is in the ignored
+  `build/scratch/way-b/`.
+
+Draft 4g of the design read (changes 52 to 88) and answered, no objection. Written from
+it, not built: a renamed tenant keeps its old name until the new one is confirmed. The
+claims joined the queued run, with two builds that break them.
+
+Also written and not built, in the same run: the host table by decided claims, two
+tenants that swap names, and `names/tenant_writes.*` with nine cases and two breaking
+builds. Written after that run's snapshot, so for the next: an upload's short spread
+said in `Tir-Spread` and the body, and the admin API's case for every durability level.
+
+The whole suite was not run.
+
+## 2026-12-26: the console trial ended
+
+Three members on three build machines served the Tir Admin console from
+2026-12-25 21:32Z to 2026-12-26 15:10Z, on an untagged private prefix, and were
+stopped on Tom's word. All three were up, live and ready when they were stopped
+and stopped cleanly. The only warnings logged were four expected kinds: the two
+relaxations for plain HTTP on loopback, and the store's bridge key
+twice. One finding, below us: in a cluster nobody has founded, Dannan logs the
+unread roster and the unread served register at INFO, one line each a second,
+for ever: 126,000 lines and 32 MB a member in 17.6 hours. The members' files, keys and
+claims are gone from the machines; the logs are in the ignored
+`build/live/trial-logs/`.
+
 ## 2026-12-25: Lugh's tokens at the admin API
 
 On `feature/admin-kit`, for the console trial, on Dannan `c5f15a453`, Dagda
