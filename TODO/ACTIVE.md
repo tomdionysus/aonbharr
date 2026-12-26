@@ -27,9 +27,10 @@ In order:
    (`names/tenant_fields.*`, `tenant_claims.*`, `tenant_claiming.*`,
    `HostTable::of_claims`).
 
-   Written, not committed, in the run now queued for one core of neptune
-   (`build/scratch/trial/next2_run.rb`, claim `model`; it runs one build broken in
-   four suites, then the code as written, and gives the claim back):
+   Written, not committed. Its first run built nothing to test: the admin API's new case did
+   not compile (`names::` where the file already uses the namespace), which is mended. It runs
+   again on neptune after item 2's run and on its objects (`build/scratch/trial/next4_run.rb`,
+   claim `model`): one build broken in four suites, then the code as written:
    - `names/tenant_writes.*`, which makes, changes and ends a tenant on what this node
      holds and at once, behind the port `TenantSpace`. Its nine cases were red and green
      before `Outcome::changed` became `not_held`, which this run builds;
@@ -44,12 +45,13 @@ In order:
    push.
 2. In hand: the operator's files over `TenantWrites`, in new files beside the old, bound to
    nothing until the adapters come, when `names/tenant_intake.*`, `tenant_witness.*` and
-   `TenantChange::base` go. Written, not committed, and neither compiled nor run:
+   `TenantChange::base` go. Written, not committed, and in the run on
+   neptune since 17:55Z (`build/scratch/trial/next3_run.rb`, output `next3.out` beside it):
    `names/tenant_order.*` with its fuzz target, `names/tenant_files.*`, `held_fields()` in
    `tenant_change.*`, the identity given to `TenantWrites::add`, and the tests
    `names_tenant_order_test.cpp`, `names_tenant_files_test.cpp` and one more in
    `names_tenant_writes_test.cpp`. How is under Decisions, "The operator's files over
-   merged tenants". Next: one core for a build with these broken, then as written
+   merged tenants". The run builds with these broken, then as written
    (`NamesTenantOrder.*:NamesTenantFiles.*:NamesTenantWrites.*:NamesTenantChange.*:IocCheck.*:FuzzSmoke.*`):
    the look at what the fields held before; the answer for an add whose identity has ended;
    the removal only of what was read; the claims asked for again. Commit `tenant_writes.*`
