@@ -37,7 +37,7 @@ NamedTenant acme(std::vector<std::string> hosts, std::string name = "acme") {
 }
 
 struct Writing {
-  Writing() : claiming(keys), writes(space, claiming, io.get_executor()) {}
+  Writing() : claiming(space, keys), writes(space, claiming, io.get_executor()) {}
 
   auto into(std::vector<TenantSaved>& answers) {
     return [&answers](TenantSaved saved) { answers.push_back(std::move(saved)); };
@@ -155,11 +155,9 @@ TEST(NamesTenantWrites, TwoTenantsSwapNames) {
   EXPECT_EQ(renamed.claims.kept, (std::vector<std::string>{"name/acme"})) << "nobody asks for it yet";
   EXPECT_EQ(here.change(second, to(acme({}, "acme"))).claims.states.at("name/acme"), ClaimState::taken_by_another);
 
-  // The first tenant's next round lets the name go that is now asked for. The change that dropped it said so.
-  const auto held = tenants_of(here.space.entries).tenants;
+  // The first tenant's next round lets the name go that is now asked for.
   std::vector<ClaimsSettled> settled;
-  here.claiming.settle(first, held.at(first), renamed.claims.kept, claims_others_want(first, held), here.io.get_executor(),
-                       [&](ClaimsSettled one) { settled.push_back(std::move(one)); });
+  here.claiming.settle(first, here.io.get_executor(), [&](ClaimsSettled one) { settled.push_back(std::move(one)); });
   here.run();
   ASSERT_EQ(settled.size(), 1U);
   EXPECT_TRUE(settled[0].kept.empty());

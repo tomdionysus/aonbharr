@@ -44,24 +44,6 @@ ClaimsStanding claims_of(const TenantIdentity& identity, const std::optional<Nam
   return out;
 }
 
-std::set<std::string> claims_others_want(const TenantIdentity& identity, const std::map<TenantIdentity, NamedTenant>& tenants) {
-  std::set<std::string> out;
-  for (const auto& [other, tenant] : tenants) {
-    if (other == identity) continue;
-    out.insert(name_key(tenant.name));
-    for (const auto& host : tenant.record.hosts) out.insert(host_key(host));
-  }
-  return out;
-}
-
-std::map<TenantIdentity, std::vector<std::string>> claims_of_the_ended(const std::set<TenantIdentity>& ended,
-                                                                       const std::map<std::string, TenantIdentity>& decided) {
-  std::map<TenantIdentity, std::vector<std::string>> out;
-  for (const auto& [key, holder] : decided)
-    if (ended.contains(holder)) out[holder].push_back(key);
-  return out;
-}
-
 std::map<std::string, std::string> hosts_served(const std::map<TenantIdentity, NamedTenant>& tenants, const std::map<std::string, TenantIdentity>& decided) {
   std::map<std::string, std::string> out;
   for (const auto& [identity, tenant] : tenants)

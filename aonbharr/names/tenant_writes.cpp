@@ -37,9 +37,6 @@ struct Caller {
   }
 };
 
-// Every claim a tenant wants.
-std::vector<std::string> claims_wanted(const TenantIdentity& identity, const NamedTenant& tenant) { return claims_of(identity, tenant, {}).to_take; }
-
 }  // namespace
 
 // Everything but the constants is used on `strand`.
@@ -89,23 +86,19 @@ struct TenantWrites::Core : std::enable_shared_from_this<Core> {
     return std::nullopt;
   }
 
-  // `was` is the tenant before, none for a new one.
-  void write(std::string hand, Caller caller, const TenantIdentity& identity, const std::optional<NamedTenant>& was, TenantEntries entries,
-             TenantEntries differing) {
-    auto dropped = was ? claims_wanted(identity, *was) : std::vector<std::string>();
-    if (differing.empty()) return settle(hand, std::move(caller), identity, std::move(dropped), entries, EntriesWritten{true});
+  void write(std::string hand, Caller caller, const TenantIdentity& identity, TenantEntries entries, TenantEntries differing) {
+    if (differing.empty()) return settle(hand, std::move(caller), identity, entries, EntriesWritten{true});
     for (const auto& [key, value] : differing) entries.insert_or_assign(key, value);
     space.write(std::move(differing), options.deadline, strand,
-                [self = shared_from_this(), hand = std::move(hand), caller = std::move(caller), identity, dropped = std::move(dropped),
+                [self = shared_from_this(), hand = std::move(hand), caller = std::move(caller), identity,
                  entries = std::move(entries)](EntriesWritten written) mutable {
                   if (!written.written) return self->refuse(hand, caller, Outcome::unknown, "the write is not known to be made: " + written.why);
-                  self->settle(hand, std::move(caller), identity, std::move(dropped), entries, written);
+                  self->settle(hand, std::move(caller), identity, entries, written);
                 });
   }
 
   // The write is made, so the tenant is free for the next; the caller waits for its claims.
-  void settle(const std::string& hand, Caller caller, const TenantIdentity& identity, std::vector<std::string> dropped, const TenantEntries& entries,
-              const EntriesWritten& written) {
+  void settle(const std::string& hand, Caller caller, const TenantIdentity& identity, const TenantEntries& entries, const EntriesWritten& written) {
     in_hand.erase(hand);
     auto here = tenants_of(entries);
     TenantSaved saved;
@@ -113,10 +106,8 @@ struct TenantWrites::Core : std::enable_shared_from_this<Core> {
     saved.identity = identity;
     saved.held = written.held;
     saved.sought = written.sought;
-    const auto asked_for = claims_others_want(identity, here.tenants);
     if (const auto now = here.tenants.find(identity); now != here.tenants.end()) saved.tenant = std::move(now->second);
-    const auto wanted = saved.tenant;
-    claiming.settle(identity, wanted, dropped, asked_for, strand, [caller = std::move(caller), saved = std::move(saved)](ClaimsSettled claims) mutable {
+    claiming.settle(identity, strand, [caller = std::move(caller), saved = std::move(saved)](ClaimsSettled claims) mutable {
       saved.claims = std::move(claims);
       caller.tell(std::move(saved));
     });
@@ -134,7 +125,7 @@ void TenantWrites::add(const TenantIdentity& identity, NamedTenant wanted, boost
                  if (here.ended.contains(identity)) return core.refuse(hand, caller, Outcome::absent, "the tenant has ended");
                  if (here.tenants.contains(identity) || here.unreadable.contains(identity) || here.arriving.contains(identity)) {
                    const auto was = core.held(hand, caller, identity, entries);
-                   if (was) core.write(hand, std::move(caller), identity, was, std::move(entries), {});
+                   if (was) core.write(hand, std::move(caller), identity, std::move(entries), {});
                    return;
                  }
                  const auto same = std::find_if(here.tenants.begin(), here.tenants.end(), [&](const auto& one) { return one.second.name == wanted.name; });
@@ -148,7 +139,7 @@ void TenantWrites::add(const TenantIdentity& identity, NamedTenant wanted, boost
                    return caller.tell(std::move(saved));
                  }
                  auto made = make_tenant(identity, wanted);
-                 core.write(hand, std::move(caller), identity, std::nullopt, std::move(entries), std::move(made));
+                 core.write(hand, std::move(caller), identity, std::move(entries), std::move(made));
                });
 }
 
@@ -160,7 +151,7 @@ void TenantWrites::change(const TenantIdentity& identity, Change change, boost::
                  const auto wanted = change(*was);
                  if (!wanted) return core.refuse(hand, caller, Outcome::not_held, "the tenant is not the one read");
                  auto differing = change_tenant(identity, entries, *wanted);
-                 core.write(hand, std::move(caller), identity, was, std::move(entries), std::move(differing));
+                 core.write(hand, std::move(caller), identity, std::move(entries), std::move(differing));
                });
 }
 
@@ -168,12 +159,9 @@ void TenantWrites::end(const TenantIdentity& identity, boost::asio::any_io_execu
   _core->begin(identity_text(identity), Caller{std::move(executor), std::move(done)},
                [identity](Core& core, const std::string& hand, Caller& caller, TenantEntries entries) {
                  const auto here = tenants_of(entries);
-                 std::optional<NamedTenant> was;
-                 if (const auto found = here.tenants.find(identity); found != here.tenants.end())
-                   was = found->second;
-                 else if (!here.unreadable.contains(identity) && !here.arriving.contains(identity))
+                 if (!here.tenants.contains(identity) && !here.unreadable.contains(identity) && !here.arriving.contains(identity))
                    return core.refuse(hand, caller, Outcome::absent, "there is no such tenant");
-                 core.write(hand, std::move(caller), identity, was, std::move(entries), end_tenant(identity));
+                 core.write(hand, std::move(caller), identity, std::move(entries), end_tenant(identity));
                });
 }
 

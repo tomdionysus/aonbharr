@@ -7,19 +7,22 @@
 
 #pragma once
 
-// Asks for the names a tenant wants and gives up those a change dropped (names/tenant_claims.h). Each
-// claim is a decided key by itself, so one that is lost or cannot be decided holds up none of the others,
+// Asks for the names tenants want and gives up those they no longer do (names/claim_record.h has the rule).
+// Each claim is a decided key by itself, so one that is lost or cannot be decided holds up none of the others,
 // and the tenant's change, already made, is never refused for it: a claim nobody could decide is waiting.
 //
-// ClaimKeys is the store of those keys. Dagda has no decided spaces yet, so it has a fake and no adapter,
-// and nothing in the daemon uses this until it has.
+// Everything is worked out from the claims and the entries this node reads, never from who made a change, so
+// any node finishes what another began and did not live to end. Each call is a compare with the claim that was
+// read: one that another node has decided since is left as it is. So an answer that was lost needs no settling
+// either; asking again tells.
 //
-// Taking a claim one already has, and giving up one that is no longer one's own, change nothing. So an
-// answer that was lost needs no settling: the claim is waiting, and asking again tells.
+// ClaimKeys is the store of the claims. Dagda has no decided spaces yet, so it has a fake and no adapter, and
+// nothing in the daemon uses this until it has.
 //
-// It is control work (law 1), done as it is asked and never queued (law 4): one reading, then one call for
-// each claim, at most `at_once` of them out, each with its deadline. It never asks again by itself; the
-// caller does, when the claims change or the cluster's reach does.
+// It is control work (law 1), done as it is asked and never queued (law 4): the readings, then rounds of one
+// call for each claim due, at most `at_once` of them out, each with its deadline and none made twice. A round
+// follows another only when that one changed what is due. It never asks again by itself; the caller does, when
+// the tenants, the claims or the cluster's reach change.
 
 #include <boost/asio/any_io_executor.hpp>
 #include <chrono>
@@ -27,24 +30,25 @@
 #include <functional>
 #include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <vector>
 
+#include "aonbharr/names/claim_record.h"
 #include "aonbharr/names/tenant_claims.h"
+#include "aonbharr/names/tenant_space.h"
 
 namespace aonbharr::names {
 
 struct ClaimsRead {
-  bool answered = false;                       // else `why`
-  std::map<std::string, TenantIdentity> held;  // the keys asked for that have a holder
-  std::string why = {};                        // for a log
+  bool answered = false;                    // else `why`
+  std::map<std::string, ClaimRecord> held;  // every claim that has a holder
+  std::string why = {};                     // for a log
 };
 
 struct ClaimDecided {
-  bool decided = false;                       // else it was refused or its end was not learnt: `why`
-  std::optional<TenantIdentity> holder = {};  // who has it now, once decided
-  std::string why = {};                       // for a log
+  bool decided = false;                 // else it was refused or its end was not learnt: `why`
+  std::optional<ClaimRecord> now = {};  // what the claim says, once decided; none when nobody has it
+  std::string why = {};                 // for a log
 };
 
 // Thread-safe; no call waits. `done` is posted to `executor` exactly once, by `deadline`.
@@ -52,43 +56,39 @@ class ClaimKeys {
  public:
   virtual ~ClaimKeys() = default;
   // What this node knows decided, which may be behind.
-  virtual void read(std::vector<std::string> keys, std::chrono::milliseconds deadline, boost::asio::any_io_executor executor,
-                    std::function<void(ClaimsRead)> done) = 0;
-  // Makes `identity` the holder if nobody is.
-  virtual void take(std::string key, TenantIdentity identity, std::chrono::milliseconds deadline, boost::asio::any_io_executor executor,
-                    std::function<void(ClaimDecided)> done) = 0;
-  // Leaves the claim to nobody if `identity` is the holder.
-  virtual void give_up(std::string key, TenantIdentity identity, std::chrono::milliseconds deadline, boost::asio::any_io_executor executor,
-                       std::function<void(ClaimDecided)> done) = 0;
+  virtual void read(std::chrono::milliseconds deadline, boost::asio::any_io_executor executor, std::function<void(ClaimsRead)> done) = 0;
+  // Makes the claim `wanted` if it is `was`, none being nobody's.
+  virtual void decide(std::string key, std::optional<ClaimRecord> was, std::optional<ClaimRecord> wanted, std::chrono::milliseconds deadline,
+                      boost::asio::any_io_executor executor, std::function<void(ClaimDecided)> done) = 0;
 };
 
 struct ClaimsSettled {
-  std::map<std::string, ClaimState> states;  // by key, each the tenant wants
-  std::vector<std::string> kept;             // dropped, and not known to be given up: to be asked again
-  std::vector<std::string> why;              // for a log, one for each call that decided nothing
+  // Of the tenant asked for, by key, each it wants; none when the tenants could not be read. One it has by an
+  // entry since written over is waiting until it is claimed again, and its host is served all the same.
+  std::map<std::string, ClaimState> states;
+  std::vector<std::string> kept;  // its own and no longer wanted: not yet to be given up, or not known to be
+  bool again = false;             // something was not read or not decided, and is to be asked again
+  std::vector<std::string> why;   // for a log, one for each
 };
 
 struct TenantClaimingOptions {
-  std::chrono::milliseconds deadline{10000};  // of each call on the keys
-  std::size_t at_once = 8;                    // calls out for one settling; at least 1
+  std::chrono::milliseconds deadline{10000};  // of each call on the space and the keys
+  std::size_t at_once = 8;                    // claims in hand for one settling; at least 1
 };
 
-// Thread-safe; no call waits, and `done` is posted to `executor` exactly once. `keys` outlives it and
-// every call it was given. It may go while a call is out.
+// Thread-safe; no call waits, and `done` is posted to `executor` exactly once. `space` and `keys` outlive it
+// and every call it was given. It may go while a call is out.
 class TenantClaiming {
  public:
-  explicit TenantClaiming(ClaimKeys& keys, TenantClaimingOptions options = {});
+  TenantClaiming(TenantSpace& space, ClaimKeys& keys, TenantClaimingOptions options = {});
 
-  // `wanted` is nothing for a tenant that has ended; `dropped` holds the claims its change gives up, and is
-  // the only leave there is to give one up. One that `wanted` names is kept.
-  //
-  // A renamed tenant keeps its old name until the new one is confirmed (the cluster design, 3.7), so a
-  // rename that loses leaves it the name it had. An old name in `asked_for`, the claims other tenants want,
-  // is let go at once: two tenants that swap names would else wait on each other for ever.
-  void settle(const TenantIdentity& identity, const std::optional<NamedTenant>& wanted, const std::vector<std::string>& dropped,
-              const std::set<std::string>& asked_for, boost::asio::any_io_executor executor, std::function<void(ClaimsSettled)> done);
+  // The claims of one tenant, as after its change.
+  void settle(const TenantIdentity& identity, boost::asio::any_io_executor executor, std::function<void(ClaimsSettled)> done);
+  // Those of every tenant; `states` and `kept` stay empty.
+  void settle_all(boost::asio::any_io_executor executor, std::function<void(ClaimsSettled)> done);
 
  private:
+  TenantSpace& _space;
   ClaimKeys& _keys;
   TenantClaimingOptions _options;
 };

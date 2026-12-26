@@ -58,12 +58,6 @@ TEST(NamesTenantClaims, OnlyItsOwnClaimsAreUnwanted) {
   EXPECT_TRUE(ended.states.empty());
 }
 
-TEST(NamesTenantClaims, WhatAnEndedTenantStillHasIsFoundAndNothingElse) {
-  const TenantIdentity standing = {3};
-  const std::map<std::string, TenantIdentity> decided = {{"host/a.org", own}, {"host/b.org", standing}, {"name/acme", own}, {"name/before", standing}};
-  EXPECT_EQ(claims_of_the_ended({own, other}, decided), (std::map<TenantIdentity, std::vector<std::string>>{{own, {"host/a.org", "name/acme"}}}));
-}
-
 // The cluster design, 3.7: a host goes to the first decided claim (R20), and an exact name wins at once over
 // an older wildcard (R21).
 TEST(NamesTenantClaims, AHostIsServedByTheTenantWhoseClaimIsDecided) {

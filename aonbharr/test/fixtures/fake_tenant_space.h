@@ -8,22 +8,27 @@
 #pragma once
 
 // The tenants' merged space in memory, answered by posts. `before_write` runs before a write lands, so that
-// a test puts another node's write exactly there; `lose_writes` answers that the end is not known. Used
-// from one thread.
+// a test puts another node's write exactly there, and `before_version` before a version is told;
+// `lose_writes` answers that the end is not known. An entry's versions are counted from 1, each value it is
+// found to hold when the space is asked anything being the next. Used from one thread.
 
 #include <boost/asio/post.hpp>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
+#include <map>
+#include <string>
 #include <utility>
 #include <vector>
 
-#include "aonbharr/names/tenant_writes.h"
+#include "aonbharr/names/tenant_space.h"
 
 namespace aonbharr::fixtures {
 
 class FakeTenantSpace final : public names::TenantSpace {
  public:
   void read(std::chrono::milliseconds, boost::asio::any_io_executor executor, std::function<void(names::EntriesRead)> done) override {
+    count();
     names::EntriesRead out;
     out.answered = !unreadable;
     if (unreadable)
@@ -35,7 +40,9 @@ class FakeTenantSpace final : public names::TenantSpace {
 
   void write(names::TenantEntries wanted, std::chrono::milliseconds, boost::asio::any_io_executor executor,
              std::function<void(names::EntriesWritten)> done) override {
+    count();
     if (before_write) before_write();
+    count();
     names::EntriesWritten out;
     out.written = !lose_writes;
     if (lose_writes) {
@@ -49,13 +56,49 @@ class FakeTenantSpace final : public names::TenantSpace {
     boost::asio::post(executor, [done = std::move(done), out = std::move(out)]() mutable { done(std::move(out)); });
   }
 
+  void version(std::string key, std::chrono::milliseconds, boost::asio::any_io_executor executor, std::function<void(names::EntryVersioned)> done) override {
+    if (before_version) before_version(key);
+    count();
+    names::EntryVersioned out;
+    out.answered = true;
+    if (const auto it = entries.find(key); it != entries.end()) {
+      out.value = it->second;
+      out.version = {static_cast<uint8_t>(versions.at(key).size())};
+    }
+    boost::asio::post(executor, [done = std::move(done), out = std::move(out)]() mutable { done(std::move(out)); });
+  }
+
+  void seen(std::vector<names::EntryAsked> asked, std::chrono::milliseconds, boost::asio::any_io_executor executor,
+            std::function<void(names::EntriesSeen)> done) override {
+    count();
+    names::EntriesSeen out;
+    out.answered = true;
+    for (const auto& one : asked) {
+      const std::size_t had = versions[one.key].size();
+      const std::size_t named = one.version.at(0);
+      using enum names::EntrySeen;
+      out.seen.push_back(had == 0 ? cannot_say : named > had ? not_seen : named == had ? stands : moved_on);
+    }
+    if (after_seen) after_seen();
+    boost::asio::post(executor, [done = std::move(done), out = std::move(out)]() mutable { done(std::move(out)); });
+  }
+
   names::TenantEntries entries;
   std::size_t held = 3;
   std::size_t sought = 3;
   bool unreadable = false;
   bool lose_writes = false;
   std::function<void()> before_write;
-  std::vector<names::TenantEntries> writes;  // as asked, in order
+  std::function<void(const std::string& key)> before_version;
+  std::function<void()> after_seen;
+  std::vector<names::TenantEntries> writes;                         // as asked, in order
+  std::map<std::string, std::vector<dannan::net::Bytes>> versions;  // the values each entry has had
+
+ private:
+  void count() {
+    for (const auto& [key, value] : entries)
+      if (auto& had = versions[key]; had.empty() || had.back() != value) had.push_back(value);
+  }
 };
 
 }  // namespace aonbharr::fixtures
