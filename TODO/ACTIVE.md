@@ -59,12 +59,23 @@ In order:
    a whole list's page and the short spread's words, shared with `serve/admin_api.cpp` and
    `uploads.cpp`; `unseen`, `identity_named()` and the guard on `TenantWrites::end` (`3e50528`).
    Next, in order:
-   - the run after next7: each new case (`ServeTenantApi`, and those of `3e50528`) red by a
-     deliberate break, then green, with `ServeAdminApi`, `ServeUploads` and `ServeListingQuery`;
-   - `If-Held` by the kit's own `Call::if_held`, in a commit apart: it is on Dannan's `develop`
-     (`d422d63c`) and in none of the prefixes we build on, so it is built and run on a private
-     prefix of that `develop` with Dagda's repin. Until then the API ignores the field;
-   - its OpenAPI document and the dashboard's screens;
+   - the run after next7, ready to start when it ends (`build/scratch/next8.sh`, already on neptune
+     with its snapshot of `ada49c2`; "check" says every break takes; the same build tree, so never
+     beside next7): one broken build, then as written, with `ServeAdminApi`, `ServeUploads` and
+     `ServeListingQuery`. Red in the broken build: each `ServeTenantApi` case, and in
+     `NamesTenantWrites` and `NamesTenantFields` those of `3e50528` (`AnEndOfATenantOtherThan...`,
+     `ANodeAloneMakesATenant...`, `AnIdentityIsReadFromItsOneTextAlone`). A case that is not red is
+     owed a break of its own;
+   - `If-Held` is written on `feature/if-held` (`1db0ad7`, off `feature/cluster-model`, worktree
+     `build/if-held-tree`, local, not compiled) by the kit's own `Call::if_held`. That is on
+     Dannan's `develop` (`d422d63c`) and in none of the prefixes we build on, so it is built and
+     run on a private prefix of that `develop` with Dagda's repin. Below it the API ignores the
+     field. Its two new cases need their red too;
+   - on the same branch, as they change with the swap and not before it: the tenants' part of
+     `aonbharr/admin/openapi.json` (`name` for `id` in a body, `claims`, `unreadable`, `spread`,
+     `Tir-Spread`, `If-Held` for `If-Match`, `DELETE`), and the dashboard's screens and stand-in
+     (claims, the name, an end that asks first, `If-Held`). `ServeAdminApi` checks the document
+     against the present routes, so it is red there until the swap;
    - the port's mapping onto Dagda's header revision 3 (`1f0584be5`, `stands_now`).
    With the adapters: `add-tenant` and `set-tenant` write the new files, the admin API goes onto
    `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
