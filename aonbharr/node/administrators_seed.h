@@ -53,4 +53,11 @@ IssuerIdentity seeded_issuer(const std::string& founding, const std::string& url
 SeedStep next_seed_step(const std::map<std::string, dannan::net::Bytes>& entries, const AdministratorsSeed& seed, const std::string& founding,
                         EarlierAdministrators earlier, const dannan::crypto::Hash& hash);
 
+// What of a node's own setting may still let someone in, by its copy of the space (Tom, 2026-12-26: "Removal
+// stops it"): all but a token withdrawn, and an issuer whose seeded identity is withdrawn or whose URL a
+// withdrawn record names, unless a record that stands names that URL, as when it was added again. Nothing
+// is withdrawn that this copy does not show yet. `founding` is empty on a node that waits.
+AdministratorsSeed still_granted(AdministratorsSeed setting, const std::map<std::string, dannan::net::Bytes>& entries, const std::string& founding,
+                                 const dannan::crypto::Hash& hash);
+
 }  // namespace aonbharr::node

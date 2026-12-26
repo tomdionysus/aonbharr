@@ -157,4 +157,17 @@ Administrators administrators_of(const std::map<std::string, Bytes>& entries) {
   return out;
 }
 
+std::vector<std::string> withdrawn_issuers(const std::map<std::string, Bytes>& entries) {
+  std::vector<std::string> out;
+  for (const auto& [key, value] : entries) {
+    if (!key.starts_with(issuer_prefix) || !entries.contains(withdrawn_key(key))) continue;
+    try {
+      out.push_back(decode_issuer(value).url);
+    } catch (const BadAdministrator&) {
+      // It names no URL that can be told; its seeded identity still counts.
+    }
+  }
+  return out;
+}
+
 }  // namespace aonbharr::node

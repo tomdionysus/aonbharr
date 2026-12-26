@@ -8,6 +8,7 @@
 #include "aonbharr/node/administrators_seed.h"
 
 #include <algorithm>
+#include <set>
 #include <utility>
 
 namespace aonbharr::node {
@@ -65,6 +66,22 @@ SeedStep next_seed_step(const std::map<std::string, Bytes>& entries, const Admin
   if (records.empty()) records.emplace(seed_finished_key, Bytes{administrator_format});
   step.writes = std::move(records);
   return step;
+}
+
+AdministratorsSeed still_granted(AdministratorsSeed setting, const std::map<std::string, Bytes>& entries, const std::string& founding,
+                                 const dannan::crypto::Hash& hash) {
+  const auto withdrawn = [&entries](const std::string& key) { return entries.contains(withdrawn_key(key)); };
+  std::set<std::string> standing;
+  for (const auto& issuer : administrators_of(entries).issuers) standing.insert(issuer.url);
+  std::set<std::string> gone;
+  for (const auto& url : withdrawn_issuers(entries)) gone.insert(url);
+
+  std::erase_if(setting.tokens, [&](const auto& token) { return withdrawn(token_key(token.digest)); });
+  std::erase_if(setting.issuers, [&](const auto& issuer) {
+    if (standing.contains(issuer.url)) return false;
+    return gone.contains(issuer.url) || (!founding.empty() && withdrawn(issuer_key(seeded_issuer(founding, issuer.url, hash))));
+  });
+  return setting;
 }
 
 }  // namespace aonbharr::node

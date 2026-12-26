@@ -12,6 +12,9 @@
 // to `used`, which reports it to the cluster. Until then the configured ones are the only ones, and a use
 // is nothing to remark on. Asked last, after the cluster's administrators and the issuers, so what
 // resolves here is what nothing else would have let in.
+//
+// `configured` is made of what still_granted() leaves of the setting (node/administrators_seed.h), made
+// again whenever this node's copy of the administrators changes: a removal stops the setting too.
 
 #include <boost/asio/any_io_executor.hpp>
 #include <functional>

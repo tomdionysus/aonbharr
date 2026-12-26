@@ -77,5 +77,7 @@ struct Administrators {
 // What the space's entries come to. A withdrawal counts by its key alone: one whose value cannot be read
 // still withdraws.
 Administrators administrators_of(const std::map<std::string, dannan::net::Bytes>& entries);
+// The URLs that withdrawn issuers' records name, of the records that are here and can be read.
+std::vector<std::string> withdrawn_issuers(const std::map<std::string, dannan::net::Bytes>& entries);
 
 }  // namespace aonbharr::node
