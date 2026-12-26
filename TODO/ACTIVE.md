@@ -32,8 +32,8 @@ In order:
    weakened, until Dagda acknowledges a path's commit on `held` (G2):
    `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone`.
 
-   Queued on neptune, one core (`build/scratch/next7.sh`, its snapshot put there by `snap7.sh`,
-   which may be run again until the claim is had; claim `model`; logs
+   Running on neptune, one core (`build/scratch/next7.sh`, its snapshot taken at `a3abe69` and not
+   to be changed under it; claim `model`; logs
    `/home/tom/aonbharr/trial/next7-*.log`), five broken builds, then as written; the branch's
    commits after `abe6648` are pushed when it is green, and a red is mended first. A run before
    it was stopped in its first build and gave no result:
@@ -63,8 +63,8 @@ In order:
    then the port's mapping onto Dagda's header revision 3 (`1f0584be5`, `stands_now`). With the
    adapters: `add-tenant` and `set-tenant` write the new files, the admin API goes onto
    `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
-   `EntriesWritten` does not say which nodes were not seen to hold a write, which the log must
-   name, so the port and `TenantSaved` gain them.
+   Committed and not compiled (`3e50528`): the write says which members were not seen to hold it
+   (`unseen`, for the log), `identity_named()`, and the guard on `TenantWrites::end`.
    Settled for the API while reading (the note, "Tenants", holds the rest):
    - `claims` is `{"name": <state>, "hosts": {<host>: <state>}}`; a tenant's list has `name` as a
      field to sort, filter and search on, by a shape of its own (`named_tenant_list()`);
@@ -72,7 +72,7 @@ In order:
      a GET answer `{"id", "unreadable"}`, as the paths' list does, with no ETag. The text says how
      many entries, never their keys, as an upload key's entry is named by its verifier;
    - `DELETE` takes such a tenant too, or it would stay for ever; with `If-Held` it is 412, as no
-     tag can match. `TenantWrites::end` gains a guard for this, told none for such a tenant;
+     tag can match;
    - a PUT carries the tenant's upload keys over, as its body never names them;
    - the ETag is over the name, then the record's encoding, whose first byte no name can hold.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
