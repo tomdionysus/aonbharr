@@ -13,7 +13,7 @@ contract gives a reason for two (4.1).
 
 | Data | Kind | Why |
 |---|---|---|
-| Tenant's fields, each a key under the tenant's random identity | merged, `later_write_wins` | a cut-off node makes and changes a tenant at once (3.7) |
+| Tenant: what it was made as, one value, and each later change a key of its own, under its random identity | merged, `later_write_wins` | a cut-off node makes and changes a tenant at once (3.7) |
 | A tenant's end, and an upload key withdrawn | merged, a key written once and never removed | neither may come back from a node that was cut off |
 | Name claim: name to identity | decided, one key | first decided claim holds the name (R16, R20) |
 | Host claim: host to identity | decided, one key | a host serves one tenant (R20.2) |
@@ -54,18 +54,26 @@ gives `named_and_gone` once Dagda does (G3).
 
 Ruled by the coordinator on 2026-12-26, from the design's 3.7.
 
-- A tenant is its random identity, made with it and never used again. Each field
-  is a key of its own under it, so changes to different fields on two sides of a
-  split are both kept, and the later write wins where both changed one. The
-  fallback and its exceptions are one field, as neither is right without the
-  other. Each header and each upload key is a key of its own.
+- A tenant is its random identity, made with it and never used again
+  (`names/tenant_fields.h`). What it was made as is one value, so no node ever sees
+  part of a new tenant. Each later change is a key of its own over that: a setting,
+  a host, a header by name, an upload key. A change writes only what differs, so
+  changes to different fields on two sides of a split are both kept, and the later
+  write wins where both changed one. The fallback and its exceptions are one
+  field, as neither is right without the other.
+- An upload key is known by its verifier, so a new secret under an old id is
+  another key. Two made with one id on two sides: the lower verifier stands on
+  every node and the operator is told, until that id is changed.
+- A tenant with a change here and not what it was made as is still arriving, and one
+  with an entry that cannot be read is named: neither is served.
 - An upload key withdrawn, and a tenant ended, are marks written once that beat
   any other write, as for administrators.
 - The name and each host are claims, decided one by one. The fields say what the
   tenant wants; the claims say what it has. A host is served only once its claim is
   decided for that tenant, so a half-made tenant serves nothing.
 - A claim lost to another tenant is shown as "taken by another", asked for again
-  when it is free, and given up only by the tenant that has it.
+  when it is free, and given up only by the change that drops it, or by any node once
+  the tenant has ended (`names/tenant_claims.h`).
 - A change of several fields may be seen part way by another node for a moment.
   Each field is valid by itself, and a change sent again finishes it.
 
@@ -131,7 +139,6 @@ It needs G1 (a space opened with its kind and rule) and D1 (the event).
   `leaving` and `retired` take its place.
 - A first read treated as a failure because a member did not answer
   (`names/tenant_loader.cpp`, `names/namespace.cpp`).
-- The tenant's record as one value (format 3), for a key for each field.
 - `keep_both` for tenant records (`names/adopt.h` on `feature/keep-both`).
 
 ## Our limits beside the reference's
