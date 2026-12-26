@@ -23,6 +23,7 @@
 #include "aonbharr/serve/digest.h"
 #include "aonbharr/serve/media_type.h"
 #include "aonbharr/serve/request.h"
+#include "aonbharr/serve/spread.h"
 #include "aonbharr/serve/upload_key.h"
 #include "dannan/contract/thread_safety.h"
 #include "dannan/json/json.h"
@@ -43,29 +44,18 @@ using ExchangePtr = std::shared_ptr<Exchange>;
 constexpr std::string_view stopping = "the server is stopping";
 constexpr std::string_view not_stored = "the upload cannot be stored now";
 
-// How many members hold a file, of those that are to: its set, in reach or not.
-struct Spread {
-  std::size_t held = 0;
-  std::size_t sought = 0;
-  bool is_short() const { return held < sought; }
-};
-
+// The members of the file's set, in reach or not.
 Spread spread_of(const dagda::store::WriteEvidence& written) {
   const auto in_set = std::count_if(written.replicas.begin(), written.replicas.end(), [](const auto& copy) { return copy.in_set; });
   return {written.acknowledged(), static_cast<std::size_t>(in_set)};
 }
 
-// The stack's web standard, "Changes": a write short of its spread has succeeded, and says so in a header and
-// in the body. One that reached it says nothing of it.
 void answer(const Reply& reply, Status status, json::object body, const std::string& etag = {}, const Spread& spread = {}) {
   dannan::http::Response out;
   out.status = status;
   out.headers.set(Field::content_type, "application/json");
   if (!etag.empty()) out.headers.set(Field::etag, etag);
-  if (spread.is_short()) {
-    out.headers.set("Tir-Spread", "held=" + std::to_string(spread.held) + ", sought=" + std::to_string(spread.sought));
-    body["spread"] = json::object{{"held", spread.held}, {"sought", spread.sought}};
-  }
+  tell_spread(spread, out.headers, body);
   out.body = boost::json::serialize(body);
   reply.respond(std::move(out));
 }
