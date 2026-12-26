@@ -42,7 +42,7 @@ class Draining : public Uploading {
     shut();  // first, as the files server's end is what stops the operations server in a drain
     if (!operations) return;
     auto stopped = std::make_shared<bool>(false);
-    operations->stop([stopped] { *stopped = true; });
+    on_io([this, stopped] { operations->stop([stopped] { *stopped = true; }); });
     EXPECT_TRUE(cluster.until([&] { return *stopped; }));
   }
   static dannan::listen::ListenerConfig operations_config() {
@@ -52,7 +52,7 @@ class Draining : public Uploading {
   }
   void drain() {
     readiness.drain(true);
-    aonbharr::serve::drain(*server, *uploads, operations, [this] { ++drained; });
+    on_io([this] { aonbharr::serve::drain(*server, *uploads, operations, [this] { ++drained; }); });
   }
   Answer health() {
     auto made = operations_listener.inject(cluster.world.io.get_executor());
@@ -142,8 +142,10 @@ TEST(ServeDrain, ADrainLeftBehindDoesNotHoldTheOperationsServer) {
   ASSERT_FALSE(download.ended->has_value());
 
   const std::weak_ptr<dannan::http::Server> left = serving.operations;
-  serving.operations->stop();
-  serving.operations_listener.stop();
+  serving.on_io([&] {
+    serving.operations->stop();
+    serving.operations_listener.stop();
+  });
   serving.operations.reset();
   EXPECT_TRUE(left.expired()) << "the drain holds it";
 
