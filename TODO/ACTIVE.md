@@ -18,7 +18,7 @@ for from each project, is
 
 In order:
 
-1. The test debt on `feature/admin-kit`, under the claim named `stop` on neptune.
+1. The test debt on `feature/admin-kit`.
    All five cases have gone red against a deliberate break:
    `NodeIssuers.NoRsaIsOffered`, `.RefusedGroupsAreNotOffered`,
    `.AnIssuersKeysAreReadOverHttpsWithTheNamedRoot`,
@@ -28,28 +28,23 @@ In order:
    outside its io context waits out the listener's `stop_wait`, in tests only.
    Owed: the fifth case green on the mended code. Its new assertion had the wrong
    words for the refusal ("the server's certificate: ..."), now corrected; the
-   run of item 2's second snapshot carries it. Then commit the three test files.
+   run of item 2 carries it. Then commit the three test files.
    The five are reported by name to the coordinator, with whose wiring was broken.
 2. The conformance work, on `feature/cluster-model` (off `feature/admin-kit`,
-   worktree `build/model-tree`; pushed once its first run is green).
-   Two runs on neptune in the ended trial's build tree (to be removed after the
-   last), one after the other under one claim. `drain_go.sh stop` is on its last
-   part: red, then green, of the first three below. Then `next_go.sh stop`
-   (`build/scratch/trial/`): the current worktree, `ServeFiles` red by a swap of
-   two answers, then every new case green with admin-kit's three test files over
-   them. Neptune is reserved for another project from 16:33Z on 2026-12-26: release
-   the claim when a run ends, and queue for the next. Then commit the code, each of
-   the first three alone, the rest apart:
-   - a plain PUT is never refused for others' writes: red committed (`0c938cf`),
-     code written. In `put_over` the last of `commits_max` tries carries no
-     condition; the earlier ones keep theirs, as the node's own guard;
-   - a 503 for want of copies says "not confirmed" and how many members hold
-     the file: red committed (`b4eb056`), code written;
-   - the one-node level, `persisted`: tests, code, contract, README,
-     specification, dashboard type, form and stand-in written. A member cut off
-     but still counting its peers as live answers 503 until Dagda reports a
-     path commit's real holders (G2 in the note). The dashboard has a case
-     that picks the level; its gate has not run on it;
+   worktree `build/model-tree`), pushed at `22c7330`. Done there: a plain PUT is never
+   refused for others' writes, and a 503 for want of copies says how many members
+   hold the file (four named cases red, then green, 2026-12-26).
+   Queued: one core on neptune, `build/scratch/trial/next_run.rb`, which takes the
+   claim `model`, builds a snapshot frozen at 16:30Z in the ended trial's build tree
+   (removed after the last run) and gives the claim back. It runs `ServeFiles` red
+   by a swap of two answers, then every new case with admin-kit's three test files.
+   When it is green, commit each of these apart, with its documents:
+   - the one-node level, `persisted`: built. An upload's content is taken on one copy.
+     `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone` stays red, never
+     weakened, until Dagda acknowledges a path's commit on `held` (G2 in the note):
+     today a member alone cannot commit a path, so it answers 503, and the README
+     says so. Three older cases used the value the level now has; they use the next
+     undefined one. The dashboard has a case that picks the level; its gate has not run;
    - a file whose object no member holds any more is a 500 and logged, not a 503
      that asks for more tries: the read of objects is behind a port,
      `serve/object_reads.h`, with a fake; written with two cases, not built.
@@ -120,7 +115,7 @@ carry the cluster design. Conforming to the design reshapes what merges.
 | `feature/register-majority` | 414 of 416, off `feature/listeners` |
 | `feature/keep-both` | 438 of 440, then the two mended and the intake's 53 of 53; worktree `build/keep-both-tree`; `set-tenant` with hosts was to merge only with it; its rule for tenant records is replaced, its `later_write_wins` for paths stands |
 | `feature/admin-kit` | 432 of 434 on 2026-12-24, off `feature/register-majority`; only named cases since |
-| `feature/cluster-model` | off `feature/admin-kit`, not built |
+| `feature/cluster-model` | off `feature/admin-kit`, pushed; named cases only |
 
 - The two red, never weakened, wait for Dagda 0.9.0:
   `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` and the last line of

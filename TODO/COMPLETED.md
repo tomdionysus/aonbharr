@@ -2,6 +2,14 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-26: a plain PUT never loses to others' writes
+
+On `feature/cluster-model` (`1ec87ec`, `22c7330`), neptune, one core, named cases once.
+Red: 170 passed and 4 failed, `NamesNamespace.APlainPutIsMadeHoweverOftenOthersWriteItsPath`
+and three `ServeUploads` cases on the words of the 503. On the code: those four pass; 171
+passed and 4 failed, all of the one-node level: three older refusal cases that used its value,
+since moved to an undefined one, and one that waits for Dagda (`ACTIVE.md`).
+
 ## 2026-12-26: handoff, conforming to the cluster design
 
 Where the work stands is `ACTIVE.md`, "Resume here". Done today, on neptune with one
