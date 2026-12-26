@@ -34,7 +34,7 @@ using dagda::store::ObjectId;
 constexpr const char* stopping = "the namespace is stopped";
 constexpr const char* not_open = "the tenant's paths are not open on this node";
 constexpr const char* too_late = "the deadline passed";
-// Of one put, while others write its path between its read and its commit.
+// Of one put, while others write its path between its read and its commit; the last carries no condition.
 constexpr std::size_t commits_max = 3;
 
 // The objects an entry names, in the order its register names them. Throws BadEntry for an id that
@@ -517,7 +517,9 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
 
   // On the strand, where the count is. A put reads its path first: a path already live takes no
   // place, and a new one takes it before its commit, so puts at once through this node cannot pass
-  // the bound together. Its commit is conditioned on what was read, so what it was counted as is so.
+  // the bound together. Its commit is conditioned on what was read, so what it was counted as is so: this
+  // node's own guard, not the client's condition, so others racing it never refuse the put. Its last try
+  // goes without, and the later write wins.
   //
   // A put made again has to know whether its first try landed. Dagda runs a space's work in order and
   // begins none that was answered late, so the head read here is past that try, and the view is moved
@@ -559,7 +561,11 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
     if (asked->base && asked->base->version != base.version) return settle(space, asked, held);
     if (!base.live && space->count + space->admitted + space->landed.size() >= space->entries_max)
       return refuse(asked, WriteOutcome::full, "the tenant holds its " + std::to_string(space->entries_max) + " paths");
-    asked->op.expect = base.version ? dagda::heads::RegisterExpect::at(*base.version) : dagda::heads::RegisterExpect::absent();
+    const bool last = asked->commits + 1 >= commits_max;
+    if (last && !asked->base)
+      asked->op.expect = dagda::heads::RegisterExpect::any();
+    else
+      asked->op.expect = base.version ? dagda::heads::RegisterExpect::at(*base.version) : dagda::heads::RegisterExpect::absent();
     commit(space, asked, base.live ? Path::replaced : Path::added, base);
   }
 
@@ -601,7 +607,7 @@ struct Namespace::Core : std::enable_shared_from_this<Core> {
                                }
                                if (made.conflict) {
                                  if (asked->commits < commits_max) return core->put_over(space, asked, epoch, made.found);
-                                 return refuse(asked, WriteOutcome::unavailable, "the path was written by others at each of this put's tries");
+                                 return refuse(asked, WriteOutcome::unavailable, "the path was written by others at each of this retried put's tries");
                                }
                                PathWrite out;
                                out.outcome = made.mutation.finished ? WriteOutcome::committed : WriteOutcome::unfinished;

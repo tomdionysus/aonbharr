@@ -164,8 +164,8 @@ class Namespace {
   // are not Dagda's. Any thread; waits on nothing.
   //
   // The commit is conditioned on what the path was read to hold. Another's write between the two is
-  // read again, a bounded number of times, and then answered unavailable. `base` is for putting the
-  // same entry again after an answer of unfinished, and is the one that answer gave: a path holding
+  // read again, a bounded number of times, and then written over, as the later write wins. `base` is for
+  // putting the same entry again after an answer of unfinished, and is the one that answer gave: a path holding
   // this upload's own record is written with it again, as the first commit may stand on this node
   // alone, and anything else but the base is unavailable.
   void put(const std::string& tenant, const std::string& path, const Entry& entry, std::optional<PathBase> base, boost::asio::any_io_executor executor,
