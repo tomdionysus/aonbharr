@@ -25,7 +25,7 @@ option(AONBHARR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(AONBHARR_BUILD_FUZZING "Build each fuzz target as its own binary (libFuzzer, with clang)" OFF)
 # Every parser of untrusted bytes, aonbharr/fuzz/<format>_fuzz.cpp: smoked by aonbharr_tests, and
 # a libFuzzer binary each with AONBHARR_BUILD_FUZZING.
-set(AONBHARR_FUZZ_TARGETS authorization cache_control digest entry host listing media_type path tenant
+set(AONBHARR_FUZZ_TARGETS administrator authorization cache_control digest entry host listing media_type path tenant
   tenant_change tenant_holding)
 
 # Boost and OpenSSL come only through dannan::dannan, at Dannan's pins: one found here first would
