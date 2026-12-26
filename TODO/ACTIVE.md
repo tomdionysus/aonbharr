@@ -64,17 +64,22 @@ In order:
      a member still arriving, with part of a space, answers 503 and not 404 for a
      path it does not find, by `SetState::caught_up`; a cut-off member that had
      caught up answers 404;
-   - next: tenant changes decided. Written, never built (`names/tenant_claims.h`,
-     `plan_change`, `test/names_tenant_claims_test.cpp`): from the
-     record held, the record wanted and the tenant's random identity, the keys that
-     change together (the record by identity, the name claim, a claim for each host
-     added or dropped) and what each expects (`Expect::absent` for a new claim,
-     `at_is` for what was read). Next, a port of ours for the decided records, with a
-     fake, in the shapes of Dannan's `cluster/registers.h`; then
-     `names/tenant_intake.cpp` onto it, with the every-member check, the witness
-     and the lease removed. First-decided claims take the place of a host claimed
-     twice served by neither (`names/route.h`; an exact host already wins over a
-     wildcard);
+   - tenant changes decided: written, never built, and used by nothing in the
+     daemon. `names/tenant_claims.h` plans the keys that change together;
+     `names/decided_tenants.h` makes, changes and ends a tenant over a port of
+     ours, `TenantKeys`, which has a fake and no adapter until Dagda's change over
+     several keys (G5). The record stays at format 3: the name is found by its
+     claim. Needs a snapshot and `NamesTenantClaims.*:NamesDecidedTenants.*` in
+     the filter;
+   - next: the operator's files and the admin API onto it (`names/tenant_intake.cpp`
+     loses the every-member check, the witness and the lease), and first-decided
+     claims in place of a host claimed twice served by neither (`names/route.h`).
+     Asked of the coordinator, 2026-12-26: the design's 3.7 has a cut-off node make
+     and change a tenant at once, which a wholly decided record cannot. We recommend
+     the record merged by field (a withdrawn upload key never comes back) and the
+     name and each host a decided claim of one key, which needs no change over
+     several keys; `decided_tenants` is the other way. Neither goes further until
+     it is answered;
    - then "waiting, not founded" on the operations listener, and the admin tokens
      and issuers as seeds, then a logged break-glass.
 3. Remove what the design replaces (the note, "What goes").
