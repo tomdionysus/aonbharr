@@ -39,6 +39,8 @@ using TenantIdentity = std::array<uint8_t, 16>;
 
 // Lower-case hexadecimal, as keys and the names of path spaces carry it.
 std::string identity_text(const TenantIdentity& identity);
+// None for anything identity_text() does not give, so one identity has one text.
+std::optional<TenantIdentity> identity_named(std::string_view text);
 
 struct NamedTenant {
   std::string name;

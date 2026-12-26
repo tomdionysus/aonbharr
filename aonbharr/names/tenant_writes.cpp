@@ -106,6 +106,7 @@ struct TenantWrites::Core : std::enable_shared_from_this<Core> {
     saved.identity = identity;
     saved.held = written.held;
     saved.sought = written.sought;
+    saved.unseen = written.unseen;
     if (const auto now = here.tenants.find(identity); now != here.tenants.end()) saved.tenant = std::move(now->second);
     claiming.settle(identity, strand, [caller = std::move(caller), saved = std::move(saved)](ClaimsSettled claims) mutable {
       saved.claims = std::move(claims);
@@ -155,12 +156,15 @@ void TenantWrites::change(const TenantIdentity& identity, Change change, boost::
                });
 }
 
-void TenantWrites::end(const TenantIdentity& identity, boost::asio::any_io_executor executor, std::function<void(TenantSaved)> done) {
+void TenantWrites::end(const TenantIdentity& identity, Guard guard, boost::asio::any_io_executor executor, std::function<void(TenantSaved)> done) {
   _core->begin(identity_text(identity), Caller{std::move(executor), std::move(done)},
-               [identity](Core& core, const std::string& hand, Caller& caller, TenantEntries entries) {
+               [identity, guard = std::move(guard)](Core& core, const std::string& hand, Caller& caller, TenantEntries entries) {
                  const auto here = tenants_of(entries);
                  if (!here.tenants.contains(identity) && !here.unreadable.contains(identity) && !here.arriving.contains(identity))
                    return core.refuse(hand, caller, Outcome::absent, "there is no such tenant");
+                 const auto whole = here.tenants.find(identity);
+                 if (guard && !guard(whole == here.tenants.end() ? std::nullopt : std::optional(whole->second)))
+                   return core.refuse(hand, caller, Outcome::not_held, "the tenant is not the one read");
                  core.write(hand, std::move(caller), identity, std::move(entries), end_tenant(identity));
                });
 }

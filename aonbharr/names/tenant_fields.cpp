@@ -301,13 +301,15 @@ std::string prefix_of(const TenantIdentity& identity) { return identity_text(ide
 
 std::string identity_text(const TenantIdentity& identity) { return hex(identity); }
 
+std::optional<TenantIdentity> identity_named(std::string_view text) { return unhex<16>(text); }
+
 TenantsHeld tenants_of(const TenantEntries& entries) {
   TenantsHeld out;
   std::map<TenantIdentity, std::map<std::string_view, const Bytes*>> by_tenant;
   for (const auto& [key, value] : entries) {
     const std::string_view text = key;
     const std::size_t slash = text.find('/');
-    const auto identity = slash == std::string_view::npos ? std::nullopt : unhex<16>(text.substr(0, slash));
+    const auto identity = slash == std::string_view::npos ? std::nullopt : identity_named(text.substr(0, slash));
     if (identity)
       by_tenant[*identity].emplace(text.substr(slash + 1), &value);
     else

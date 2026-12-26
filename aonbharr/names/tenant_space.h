@@ -34,10 +34,11 @@ struct EntriesRead {
 };
 
 struct EntriesWritten {
-  bool written = false;    // on this node at the least; else its end was not learnt: `why`
-  std::size_t held = 0;    // the members known to hold it
-  std::size_t sought = 0;  // the members it was meant for
-  std::string why = {};    // for a log
+  bool written = false;                  // on this node at the least; else its end was not learnt: `why`
+  std::size_t held = 0;                  // the members known to hold it
+  std::size_t sought = 0;                // the members it was meant for
+  std::vector<std::string> unseen = {};  // those of them not known to hold it, for a log
+  std::string why = {};                  // for a log
 };
 
 struct EntryVersioned {

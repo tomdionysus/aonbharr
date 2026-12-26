@@ -58,9 +58,9 @@ struct Writing {
     writes.change(identity, std::move(change), io.get_executor(), into(answers));
     return only(answers);
   }
-  TenantSaved end(const TenantIdentity& identity) {
+  TenantSaved end(const TenantIdentity& identity, TenantWrites::Guard guard = {}) {
     std::vector<TenantSaved> answers;
-    writes.end(identity, io.get_executor(), into(answers));
+    writes.end(identity, std::move(guard), io.get_executor(), into(answers));
     return only(answers);
   }
   TenantSaved only(std::vector<TenantSaved>& answers) {
@@ -85,12 +85,14 @@ TenantWrites::Change to(NamedTenant wanted) {
 TEST(NamesTenantWrites, ANodeAloneMakesATenantAndSaysWhatWaits) {
   Writing here;
   here.space.held = 1;
+  here.space.unseen = {"node-b", "node-c"};
   here.keys.cut_off = true;
   const auto made = here.add(acme({"a.org"}));
   EXPECT_EQ(made.outcome, Outcome::made);
   EXPECT_EQ(made.tenant, acme({"a.org"}));
   EXPECT_EQ(made.held, 1U);
   EXPECT_EQ(made.sought, 3U);
+  EXPECT_EQ(made.unseen, (std::vector<std::string>{"node-b", "node-c"}));
   EXPECT_EQ(made.claims.states, (std::map<std::string, ClaimState>{{"host/a.org", ClaimState::waiting}, {"name/acme", ClaimState::waiting}}));
   EXPECT_EQ(tenants_of(here.space.entries).tenants.at(made.identity), acme({"a.org"}));
 }
@@ -144,6 +146,24 @@ TEST(NamesTenantWrites, AChangeToATenantOtherThanTheOneReadIsNotMade) {
   const auto identity = here.add(acme({"a.org"})).identity;
   EXPECT_EQ(here.change(identity, [](const NamedTenant&) { return std::optional<NamedTenant>(); }).outcome, Outcome::not_held);
   EXPECT_EQ(here.space.writes.size(), 1U);
+}
+
+TEST(NamesTenantWrites, AnEndOfATenantOtherThanTheOneReadIsNotMade) {
+  Writing here;
+  const auto identity = here.add(acme({"a.org"})).identity;
+  const auto read = [&](const std::optional<NamedTenant>& held) { return held == acme({"a.org"}); };
+  ASSERT_EQ(here.change(identity, to(acme({"b.org"}))).outcome, Outcome::made);
+  const auto writes = here.space.writes.size();
+  EXPECT_EQ(here.end(identity, read).outcome, Outcome::not_held);
+  EXPECT_EQ(here.space.writes.size(), writes);
+  ASSERT_EQ(here.change(identity, to(acme({"a.org"}))).outcome, Outcome::made);
+
+  // One that cannot be read whole is not the one read, whatever that was.
+  auto& durability = here.space.entries[identity_text(identity) + "/durability"];
+  durability = {tenant_field_format + 1};
+  EXPECT_EQ(here.end(identity, read).outcome, Outcome::not_held);
+  here.space.entries.erase(identity_text(identity) + "/durability");
+  EXPECT_EQ(here.end(identity, read).outcome, Outcome::made);
 }
 
 TEST(NamesTenantWrites, TwoTenantsSwapNames) {
