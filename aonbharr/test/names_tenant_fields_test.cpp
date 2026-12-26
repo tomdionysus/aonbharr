@@ -186,5 +186,15 @@ TEST(NamesTenantFields, ANameOrARecordThatCannotBeKeptIsRefused) {
   }
 }
 
+TEST(NamesTenantFields, AnIdentityIsReadFromItsOneTextAlone) {
+  const TenantIdentity identity = {0x0a, 0xff, 3};
+  const auto text = identity_text(identity);
+  EXPECT_EQ(text, "0aff0300000000000000000000000000");
+  EXPECT_EQ(identity_named(text), identity);
+  for (const std::string other : {"", "acme", "0AFF0300000000000000000000000000", "0aff030000000000000000000000000", "0aff03000000000000000000000000000",
+                                  "0aff030000000000000000000000000g"})
+    EXPECT_EQ(identity_named(other), std::nullopt) << other;
+}
+
 }  // namespace
 }  // namespace aonbharr::names

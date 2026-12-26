@@ -51,6 +51,7 @@ class FakeTenantSpace final : public names::TenantSpace {
       for (const auto& [key, value] : wanted) entries.insert_or_assign(key, value);
       out.held = held;
       out.sought = sought;
+      out.unseen = unseen;
     }
     writes.push_back(std::move(wanted));
     boost::asio::post(executor, [done = std::move(done), out = std::move(out)]() mutable { done(std::move(out)); });
@@ -87,6 +88,7 @@ class FakeTenantSpace final : public names::TenantSpace {
   names::TenantEntries entries;
   std::size_t held = 3;
   std::size_t sought = 3;
+  std::vector<std::string> unseen;
   bool unreadable = false;
   bool unlooked = false;  // `seen` cannot be answered
   bool lose_writes = false;
