@@ -151,6 +151,8 @@ is a new token (`node/administrators.h`).
   node's own setting. Only the last is a break-glass (`node/break_glass.h`):
   WARN and a report to the cluster on each use.
 - A node that waits has only its own setting, and says nothing of its use.
+- A credential the node does not know while its copy of the space is not whole is answered
+  503 with a bare message, never 401; the reason is logged (`node/held_administrators.h`).
 - Making and withdrawing one is an admin route (`aonbharr:admin`), which is to be
   designed with the page for it. It takes the hash, never the token.
 
