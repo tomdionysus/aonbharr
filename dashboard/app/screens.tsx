@@ -7,8 +7,8 @@
 
 // The dashboard's screens, one route table for both roots: the library's shared Overview every Tir
 // plugin opens on (who you are, this node, the cluster, and Dannan's partition and clock) with
-// Dannan's own screens, the tenants, one tenant with its settings changed in place and where its claims stand, and a tenant's paths a directory at a time. They ask the library's
-// contexts for the client and so do not know whether they are in the console or on their own page;
+// Dannan's own screens, the tenants, one tenant with its settings changed in place and where its
+// claims stand, and a tenant's paths a directory at a time. They ask the library's contexts for the client and so do not know whether they are in the console or on their own page;
 // `embedded` only tells the shell which parts the console draws. What needs aonbharr:admin is
 // offered only to one who holds it, and the API refuses it to anyone else whatever is offered.
 
