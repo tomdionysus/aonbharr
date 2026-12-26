@@ -2,6 +2,24 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-26: handoff, conforming to the cluster design
+
+Where the work stands is `ACTIVE.md`, "Resume here". Done today, on neptune with one
+core, named cases only:
+
+- `feature/admin-kit`: all five cases that passed on the old code have gone red
+  against a deliberate break, four by the first two breaks and the fifth by the root's
+  alone. Mended, the drain and issuers cases were 9 of 10, the one red being my
+  assertion's wording, since corrected and not yet run again. The three `ServeDrain`
+  cases that waited 5 to 10 s take under 0.6 s. Not committed until that case is green.
+- `feature/cluster-model`: two red tests committed. Written and not yet built: the
+  plain PUT, the 503's words, `persisted`, the port for object reads, the node's
+  standing, the administrators and the break-glass, and tenants as merged fields with
+  decided claims. The way not taken for tenants is in the ignored
+  `build/scratch/way-b/`.
+
+The whole suite was not run.
+
 ## 2026-12-26: the console trial ended
 
 Three members on three build machines served the Tir Admin console from

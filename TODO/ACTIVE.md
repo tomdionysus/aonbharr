@@ -28,17 +28,18 @@ In order:
    outside its io context waits out the listener's `stop_wait`, in tests only.
    Owed: the fifth case green on the mended code. Its new assertion had the wrong
    words for the refusal ("the server's certificate: ..."), now corrected; the
-   run of item 2's second snapshot carries it. Then commit the three test files
-   and report the five by name to the coordinator, saying the root's break and
-   Lugh's are in the tests' own wiring.
+   run of item 2's second snapshot carries it. Then commit the three test files.
+   The five are reported by name to the coordinator, with whose wiring was broken.
 2. The conformance work, on `feature/cluster-model` (off `feature/admin-kit`,
-   worktree `build/model-tree`; pushed once its first run is green). Nothing on it has been built.
+   worktree `build/model-tree`; pushed once its first run is green).
    Two runs on neptune in the ended trial's build tree (to be removed after the
    last), one after the other under one claim. `drain_go.sh stop` is on its last
    part: red, then green, of the first three below. Then `next_go.sh stop`
    (`build/scratch/trial/`): the current worktree, `ServeFiles` red by a swap of
    two answers, then every new case green with admin-kit's three test files over
-   them. Then commit the code, each of the first three alone, the rest apart:
+   them. Neptune is reserved for another project from 16:33Z on 2026-12-26: release
+   the claim when a run ends, and queue for the next. Then commit the code, each of
+   the first three alone, the rest apart:
    - a plain PUT is never refused for others' writes: red committed (`0c938cf`),
      code written. In `put_over` the last of `commits_max` tries carries no
      condition; the earlier ones keep theirs, as the node's own guard;
@@ -110,18 +111,18 @@ Where one differs from the section above or the conformance note, those win.
   on the library's tag with the shared host and on Dannan 0.17.0. "You" showing
   the subject twice is the library's; Tir Admin is told.
 
-**Branches.** `develop` waits for Dagda 0.9.0 on Dannan 0.16.0, both tagged. The
-cluster design may reshape what merges.
+**Branches.** `develop` waits for the first tagged releases of the 4f line, which
+replaces Dagda 0.9.0 on Dannan 0.16.0. Conforming to the design reshapes what merges.
 
 | Branch | State |
 |---|---|
 | `feature/listeners` | 399 of 399 on `build-dev/prefix/usr`; the classical certificate settings remain |
 | `feature/register-majority` | 414 of 416, off `feature/listeners` |
-| `feature/keep-both` | 438 of 440, then the two mended and the intake's 53 of 53; worktree `build/keep-both-tree`; `set-tenant` with hosts merges only with it |
+| `feature/keep-both` | 438 of 440, then the two mended and the intake's 53 of 53; worktree `build/keep-both-tree`; `set-tenant` with hosts was to merge only with it; its rule for tenant records is replaced, its `later_write_wins` for paths stands |
 | `feature/admin-kit` | 432 of 434 on 2026-12-24, off `feature/register-majority`; only named cases since |
 | `feature/cluster-model` | off `feature/admin-kit`, not built |
 
-- The two red, never weakened, wait for Dagda 0.9.0:
+- The two red, never weakened, wait for that Dagda release:
   `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` and the last line of
   `AMemberRestartedAloneReadsWhatItHoldsAndCommitsNothing`. P3.3 and the public
   text say so in a sentence, to be taken out then.
@@ -136,7 +137,8 @@ prefix on the claim board): build `feature/admin-kit` there once, with
 `contract::Cancel`. It lacks `88cefefc3` and `5f0d17deb`: read a red in the
 loader's cases against those first.
 
-**On Dagda 0.9.0 and Dannan 0.16.0, tagged:**
+**On the 4f line's Dagda and Dannan, tagged** (written for 0.9.0 and 0.16.0; check
+each against the line's change log first):
 
 - the loader and the witness take the view of a short read when there is one;
   the loader's reason names the away member from the read's structured evidence,
@@ -267,6 +269,12 @@ built now and the several-keys rule waits for its model.
   tenant, which a record decided whole cannot. It replaces `keep_both` for tenant
   records, below, and the record decided with its claims in one change. Its cost: a
   change of several fields can be seen part way for a moment.
+- **What a tenant was made as is one value, and each change a key over it**
+  (2026-12-26). Why: merged keys arrive one by one, so a tenant made as many keys
+  could be served before its security headers were there. An upload key is known by
+  its verifier, because a withdrawal always wins and an operator must still be able
+  to give an old id a new secret. A tenant with an entry that cannot be read is
+  not served: serving it without that entry would undo a change in silence.
 - **The one-node level is named `persisted`** (2026-12-26): the name Dagda gives
   the same promise, and the stack uses one set of names. It is the tenant's to
   choose and never the default, as the file is lost with the one disk. It replaces
