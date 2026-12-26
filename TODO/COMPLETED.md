@@ -30,6 +30,10 @@ Draft 4g of the design read (changes 52 to 88) and answered, no objection. Writt
 it, not built: a renamed tenant keeps its old name until the new one is confirmed. The
 claims joined the queued run, with two builds that break them.
 
+Also written and not built, in the same run: the host table by decided claims, two
+tenants that swap names, and `names/tenant_writes.*` with nine cases and two breaking
+builds.
+
 The whole suite was not run.
 
 ## 2026-12-26: the console trial ended
