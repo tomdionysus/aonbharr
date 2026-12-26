@@ -61,21 +61,15 @@ In order:
      a member still arriving, with part of a space, answers 503 and not 404 for a
      path it does not find, by `SetState::caught_up`; a cut-off member that had
      caught up answers 404;
-   - tenant changes decided: written, never built, and used by nothing in the
-     daemon. `names/tenant_claims.h` plans the keys that change together;
-     `names/decided_tenants.h` makes, changes and ends a tenant over a port of
-     ours, `TenantKeys`, which has a fake and no adapter until Dagda's change over
-     several keys (G5). The record stays at format 3: the name is found by its
-     claim;
-   - next: the operator's files and the admin API onto it (`names/tenant_intake.cpp`
-     loses the every-member check, the witness and the lease), and first-decided
-     claims in place of a host claimed twice served by neither (`names/route.h`).
-     Asked of the coordinator, 2026-12-26: the design's 3.7 has a cut-off node make
-     and change a tenant at once, which a wholly decided record cannot. We recommend
-     the record merged by field (a withdrawn upload key never comes back) and the
-     name and each host a decided claim of one key, which needs no change over
-     several keys; `decided_tenants` is the other way. Neither goes further until
-     it is answered;
+   - tenants, by the note's "Tenants" (ruled 2026-12-26): merged fields under a
+     random identity, and a decided claim of one key for the name and each host.
+     To write, red first: the fields' keys, values and fold, with a fuzz target;
+     the claims over a port with a fake (its adapter waits for G5); then the admin
+     API, the operator's files (`names/tenant_intake.cpp` loses the every-member
+     check, the witness and the lease) and `names/route.h`, which serves a host by
+     its claim. `names/decided_tenants.*` and the plan in `names/tenant_claims.*`,
+     uncommitted and never built, are for the way not taken: remove them, and keep
+     the identity and the claims' keys;
    - "waiting, not founded" on the operations listener: `node/standing.h` judges
      the node's states as the check `aonbharr.cluster`, with its tests, never
      built. Dannan's `Cluster::states` and its events feed it at step 7 (the
@@ -87,8 +81,7 @@ In order:
      Dannan's `member` event.
 3. Remove what the design replaces (the note, "What goes").
 
-Not built until its model passes: a change over several keys (4.7), so nothing
-that makes a tenant ships before it.
+Nothing of ours is a change over several keys (4.7), so nothing waits for its model.
 
 Dannan's and Dagda's first headers are out (the note, "The headers"): our ports
 and fakes are written against them now. Hosts move onto the real thing when
@@ -96,8 +89,11 @@ Dannan's contract 2 works (its step 7).
 
 Answered on 2026-12-26: feature branches, designs included, may be committed and
 pushed, and a merge to `develop`, a tag or a release still needs Tom's yes (Tom);
-the trial stops (Tom; done); the tenant commit waits for the model, built
-against a fake, none of it shipped and not split (the coordinator).
+the trial stops (Tom; done); tenants are merged fields and single-key claims, which
+replaces "the tenant commit waits for the model" (the coordinator). The 4f line
+replaces Dannan 0.16.0 and Dagda 0.9.0 as releases (Tom, 16:00Z, relayed): where
+this plan waits for those two, it waits for the first releases of that line. Their
+numbers, and whether 0.17.0 stands for the first install, are not said yet.
 Nothing is installed on a live node before the new releases.
 
 ## Standing facts behind the work
@@ -262,10 +258,15 @@ tests written with their code were not each watched failing.
 ### The cluster design (Tom, 2026-12-25 and 26, relayed; rounds 12 to 31)
 
 In the conformance note, with the reasons. In short: a plain upload never needs a
-majority; tenants, names and hosts are decided; a conditional upload is
+majority; a tenant's fields are merged, its name and hosts decided claims; a conditional upload is
 decided; two clusters never merge; an operator founds, once; stable parts are
 built now and the several-keys rule waits for its model.
 
+- **A tenant is merged fields and single-key claims** (the coordinator, 2026-12-26,
+  from the design's 3.7). Why: a cut-off node must be able to make and change a
+  tenant, which a record decided whole cannot. It replaces `keep_both` for tenant
+  records, below, and the record decided with its claims in one change. Its cost: a
+  change of several fields can be seen part way for a moment.
 - **The one-node level is named `persisted`** (2026-12-26): the name Dagda gives
   the same promise, and the stack uses one set of names. It is the tenant's to
   choose and never the default, as the file is lost with the one disk. It replaces
