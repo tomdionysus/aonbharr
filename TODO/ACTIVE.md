@@ -60,8 +60,11 @@ In order:
    shape on `TenantWrites` (the note); both go in with the adapters. Then who asks again for
    claims that wait, for old names kept and for those of a tenant that has ended
    (`claims_of_the_ended`): the loader, when the claims or the cluster's reach change.
-   Any node finishes a rename (Decisions, "Claims on names given up"): it needs the
-   version of each entry from `TenantSpace`, in the fake until Dagda's merged read gives it.
+   In hand beside it: any node finishes a rename (Decisions, "Claims on names given up"),
+   as a pure rule in new files, `names/claim_record.*` with its test and a fuzz target: a
+   claim's encoding, and what is due of the claims read (to take, to write again, to give
+   up). Then `ClaimKeys` carries the record and compares on it, lists every decided claim,
+   and the keeper that asks again is built on the rule.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
@@ -281,6 +284,17 @@ tests written with their code were not each watched failing.
 - A host whose field is later than its claim is shown `waiting` and served all the same
   while the decided claim is the tenant's: two sides of a split may both have added it, and
   a host served must not go dark for want of a majority. Sent as our reading.
+
+- How a version is judged: Dagda's `EntryVersion` (its contract header, version 10) is opaque
+  and never compared by a host, so the store is asked what its copy has seen. A claim keeps
+  the identity, the entry that asked (`made`, `name` or `host/<host>`) and that entry's
+  version. A tenant's field can be two entries, what it was made as and a later change, so a
+  claim is given up when the copy has seen the entry that asked and the tenant, by all its
+  entries, asks for the name nowhere. `cannot_say` and `not_seen` free nothing. The end of
+  a tenant needs no version, as its mark is never removed.
+- A claim is confirmed only while it names the entry that asks now, at the version that
+  stands; else it is written again. `Covering` does not tell "it stands" from "written
+  since", so this is asked of Dagda through the coordinator; until then only our fake says it.
 
 ### The operator's files over merged tenants (2026-12-26)
 
