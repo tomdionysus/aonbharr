@@ -39,6 +39,7 @@ add_library(aonbharr STATIC
   serve/request.cpp
   serve/spool.cpp
   serve/spool_opener.cpp
+  serve/object_reads.cpp
   serve/upload_key.cpp
   serve/uploads.cpp
   version.cpp

@@ -16,8 +16,12 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <boost/asio/post.hpp>
+#include <chrono>
 #include <filesystem>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -35,7 +39,25 @@ using namespace aonbharr::names::test;
 using namespace aonbharr::serve::test;
 using aonbharr::serve::Files;
 using aonbharr::serve::FilesOptions;
+using aonbharr::serve::ObjectRead;
+using aonbharr::serve::ReadAnswer;
 using dannan::status::LogLevel;
+
+// The store's reads until a test says what every read is to come to.
+class SaidReads : public aonbharr::serve::ObjectReads {
+ public:
+  explicit SaidReads(dagda::Context& store) : _store(store) {}
+  void read(const dagda::store::ObjectId& id, std::chrono::milliseconds deadline, boost::asio::any_io_executor executor,
+            std::function<void(ObjectRead)> done) override {
+    if (!said) return _store.read(id, deadline, std::move(executor), std::move(done));
+    boost::asio::post(executor, [done = std::move(done), said = *said] { done(said); });
+  }
+
+  std::optional<ObjectRead> said;
+
+ private:
+  aonbharr::serve::StoreReads _store;
+};
 
 // The files of a cluster's namespace behind a real HTTP server.
 class Serving : public HttpServing {
@@ -43,9 +65,9 @@ class Serving : public HttpServing {
   explicit Serving(std::shared_ptr<const Tenants> given = tenants({{"acme", 10}}), FilesOptions options = {}, size_t size = 1,
                    size_t replicas = default_replicas)
       : HttpServing(std::move(given), size, {}, replicas) {
+    reads = std::make_unique<SaidReads>(cluster.stores.api(0));
     files = std::make_unique<Files>(
-        cluster.stores.api(0), *cluster.names, [this] { return current; }, cluster.world.io.get_executor(), dannan::status::ScopedLogger(log, "aonbharr.serve"),
-        options);
+        *reads, *cluster.names, [this] { return current; }, cluster.world.io.get_executor(), dannan::status::ScopedLogger(log, "aonbharr.serve"), options);
     dannan::http::Router router;
     files->add_routes(router);
     start(std::move(router));
@@ -55,6 +77,7 @@ class Serving : public HttpServing {
     files->stop();
   }
 
+  std::unique_ptr<SaidReads> reads;
   std::unique_ptr<Files> files;
 };
 
@@ -454,6 +477,35 @@ TEST(ServeFiles, AFileWhoseBytesNoMemberInReachHoldsIs503UntilOneIsBack) {
   EXPECT_TRUE(cluster.until([&] { return serving.get("/elsewhere").body() == text; }));
 }
 
+// The cluster design, answers to a read: `named_and_gone` is final, and its path still names a file. So it is
+// neither 404 nor a 503 that asks the client to come back, and the operator is told which.
+TEST(ServeFiles, AFileNobodyHoldsAnyMoreIsA500AndIsLoggedAsAnError) {
+  Serving serving;
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  serving.put("/lost", serving.cluster.entry("lost"));
+  serving.reads->said = ObjectRead{ReadAnswer::named_and_gone, nullptr, "every holder has answered"};
+
+  const auto got = serving.get("/lost");
+  EXPECT_EQ(got.result_int(), 500u);
+  EXPECT_EQ(got.count(Field::retry_after), 0u);
+  EXPECT_EQ(got.body().find("holder"), std::string::npos) << "the client is not told of the members";
+  EXPECT_EQ(serving.log->count(LogLevel::error, "/lost"), 1u) << serving.log->text();
+}
+
+TEST(ServeFiles, AFileWhoseCopiesAreOutOfReachIsA503AndMayComeBack) {
+  Serving serving;
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  serving.put("/away", serving.cluster.entry("away"));
+  for (const auto answer : {ReadAnswer::copies_unreachable, ReadAnswer::unavailable}) {
+    serving.reads->said = ObjectRead{answer, nullptr, "not now"};
+    const auto got = serving.get("/away");
+    EXPECT_EQ(got.result_int(), 503u);
+    EXPECT_EQ(field(got, Field::retry_after), "1");
+  }
+  serving.reads->said.reset();
+  EXPECT_EQ(serving.get("/away").body(), "away");
+}
+
 // storage.data.replicas at the number of members: every member holds every file, so one left alone lacks none.
 TEST(ServeFiles, WithACopyOnEveryMemberOneCutOffServesEveryFile) {
   Serving serving(tenants({{"acme", 100}}), {}, 4, 4);
@@ -484,9 +536,10 @@ TEST(ServeFiles, WithACopyOnEveryMemberOneCutOffServesEveryFile) {
 
 TEST(ServeFiles, RefusesOptionsOutOfBounds) {
   PathsCluster cluster;
+  aonbharr::serve::StoreReads reads(cluster.stores.api(0));
   const auto make = [&](FilesOptions options) {
     Files files(
-        cluster.stores.api(0), *cluster.names, [] { return std::shared_ptr<const Tenants>(); }, cluster.world.io.get_executor(),
+        reads, *cluster.names, [] { return std::shared_ptr<const Tenants>(); }, cluster.world.io.get_executor(),
         dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "aonbharr.serve"), options);
   };
   FilesOptions options;

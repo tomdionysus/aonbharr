@@ -70,8 +70,9 @@ class Uploading : public HttpServing {
     EXPECT_TRUE(cluster.until([&] { return emptied->has_value(); }));
     EXPECT_EQ(*emptied, SpoolEnd::done);
 
+    reads = std::make_unique<StoreReads>(cluster.stores.api(0));
     files = std::make_unique<Files>(
-        cluster.stores.api(0), *cluster.names, [this] { return current; }, executor, dannan::status::ScopedLogger(log, "aonbharr.serve"), FilesOptions{});
+        *reads, *cluster.names, [this] { return current; }, executor, dannan::status::ScopedLogger(log, "aonbharr.serve"), FilesOptions{});
     uploads = std::make_unique<Uploads>(
         cluster.stores.api(0), *cluster.names, *spool, [this] { return current; }, executor, cluster.time, wall,
         [this] {
@@ -125,6 +126,7 @@ class Uploading : public HttpServing {
   dannan::sched::ClassGates gates{&time, {}, {}, [] { return 0.0; }};
   std::unique_ptr<dannan::sched::WorkerPool> pool;
   std::unique_ptr<Spool> spool;
+  std::unique_ptr<StoreReads> reads;
   std::unique_ptr<Files> files;
   std::unique_ptr<Uploads> uploads;
 };
