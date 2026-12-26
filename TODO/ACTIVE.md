@@ -65,6 +65,16 @@ In order:
    `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
    `EntriesWritten` does not say which nodes were not seen to hold a write, which the log must
    name, so the port and `TenantSaved` gain them.
+   Settled for the API while reading (the note, "Tenants", holds the rest):
+   - `claims` is `{"name": <state>, "hosts": {<host>: <state>}}`; a tenant's list has `name` as a
+     field to sort, filter and search on, by a shape of its own (`named_tenant_list()`);
+   - a tenant with an entry that cannot be read, or still arriving, is not left out: the list and
+     a GET answer `{"id", "unreadable"}`, as the paths' list does, with no ETag. The text says how
+     many entries, never their keys, as an upload key's entry is named by its verifier;
+   - `DELETE` takes such a tenant too, or it would stay for ever; with `If-Held` it is 412, as no
+     tag can match. `TenantWrites::end` gains a guard for this, told none for such a tenant;
+   - a PUT carries the tenant's upload keys over, as its body never names them;
+   - the ETag is over the name, then the record's encoding, whose first byte no name can hold.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
