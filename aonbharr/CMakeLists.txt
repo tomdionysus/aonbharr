@@ -31,6 +31,7 @@ add_library(aonbharr STATIC
   names/tenant_order.cpp
   names/tenant_witness.cpp
   node/admin.cpp
+  node/held_administrators.cpp
   node/issuers.cpp
   node/listeners.cpp
   node/settings.cpp

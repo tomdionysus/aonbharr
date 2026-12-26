@@ -29,6 +29,7 @@ add_executable(aonbharr_tests
   names_tenant_witness_test.cpp
   names_tenant_test.cpp
   node_admin_test.cpp
+  node_held_administrators_test.cpp
   node_ioc_check_test.cpp
   node_issuers_test.cpp
   node_listeners_test.cpp
