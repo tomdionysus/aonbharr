@@ -18,16 +18,20 @@ for from each project, is
 
 In order:
 
-1. The test debt on `feature/admin-kit`: `test/fixtures/serving.h` and
-   `test/node_issuers_test.cpp` are changed. `sh build/scratch/trial/stop_go.sh`
-   is running them on neptune under the claim named `stop` (2026-12-26 15:05Z):
-   the mended run, then two breaks. The same claim then runs item 2. Then release the claim, commit the two
-   files, and report the five red cases by name to the coordinator, saying two
-   of the breaks are in the tests' own wiring.
+1. The test debt on `feature/admin-kit`, under the claim named `stop` on neptune.
+   The mended run passed, 11 of 11, and the issuers' cases fell from 5 s to
+   0.1 s and less: a server stopped from outside its io context waits out the
+   listener's `stop_wait`, in tests only. Three `ServeDrain` cases still took 5
+   to 10 s for the same cause in their own calls; mended in
+   `test/serve_drain_test.cpp`, not run. Two breaks are running
+   (`build/scratch/trial/stop_go.sh`). Then
+   `sh build/scratch/trial/drain_go.sh stop` runs the drain's cases and item 2;
+   commit the three test files, and report the five red cases by name to the
+   coordinator, saying two of the breaks are in the tests' own wiring.
 2. The conformance work, on `feature/cluster-model` (off `feature/admin-kit`,
    worktree `build/model-tree`; pushed once its first run is green). Nothing on it has been built.
-   `sh build/scratch/trial/model_go.sh <claim name>` runs it on neptune in the
-   trial's build tree, under a claim, after item 1: red, then green, by named
+   `model_go.sh`, which `drain_go.sh` ends with, runs it on neptune in the
+   ended trial's build tree (to be removed after the last run): red, then green, by named
    cases. Green is the snapshot `build/scratch/trial/model-green/`, the first three
    below. Then commit the code, the level apart from the other two:
    - a plain PUT is never refused for others' writes: red committed (`0c938cf`),
@@ -46,7 +50,15 @@ In order:
      snapshot, not built. Dagda's adapter cannot say it before G3. Take a new
      snapshot after the first run, add `ServeFiles.*` and `ServeDrain.*` to
      `model.sh`'s filter, see it red by a break of the switch, and commit it alone;
-   - next: tenant changes decided, identity and first-decided claims (an exact
+   - next, red first: a member that is cut off serves what it holds
+     (`names/tenant_loader.cpp` `load`, `names/namespace.cpp` `read_head`). Both
+     take an unfinished `HeadRead::converged` as a failure. Take the view it
+     gives, or a `HeadRead::local` one, serve from it, and keep retrying the
+     converged read; with no view at all, 503 as now. Until a converged read has
+     finished, a path that is not there is 503, not 404 (`look_up`'s `absent`),
+     behind a caught-up mark on the space that Dannan's `SetState::caught_up`
+     later sets;
+   - then: tenant changes decided, identity and first-decided claims (an exact
      host already wins over a wildcard, `names/route.cpp`); local reads while
      cut off; 404 only once the space has caught up (G4); "waiting, not founded"; seeds and break-glass.
 3. Remove what the design replaces (the note, "What goes").
