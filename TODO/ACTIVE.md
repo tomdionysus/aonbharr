@@ -27,26 +27,28 @@ In order:
    (`names/tenant_fields.*`, `tenant_claims.*`, `tenant_claiming.*`,
    `HostTable::of_claims`).
 
-   Committed here and not pushed until their runs on neptune are green (claim `model`, one
-   core; the runners are `build/scratch/trial/next3_run.rb`, `next4_run.rb`, `next6_run.rb`,
-   each after the one before; a red is mended before the push):
-   - next3: the operator's files over `TenantWrites` (`names/tenant_order.*`,
-     `tenant_files.*`), five places broken, then as written;
-   - next4: `names/tenant_writes.*`, the short spread of an upload (`Tir-Spread`, and `spread`
-     in the body) and the one-node level, `persisted`. One red is expected in its green
-     run, never weakened, until Dagda acknowledges a path's commit on `held` (G2):
-     `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone`;
-   - next6: the rule for claims (`names/claim_record.*`) and the settling of them by any
-     node from what it reads (`names/tenant_space.h`, `tenant_claiming.*`).
-   The dashboard's part of the one-node level is not committed: it waits for its own gate,
-   on the cluster.
-2. In hand: `names/claim_keeper.*`, which settles every claim after a wake (the tenants, the
-   claims or the members within reach changed) and again by the retry policy while something
-   is undone. Written with its cases (`names_claim_keeper_test.cpp`), not compiled: next7,
-   red then green. Then the operator's act on the loopback route for a claim whose version no
-   copy has. With the adapters: `add-tenant` and `set-tenant` write the new files, the admin
-   API goes onto `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and
-   `TenantChange::base` go.
+   Also committed there: the operator's files over `TenantWrites`, an upload's short spread
+   and the one-node level, each run red and green (`COMPLETED.md`). One case stays red, never
+   weakened, until Dagda acknowledges a path's commit on `held` (G2):
+   `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone`.
+
+   Queued on neptune, one core (`build/scratch/trial/next6_run.rb`, claim `model`; logs
+   `/home/tom/aonbharr/trial/next6-*.log`), five broken builds, then as written; the branch's
+   commits after `abe6648` are pushed when it is green, and a red is mended first:
+   - the rule for claims (`names/claim_record.*`) and their settling by any node
+     (`names/tenant_space.h`, `tenant_claiming.*`);
+   - `names/claim_keeper.*`, which settles every claim after a wake (the tenants, the claims or
+     the members within reach changed) and again by the retry policy while something is undone;
+   - `names/claim_release.*`, the operator's act for a claim whose asking was lost. It goes onto
+     Dannan's operator route, behind its check of the node's key, with step 7;
+   - the smoke test's list of fuzz targets, which two new targets had made red.
+2. Next: the gate of the dashboard's part of the one-node level, not committed, on the
+   cluster, never the Mac. Then the administrators' seed (entry 124: a seeded issuer's identity
+   from the founding's id and its URL; an identity with a record or a withdrawal is not
+   written again; a "seeded" mark, kept for good), and the port's mapping onto Dagda's header
+   revision 3 (`1f0584be5`, `stands_now`). With the adapters: `add-tenant` and `set-tenant`
+   write the new files, the admin API goes onto `TenantWrites`, and `names/tenant_intake.*`,
+   `tenant_witness.*` and `TenantChange::base` go.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
@@ -63,7 +65,7 @@ kept and tried again, and nothing is said to be made. The mend is the
 Draft 4g is answered "no objection": its text of 6cbc000e, and on 2026-12-26 its entries
 89 to 114 (`bfea9e73`), which ask no change of ours, 115 to 119 (`cbe832b1`), with one
 condition on 115 (below, "Claims on names given up"), now its entry 120, and 120 to 125
-(`19a0ca64`). Asked with that: that a token's hash may stand as an administrator's random id.
+(`19a0ca64`), and 126 and 127 (`bd7fcb47`). A hash of a random secret is a random id (3.8), so our tokens stay as they are..
 `name_unconfirmed` is the fixed name of that mark wherever it is printed as data. An end of a wait after the change was sent
 is `timed_out`, not known made; `cancelled` means nothing was sent (112). `caught_up` counts
 the node itself, so a cluster of one is caught up (99). We do not use the kit's `UserStore`:
@@ -265,7 +267,11 @@ tests written with their code were not each watched failing.
 - Our condition, sent: a claim is also given up when the field asks for no name at all, as
   when a host is dropped with none in its place.
 - A tenant not known here is no evidence. A claim whose version no copy has, its write lost
-  with its node, is freed by an operator's act on the loopback route, which we owe.
+  with its node, is freed by an operator's act (`names/claim_release.h`). A node can say only that
+  its own copy has not seen the asking, so the operator decides, and frees nothing a tenant asks
+  for here. Freed wrongly, the name is claimed again when the asking arrives.
+- A claim an opening did not take, or a set of claims opened with no store (4.7, 4.9), needs no
+  choice of ours: the claims are worked out again from the entries.
 - A host whose field is later than its claim is shown `waiting` and served all the same
   while the decided claim is the tenant's: two sides of a split may both have added it, and
   a host served must not go dark for want of a majority. Sent as our reading.
@@ -279,8 +285,7 @@ tests written with their code were not each watched failing.
   a tenant needs no version, as its mark is never removed.
 - A claim is confirmed only while it names the entry that asks now, at the version that
   stands; else it is written again. `Covering` does not tell "it stands" from "written
-  since"; Dagda has accepted a flag for it, `CoveringRead::stands_now`, in its header's
-  revision 3. A host compares by the flag, never by a version's bytes.
+  since"; Dagda's flag for it is `CoveringRead::stands_now`, in its header's revision 3. A host compares by the flag, never by a version's bytes.
 - The entries are read after the look at the versions, never before: older entries would show
   a name taken back as one given up.
 - Each node waits between one and two seconds, drawn at random, from a wake to its pass: all are

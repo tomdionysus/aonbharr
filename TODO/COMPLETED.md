@@ -2,6 +2,21 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-26: the operator's files, the short spread and the one-node level
+
+On `feature/cluster-model` (`16878b0`, `74d0a65`, `4ee97a4`), neptune, one core, named cases
+once, not pushed before the claims' run is green.
+
+- The operator's files over merged tenants: five places broken, 40 passed and 6 failed; as
+  written 45 passed, 1 failed. The five breaks each have their red. The sixth, in both, was
+  `FuzzSmoke.EveryTargetIsRegistered`, whose list lacked the new target; mended after, in the
+  claims' run.
+- The short spread, the levels and the claims' two owed reds: broken, 88 passed and 5 failed;
+  as written 102 passed, 1 failed, the one-node level's case that waits for Dagda's G2, red in
+  both.
+
+The whole suite was not run.
+
 ## 2026-12-26: the first pieces of the cluster design, seen red and green
 
 On neptune, one core, named cases once, on the trial's private prefix.
