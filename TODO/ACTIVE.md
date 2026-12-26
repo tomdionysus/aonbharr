@@ -38,8 +38,8 @@ In order:
    claim `model`, builds the snapshot `next/` in the ended trial's build tree
    (removed after the last run) and gives the claim back. It runs `ServeFiles` red
    by a swap of two answers, `NamesTenantClaiming` red by two builds with breaks
-   (between them each of its ten cases), then every new
-   case with admin-kit's three test files.
+   (between them each of its ten cases), `NamesTenantWrites` red by two more, then
+   every new case with admin-kit's three test files.
    When it is green, commit each of these apart, with its documents:
    - the one-node level, `persisted`: built. An upload's content is taken on one copy.
      `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone` stays red, never
@@ -68,9 +68,16 @@ In order:
      `ClaimKeys` (its adapter waits for G5), with a fake and ten cases. A renamed
      tenant keeps its old name until the new one is confirmed, unless another tenant
      asks for it (4g, 3.7): `claims_others_want` works out who asks.
-     To write, red first: the admin API,
-     the operator's files (`names/tenant_intake.cpp` loses the every-member check,
-     the witness and the lease). `HostTable::of_claims` with `hosts_served` serves a
+     `names/tenant_writes.*` makes, changes and ends a tenant over them, on what this
+     node holds and at once, behind the port `TenantSpace` (its adapter waits for the
+     merged spread, Dagda's step 6), with a fake and nine cases.
+     To write, red first: the admin API on `TenantWrites` (a tenant by its
+     identity, its claims and `Tir-Spread` in the answer), and the operator's files:
+     `names/tenant_intake.*` keeps only reading a file, writing it through
+     `TenantWrites` and removing it, and loses the every-member check, the witness, the
+     lease, the base version and the request's spool file. Then who asks again for
+     claims that wait, for old names kept, and for those of a tenant that has ended
+     (the loader, when the claims or the cluster's reach change). `HostTable::of_claims` with `hosts_served` serves a
      host by its claim, written with a case, not built; the loader still builds the
      old table until G5;
    - "waiting, not founded" on the operations listener: `node/standing.h` judges
@@ -287,6 +294,10 @@ built now and the several-keys rule waits for its model.
 - **A renamed tenant keeps its old name until the new one is confirmed**, unless
   another tenant asks for it (2026-12-26, the design's 3.7). Why: a rename that
   loses would leave it with no name, and two that swap would wait on each other.
+- **A tenant write is made at once and never spooled** (2026-12-26). Why: a merged
+  write needs no other member, so there is nothing to wait for on disk. A second
+  write of one tenant on one node is `busy`, or both could pass one If-Match. A
+  tenant with an unreadable entry can still be ended, or it would stay for ever.
 - **What a tenant was made as is one value, and each change a key over it**
   (2026-12-26). Why: merged keys arrive one by one, so a tenant made as many keys
   could be served before its security headers were there. An upload key is known by

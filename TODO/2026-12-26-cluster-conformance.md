@@ -80,6 +80,9 @@ Ruled by the coordinator on 2026-12-26, from the design's 3.7.
   (`names/tenant_claiming.h`).
 - A change of several fields may be seen part way by another node for a moment.
   Each field is valid by itself, and a change sent again finishes it.
+- A write is judged by what this node holds, made at once and answered with its
+  spread and where each claim stands (`names/tenant_writes.h`). A write whose end
+  is not learnt asks for no claim.
 
 ## Names
 
