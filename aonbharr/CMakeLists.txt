@@ -26,6 +26,7 @@ add_library(aonbharr STATIC
   node/listeners.cpp
   node/settings.cpp
   node/stand_down.cpp
+  node/standing.cpp
   node/status.cpp
   node/versions.cpp
   serve/admin_api.cpp
