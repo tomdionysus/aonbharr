@@ -299,21 +299,12 @@ TEST(ServeTenantApi, WhatCannotBeReadOrIsNotKnownMadeIsAskedAgain) {
 TEST(ServeTenantApi, ASecondWriteOfATenantInHandIsBusy) {
   OfTenants here;
   here.make("acme");
-  std::optional<Reading> second;
-  here.space.before_write = [&] {
-    if (second) return;
-    const auto body = body_of("carp");
-    second = here.begin(here.connect(), "PUT " + at(first_id) + " HTTP/1.1\r\nHost: node.example\r\n" + admin +
-                                            "Content-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body);
-  };
   here.space.hold_writes = true;
   const auto body = body_of("bolt");
   const auto first = here.begin(here.connect(), "PUT " + at(first_id) + " HTTP/1.1\r\nHost: node.example\r\n" + admin +
                                                     "Content-Type: application/json\r\nContent-Length: " + std::to_string(body.size()) + "\r\n\r\n" + body);
-  ASSERT_TRUE(here.cluster.until([&] { return second.has_value(); }));
-  const auto refused = here.finish(*second);
-  ASSERT_TRUE(refused);
-  expect_error(*refused, 503, "busy");
+  ASSERT_TRUE(here.cluster.until([&] { return here.space.writes.size() == 2; }));
+  expect_error(here.send("PUT", at(first_id), body_of("carp")), 503, "busy");
   here.space.release();
   const auto made = here.finish(first);
   ASSERT_TRUE(made);
