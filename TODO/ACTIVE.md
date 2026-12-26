@@ -42,11 +42,16 @@ In order:
      ended tenant still has.
    Then commit the three apart, `build/scratch/split.rb` writing the shared lists, and
    push.
-2. Next to write: the operator's files over `TenantWrites`. `names/tenant_intake.*`
-   keeps only reading a file, writing it through `TenantWrites` and removing it, and
-   loses the every-member check, the witness, the lease, the base version and the
-   request's spool file. The admin API's shape on it is in the note. Both go in with the
-   adapters, as the daemon needs a tenant store until then. Then who asks again for
+2. In hand: the operator's files over `TenantWrites`, in new files beside the old, bound to
+   nothing until the adapters come, when `names/tenant_intake.*`, `tenant_witness.*` and
+   `TenantChange::base` go: `names/tenant_order.*` (what a file holds, with its fuzz
+   target), `names/tenant_files.*` (reads one, writes it, removes it, tries again) and
+   their tests, on `FakeTenantSpace`, `FakeClaimKeys` and the simulated disk. How is under
+   Decisions, "The operator's files over merged tenants". `TenantWrites::add` changes with
+   it, so commit `tenant_writes.*` first from the snapshot the queued run builds
+   (`build/scratch/trial/next/`), then this. After it: `add-tenant` and `set-tenant`
+   write the new files, and the admin API's shape on `TenantWrites` (the note); both go in
+   with the adapters. Then who asks again for
    claims that wait, for old names kept and for those of a tenant that has ended
    (`claims_of_the_ended`): the loader, when the claims or the cluster's reach change.
    To settle: an old name kept is forgotten in a crash, and no other node may give it
@@ -249,6 +254,23 @@ tests written with their code were not each watched failing.
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+### The operator's files over merged tenants (2026-12-26)
+
+- A file to add a tenant holds the identity it is to have, drawn by `add-tenant`, and
+  `TenantWrites::add` is given it and draws none. An add whose end was not learnt, or that a
+  crash cut short, then writes the same keys when it is made again, never a second tenant;
+  and one that has since ended is not brought back.
+- An add found made already has its claims asked for again, since the first try may
+  have ended before it asked.
+- A change's file, before the write, is given the identity it is made to and what the
+  fields it names held. Made again, it is made only while they hold that still, and is
+  otherwise left and named. So a crash never undoes a later change to those fields, and one
+  to other fields does not stand in its way, as the record's version would.
+- No other member is asked. The log says how many hold the write of how many sought, and
+  which claims are not had, by name: the operator must act on them.
+- Two tenants of one name, made on two sides of a split: a change by name is left
+  and named, as the name does not say which.
 
 ### The cluster design (Tom, 2026-12-25 and 26, relayed; rounds 12 to 31)
 
