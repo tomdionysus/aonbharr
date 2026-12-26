@@ -41,6 +41,12 @@ HostTable::HostTable(const std::map<std::string, Tenant>& tenants) {
   }
 }
 
+HostTable HostTable::of_claims(std::map<std::string, std::string> served) {
+  HostTable out;
+  out._owner = std::move(served);
+  return out;
+}
+
 std::optional<std::string> HostTable::select(std::string_view field) const {
   if (field.size() > host_field_max_bytes) return std::nullopt;
   const std::size_t colon = field.find(':');

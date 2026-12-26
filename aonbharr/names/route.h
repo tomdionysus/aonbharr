@@ -44,6 +44,10 @@ class HostTable {
   // Records keyed by tenant id; each record's hosts are already valid (decode_tenant checks them).
   explicit HostTable(const std::map<std::string, Tenant>& tenants);
 
+  // Each valid host with the one tenant whose decided claim it is (names/tenant_claims.h), so none is in
+  // conflict. It takes the place of the constructor above once Dagda decides claims.
+  static HostTable of_claims(std::map<std::string, std::string> served);
+
   // The tenant a Host field (RFC 9110 7.2: uri-host, then an optional port) names: the host
   // compared without case (RFC 9110 4.2.3), one trailing `.` ignored, an exact name before a
   // wildcard, and a wildcard covering exactly one more label (RFC 6125 6.4.3). Nothing for an IP
@@ -55,6 +59,8 @@ class HostTable {
   const std::vector<HostConflict>& conflicts() const noexcept { return _conflicts; }
 
  private:
+  HostTable() = default;
+
   std::map<std::string, std::string> _owner;  // host, exact or `*.`, to tenant id
   std::vector<HostConflict> _conflicts;
 };

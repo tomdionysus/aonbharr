@@ -26,7 +26,7 @@ option(AONBHARR_BUILD_FUZZING "Build each fuzz target as its own binary (libFuzz
 # Every parser of untrusted bytes, aonbharr/fuzz/<format>_fuzz.cpp: smoked by aonbharr_tests, and
 # a libFuzzer binary each with AONBHARR_BUILD_FUZZING.
 set(AONBHARR_FUZZ_TARGETS administrator authorization cache_control digest entry host listing media_type path tenant
-  tenant_change tenant_holding)
+  tenant_change tenant_fields tenant_holding)
 
 # Boost and OpenSSL come only through dannan::dannan, at Dannan's pins: one found here first would
 # define its targets from another copy, and Dannan's own lookup would reuse it.
