@@ -69,8 +69,10 @@ In order:
    - `If-Held` is written on `feature/if-held` (`51fb3b2`, off `feature/cluster-model`, worktree
      `build/if-held-tree`, local, not compiled) by the kit's own `Call::if_held`. That is on
      Dannan's `develop` (`d422d63c`) and in none of the prefixes we build on, so it is built and
-     run on a private prefix of that `develop` with Dagda's repin. Below it the API ignores the
-     field. Its two new cases need their red too;
+     run on Lir's private prefix of that `develop` with Dagda's repin (`b0e62f15`, `6c77b6dac`),
+     read only, once Lir says it is ready. The run is written (`build/scratch/run_if_held.sh
+     <host> <address>`): three lines broken, `ServeTenantApi` once, then the admin API's suites as
+     written. Below that `develop` the API ignores the field;
    - on the same branch, as they change with the swap and not before it: the document
      (`aonbharr/admin/openapi.json`), the dashboard's client (`app/api.ts`) and its stand-in
      (`standin/standin.ts`: options `spread`, `waiting`, `unreadable`, and `acme_id`) are written.
