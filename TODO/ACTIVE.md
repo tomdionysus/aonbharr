@@ -61,8 +61,11 @@ In order:
      random identity, and a decided claim of one key for the name and each host.
      Written with their tests and a fuzz target, never built, used by nothing:
      `names/tenant_fields.*` (what the entries come to, and what a change writes)
-     and `names/tenant_claims.*` (where each claim stands). To write, red first: the
-     claims over a port with a fake (its adapter waits for G5); then the admin API,
+     and `names/tenant_claims.*` (where each claim stands). Written after the snapshot
+     was frozen, so in no run yet: `names/tenant_claiming.*`, which takes and gives up
+     claims over the port `ClaimKeys` (its adapter waits for G5), with a fake and seven
+     cases; its next run needs `NamesTenantClaiming` seen red by a break, as test and
+     code were written together. To write, red first: the admin API,
      the operator's files (`names/tenant_intake.cpp` loses the every-member check,
      the witness and the lease) and `names/route.h`, which serves a host by its
      claim;
@@ -76,6 +79,13 @@ In order:
      never built, and wired to nothing. The space itself needs G1, and the seed
      Dannan's `member` event.
 3. Remove what the design replaces (the note, "What goes").
+
+Draft 4g of the cluster design waits for our answer to the coordinator ("no objection"
+or conditions). It fixes how a short spread is said over HTTP: the header
+`Tir-Spread: held=<n>, sought=<m>` and a body field `spread` with both, on a 200 or
+201 and never a 204. Our upload's answer has `write.held`, and DELETE's must follow.
+Dagda's second header revision adds `ClassedWrite::spread` and `SpreadEvidence::members`;
+the merged register's spread comes in its step 6.
 
 Nothing of ours is a change over several keys (4.7), so nothing waits for its model.
 
