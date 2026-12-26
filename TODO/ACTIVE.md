@@ -94,12 +94,15 @@ In order:
 3. Remove what the design replaces (the note, "What goes").
 
 The coordinator was told "no objection" to draft 4g on 2026-12-26, for the text of the
-hash above; it had named another hash, so a later text is answered again. A short
-spread over HTTP, from its message and not yet in the draft (we asked which file
-records it): the header `Tir-Spread: held=<n>, sought=<m>` and a body field `spread`
-with both, on a 200 or 201 and never a 204. Our upload's `write.held` gives way to it,
-and DELETE's answer follows; red first. A cluster of one is not short for ever, as the
-count sought is bounded by the members that may hold the class.
+hash above; it had named another hash, so a later text is answered again. A write
+short of its spread, and the guard `If-Held` on merged objects, are recorded in Tir
+Admin's `docs/admin-api.md`, "Changes": the header `Tir-Spread: held=<n>, sought=<m>`
+and a body field `spread` with both, only when short, on a 200 or 201 and never a 204,
+the members named in the log alone. An upload's answer says it of the file's content
+(`serve/uploads.cpp`, written with its cases, not built), in place of `write.held`. The
+path entry's own spread, and so DELETE's, waits for Dagda's step 6. A cluster of one
+is not short for ever, as the count sought is bounded by the members that may hold the
+class.
 Dagda's second header revision adds `ClassedWrite::spread` and `SpreadEvidence::members`;
 the merged register's spread comes in its step 6.
 
@@ -298,7 +301,7 @@ built now and the several-keys rule waits for its model.
   loses would leave it with no name, and two that swap would wait on each other.
 - **A tenant write is made at once and never spooled** (2026-12-26). Why: a merged
   write needs no other member, so there is nothing to wait for on disk. A second
-  write of one tenant on one node is `busy`, or both could pass one If-Match. A
+  write of one tenant on one node is `busy`, or both could pass one If-Held. A
   tenant with an unreadable entry can still be ended, or it would stay for ever.
 - **What a tenant was made as is one value, and each change a key over it**
   (2026-12-26). Why: merged keys arrive one by one, so a tenant made as many keys

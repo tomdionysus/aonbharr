@@ -93,12 +93,15 @@ bound (until then the daemon keeps its present tenant store and API):
 - A Tenant gains `claims`: its name and each host with `confirmed`, `waiting` or
   `taken by another`. A write is 200 or 201 whatever its claims say, with the
   spread as for an upload.
-- The ETag is the SHA-256 of the name and record as this node holds them. If-Match
-  is judged on this node, so two cut-off nodes may both pass it: changes to
-  different fields are both kept, and of one field the later stands.
+- The ETag is the SHA-256 of the name and record as this node holds them. A tenant is
+  merged, so a change is guarded by `If-Held` with that ETag, which is optional: 412
+  `aonbharr.not_held` when this node holds something else. Two cut-off nodes may both
+  pass it: changes to different fields are both kept, and of one field the later
+  stands. A tag in `If-Match` is 400 `invalid`, naming `If-Held`; `If-Match: *` is
+  taken; there is no 428. (Tir Admin's `docs/admin-api.md`, "Changes".)
 - `DELETE` ends a tenant. It is new, and its page asks before it does so.
 - `busy` and `unavailable` are 503 `busy`, and `unknown` 503 `timed_out`, each with
-  Retry-After; `absent` 404, `changed` 412, `refused` 400.
+  Retry-After; `absent` 404, `not_held` 412, `refused` 400.
 
 ## Names
 
