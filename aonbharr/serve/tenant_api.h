@@ -25,7 +25,8 @@
 // A write is judged by what this node holds and never refused because other nodes are out of reach. One that
 // fewer nodes hold than it is meant for has succeeded and says so (serve/spread.h), and the log names the
 // nodes not known to hold it. A tag in If-Match is refused, as no node can promise that nobody else changed a
-// merged object.
+// merged object; If-Held asks that this node hold what
+// was read, and else the answer is 412 with nothing written.
 //
 // It is control work (law 1): each request is one call of the writes or the claiming, which wait on nothing
 // without a deadline and queue nothing (law 4).

@@ -182,10 +182,11 @@ struct TenantApi::Core : std::enable_shared_from_this<Core> {
     read_wanted(call, [self = shared_from_this(), call, identity = *identity](NamedTenant wanted) {
       self->unless_stopped(*call, [&] {
         // Its upload keys are not the body's to give, so they stay.
-        auto to = [wanted = std::move(wanted)](const NamedTenant& held) {
+        auto to = [call, wanted = std::move(wanted)](const NamedTenant& held) -> std::optional<NamedTenant> {
+          if (!call->if_held(tag_of(held))) return std::nullopt;
           auto out = wanted;
           out.record.upload_keys = held.record.upload_keys;
-          return std::optional(std::move(out));
+          return out;
         };
         self->writes.change(identity, std::move(to), call->executor(), self->told(call, identity, Status::ok));
       });
@@ -195,7 +196,10 @@ struct TenantApi::Core : std::enable_shared_from_this<Core> {
   void end(const CallPtr& call) {
     const auto identity = named(*call);
     if (!identity || !unguarded_by_if_match(*call)) return;
-    unless_stopped(*call, [&] { writes.end(*identity, {}, call->executor(), told(call, *identity, Status::no_content)); });
+    unless_stopped(*call, [&] {
+      auto guard = [call](const std::optional<NamedTenant>& held) { return call->if_held(held ? tag_of(*held) : std::string()); };
+      writes.end(*identity, std::move(guard), call->executor(), told(call, *identity, Status::no_content));
+    });
   }
 
   // False when the call has been answered. `*` asks only that there is such a tenant, as every change does.
@@ -250,8 +254,7 @@ struct TenantApi::Core : std::enable_shared_from_this<Core> {
         call.refuse(Code::not_found(), "no such tenant");
         return;
       case Outcome::not_held:
-        call.refuse(Code::own("aonbharr.not_held", Status::precondition_failed), "this node holds something other than was read");
-        return;
+        return;  // answered by the kit's if_held
       case Outcome::refused:
         call.refuse(Code::invalid(), "no record can carry it, or an entry of the tenant cannot be read here");
         return;

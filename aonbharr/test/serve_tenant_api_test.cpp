@@ -9,7 +9,8 @@
 // "Tenants" (the API on merged fields and decided claims), and Tir Admin's contract
 // (../tir-admin/docs/admin-api.md, "Changes"): a node alone makes, changes and ends tenants; a write short of
 // its spread is a success that says so in Tir-Spread and `spread`, never 204; each claim is said where it
-// stands and undoes nothing; a tag in If-Match is refused on a merged object.
+// stands and undoes nothing; a tag in If-Match is refused on a merged object, and
+// If-Held guards a change by what this node holds.
 // RFC 9110 13.1.1 (If-Match), 8.8.3 (a strong tag), 9.1 (HEAD wherever GET is), 10.2.3 (Retry-After).
 
 #include <gtest/gtest.h>
@@ -232,6 +233,37 @@ TEST(ServeTenantApi, ATagInIfMatchIsRefusedNamingWhatGuardsAMergedObject) {
   }
   expect_error(here.send("DELETE", at(first_id), {}, admin + "If-Match: acme\r\n"), 400, "invalid");
   EXPECT_EQ(here.space.writes.size(), 1u);
+}
+
+// "Changes": the guard says "this node held what you saw", so a node cut off judges it by its own copy.
+TEST(ServeTenantApi, AChangeOrAnEndGuardedByIfHeldIsMadeOnlyOfWhatWasRead) {
+  OfTenants here;
+  here.make("acme");
+  here.space.held = 1;
+  here.keys.cut_off = true;
+  const auto guarded = [&](const std::string& tag) { return admin + "If-Held: " + tag + "\r\n"; };
+  const auto read = field(here.read(at(first_id)), Field::etag);
+  const auto changed = here.send("PUT", at(first_id), body_of("bolt"), guarded(read));
+  ASSERT_EQ(changed.result_int(), 200u) << changed.body();
+  const auto now = field(changed, Field::etag);
+  EXPECT_NE(now, read);
+
+  expect_error(here.send("PUT", at(first_id), body_of("carp"), guarded(read)), 412, "aonbharr.not_held");
+  expect_error(here.send("DELETE", at(first_id), {}, guarded(read)), 412, "aonbharr.not_held");
+  EXPECT_EQ(here.space.writes.size(), 2u);
+  EXPECT_EQ(here.standing({1})->name, "bolt");
+  EXPECT_EQ(here.send("DELETE", at(first_id), {}, guarded(now)).result_int(), 200u) << "short of its spread, and made";
+  EXPECT_EQ(here.standing({1}), std::nullopt);
+}
+
+TEST(ServeTenantApi, NoTagIsHeldOfATenantThatCannotBeReadWhole) {
+  OfTenants here;
+  here.make("acme");
+  const auto read = field(here.read(at(first_id)), Field::etag);
+  here.space.entries[first_id + "/upload_key/" + std::string(64, 'a')] = {names::tenant_field_format + 1};
+  expect_error(here.send("DELETE", at(first_id), {}, admin + "If-Held: " + read + "\r\n"), 412, "aonbharr.not_held");
+  EXPECT_EQ(here.space.writes.size(), 1u);
+  EXPECT_EQ(here.send("DELETE", at(first_id)).result_int(), 204u);
 }
 
 TEST(ServeTenantApi, OneThatCannotBeReadWholeIsSaidToBeAndCanBeEnded) {
