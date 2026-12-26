@@ -12,7 +12,7 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 by the coordinator, 14:41Z): "the focus is on building out and integrating
 with the new Dannan/Dagda structure. All Tir projects must conform to it ASAP."
 Questions go to the coordinator, who puts them to Tom. Aonbharr has no
-objection to the cluster design, draft 4g (sha256 6cbc000e). How we conform, and what we wait
+objection to the cluster design, draft 4g (sha256 6cbc000e, then bfea9e73). How we conform, and what we wait
 for from each project, is
 [`2026-12-26-cluster-conformance.md`](2026-12-26-cluster-conformance.md).
 
@@ -58,11 +58,11 @@ In order:
    shape on `TenantWrites` (the note); both go in with the adapters. Then who asks again for
    claims that wait, for old names kept and for those of a tenant that has ended
    (`claims_of_the_ended`): the loader, when the claims or the cluster's reach change.
-   Asked of the coordinator on 2026-12-26: an old name kept is forgotten in a crash, and no
-   other node may give it up on its own view. We recommend that a claim holds the identity
-   and the merged version of the field that asked for it, so that any node may give it up by
-   a compare on that key; the other way is a command of the operator. Neither is built until
-   the answer.
+   An old name kept is forgotten in a crash, and no other node may give it up on its own
+   view. Our answer (a claim holds the identity and the merged version of the field that
+   asked for it, so that any node may give it up by a compare on that key) has gone to
+   Dannan as a general rule for 3.7, with the coordinator's support. Build neither it nor a
+   command until the rule is in the text and the coordinator says so.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
@@ -76,8 +76,11 @@ unfinished commit as a write that failed, where the case wants "not known". The 
 kept and tried again, and nothing is said to be made. The mend is the
 `short_of_majority` item below; the code is replaced by item 2. It stays red until then.
 
-The coordinator was told "no objection" to draft 4g on 2026-12-26, for the text of the
-hash above; it had named another hash, so a later text is answered again. A write
+Draft 4g is answered "no objection": its text of 6cbc000e, and on 2026-12-26 its entries
+89 to 114 (`bfea9e73`), which ask no change of ours. An end of a wait after the change was sent
+is `timed_out`, not known made; `cancelled` means nothing was sent (112). `caught_up` counts
+the node itself, so a cluster of one is caught up (99). We do not use the kit's `UserStore`:
+people sign in through Lugh, and our administrators are token hashes in a space of our own. A write
 short of its spread, and the guard `If-Held` on merged objects, are in Tir Admin's
 `docs/admin-api.md`, "Changes". The path entry's own spread, and so DELETE's, waits for
 Dagda's step 6, as does the merged register's. A cluster of one is not short for ever, as
