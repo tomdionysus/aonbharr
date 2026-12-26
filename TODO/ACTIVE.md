@@ -99,7 +99,10 @@ short of its spread, and the guard `If-Held` on merged objects, are recorded in 
 Admin's `docs/admin-api.md`, "Changes": the header `Tir-Spread: held=<n>, sought=<m>`
 and a body field `spread` with both, only when short, on a 200 or 201 and never a 204,
 the members named in the log alone. An upload's answer says it of the file's content
-(`serve/uploads.cpp`, written with its cases, not built), in place of `write.held`. The
+(`serve/uploads.cpp`, written with its cases, not built), in place of `write.held`.
+That, and the admin API's case for every durability level, came after the snapshot now
+on the cluster, so they need the next run: `ServeUploads.*` red on the old answer, then
+green, and `ServeAdminApi.*`. The
 path entry's own spread, and so DELETE's, waits for Dagda's step 6. A cluster of one
 is not short for ever, as the count sought is bounded by the members that may hold the
 class.
@@ -299,6 +302,10 @@ built now and the several-keys rule waits for its model.
 - **A renamed tenant keeps its old name until the new one is confirmed**, unless
   another tenant asks for it (2026-12-26, the design's 3.7). Why: a rename that
   loses would leave it with no name, and two that swap would wait on each other.
+- **An upload's sought count is its whole set, at every level** (2026-12-26), in reach or
+  not, so `persisted` on a node cut off says `held=1, sought=3`. Why: the design bounds
+  the count by the members that may hold the class, and a client is told what is
+  missing, not only that its level was met.
 - **A tenant write is made at once and never spooled** (2026-12-26). Why: a merged
   write needs no other member, so there is nothing to wait for on disk. A second
   write of one tenant on one node is `busy`, or both could pass one If-Held. A

@@ -32,7 +32,8 @@ claims joined the queued run, with two builds that break them.
 
 Also written and not built, in the same run: the host table by decided claims, two
 tenants that swap names, and `names/tenant_writes.*` with nine cases and two breaking
-builds.
+builds. Written after that run's snapshot, so for the next: an upload's short spread
+said in `Tir-Spread` and the body, and the admin API's case for every durability level.
 
 The whole suite was not run.
 
