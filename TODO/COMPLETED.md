@@ -2,6 +2,19 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-26: the claims, their keeper and the seed, seen red in part
+
+On `feature/cluster-model` (`a3abe69`), neptune, one core, each broken build run once over its
+named cases. Stopped after the third of five by Tom's order to stand down, so nothing here has
+been seen green yet, and the breaks of the claims' release and of the seed's keeper have not run.
+
+- `rule`: 3 passed, 6 failed, all in `NamesClaimRecord`: the five expected and
+  `WhatAnEndedTenantStillHasIsFoundAndNothingElse`.
+- `settling`: 23 passed, 14 failed: six of `NamesTenantClaiming`, five of
+  `NodeAdministratorsSeed`, three of `NodeHeldAdministrators`.
+- `keeper`: 2 passed, 8 failed: six of `NamesClaimKeeper` and the two cases of
+  `TenantClaiming::look`.
+
 ## 2026-12-26: the dashboard on merged tenants
 
 On `feature/if-held` (`6524678` to `807df02`), mars, one core, with the library's untagged

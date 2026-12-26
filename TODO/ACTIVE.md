@@ -8,11 +8,27 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
+STOOD DOWN on 2026-12-26 at about 19:45Z, by Tom's order, relayed by the coordinator: "Everyone
+is to finish up their current task and stand down, except: Dannan, Dagda, TirML and
+Forestquest." Nothing of ours runs or waits, and no cores are held. No run, branch or design
+question is begun until the coordinator says that work starts again. Then, in this order:
+
+1. `next7`'s two broken builds that did not run, `release` and `seed` (`build/scratch/next7.sh`;
+   `rule`, `settling` and `keeper` are done and need no second run), then `next8.sh`, whose run as
+   written has all of next7's cases in it. Both are on neptune with their snapshots.
+2. The dashboard's two owed reds (`build/scratch/run_dash_owed.sh`, minutes).
+3. `If-Held` on Lir's prefix, once Lir says it is ready (`build/scratch/run_if_held.sh`).
+4. The admin route that makes and withdraws administrators: only read for so far, nothing written.
+5. The forge takes no push until the coordinator says it is mended; then one, with
+   `FORGE=forge` before `scan_push.sh`. GitHub has every branch.
+
+What was in hand before the order, which still describes the work:
+
 2026-12-26. The stop of 2026-12-25 on all development is lifted (Tom, relayed
 by the coordinator, 14:41Z): "the focus is on building out and integrating
 with the new Dannan/Dagda structure. All Tir projects must conform to it ASAP."
 Questions go to the coordinator, who puts them to Tom. Aonbharr has no
-objection to the cluster design, draft 4g (entries up to 131). How we conform, and what we wait
+objection to the cluster design, draft 4g (entries up to 134). How we conform, and what we wait
 for from each project, is
 [`2026-12-26-cluster-conformance.md`](2026-12-26-cluster-conformance.md).
 
@@ -32,11 +48,10 @@ In order:
    weakened, until Dagda acknowledges a path's commit on `held` (G2):
    `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone`.
 
-   Running on neptune, one core (`build/scratch/next7.sh`, its snapshot taken at `a3abe69` and not
-   to be changed under it; claim `model`; logs
-   `/home/tom/aonbharr/trial/next7-*.log`), five broken builds, then as written; the branch's
-   commits after `abe6648` are pushed when it is green, and a red is mended first. A run before
-   it was stopped in its first build and gave no result:
+   Part run on neptune, one core (`build/scratch/next7.sh`, its snapshot taken at `a3abe69`; logs
+   `/home/tom/aonbharr/trial/next7-*.log`): three of five broken builds gave their reds
+   (`COMPLETED.md`); `release`, `seed` and the run as written are still to do. No commit after
+   `abe6648` has been seen green:
    - the rule for claims (`names/claim_record.*`) and their settling by any node
      (`names/tenant_space.h`, `tenant_claiming.*`);
    - `names/claim_keeper.*`, which settles every claim after a wake (the tenants, the claims or
