@@ -32,9 +32,11 @@ In order:
    weakened, until Dagda acknowledges a path's commit on `held` (G2):
    `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone`.
 
-   Queued on neptune, one core (`build/scratch/trial/next6_run.rb`, claim `model`; logs
-   `/home/tom/aonbharr/trial/next6-*.log`), seven broken builds, then as written; the branch's
-   commits after `abe6648` are pushed when it is green, and a red is mended first:
+   Queued on neptune, one core (`build/scratch/next7.sh`, its snapshot put there by `snap7.sh`,
+   which may be run again until the claim is had; claim `model`; logs
+   `/home/tom/aonbharr/trial/next7-*.log`), five broken builds, then as written; the branch's
+   commits after `abe6648` are pushed when it is green, and a red is mended first. A run before
+   it was stopped in its first build and gave no result:
    - the rule for claims (`names/claim_record.*`) and their settling by any node
      (`names/tenant_space.h`, `tenant_claiming.*`);
    - `names/claim_keeper.*`, which settles every claim after a wake (the tenants, the claims or
@@ -45,25 +47,24 @@ In order:
      the next. Nothing calls it before Dannan's `member` event (step 7);
    - `node/held_administrators.*`, which answers 503 and never 401 for a credential this node does
      not know while its copy of the administrators is not whole. Wired with step 7;
+   - `TenantClaiming::look`, by which a GET says where each claim stands and decides nothing;
+   - `still_granted()` (`node/administrators_seed.*`), by which a node's setting grants nothing the
+     cluster's data shows as removed; the composition root makes the break-glass of what it leaves,
+     again at each change of the space (step 7);
    - the smoke test's list of fuzz targets, which two new targets had made red.
    Committed too: the dashboard's part of the one-node level, its gate green (`COMPLETED.md`).
 2. In hand: the tenant admin API over `TenantWrites`, tests first against the fake space and claims
    (the note, "Tenants"), as a class of its own beside the present one (`serve/tenant_api.*`, not
-   written yet), which the daemon keeps until the adapters exist. Committed and never compiled:
-   `TenantClaiming::look`, by which a GET says where each claim stands and decides nothing. The
-   API takes `If-Held` by the kit's own `Call::if_held`, which is on Dannan's `develop`
+   written yet), which the daemon keeps until the adapters exist. Committed and
+   not compiled: the tenant's JSON, a whole list's page and the short spread's words, moved out of
+   `serve/admin_api.cpp` and `uploads.cpp` to be shared. The API takes `If-Held` by the kit's own `Call::if_held`, which is on Dannan's `develop`
    (`d422d63c`) and in none of the prefixes we build on, so it is built and run on a private prefix
    of that `develop`, with Dagda's repin. Then its OpenAPI document and the dashboard's screens,
    then the port's mapping onto Dagda's header revision 3 (`1f0584be5`, `stands_now`). With the
    adapters: `add-tenant` and `set-tenant` write the new files, the admin API goes onto
    `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
-   Committed beside it and never compiled either: `still_granted()` (`node/administrators_seed.*`),
-   by which a node's setting grants nothing the cluster's data shows as removed; the composition
-   root makes the break-glass of what it leaves, again at each change of the space (step 7). Both
-   go into the next claimed run after the queued one, with a break each and the claiming cases again.
-   Found while reading for the API: `EntriesWritten` does not say which nodes were not seen to hold a
-   write, which the log must name, so the port and `TenantSaved` gain them; the short spread's header
-   and field move out of `serve/uploads.cpp` to be shared.
+   `EntriesWritten` does not say which nodes were not seen to hold a write, which the log must
+   name, so the port and `TenantSaved` gain them.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
