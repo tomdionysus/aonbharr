@@ -55,6 +55,7 @@ add_library(aonbharr STATIC
   serve/spool_opener.cpp
   serve/object_reads.cpp
   serve/spread.cpp
+  serve/tenant_api.cpp
   serve/tenant_json.cpp
   serve/upload_key.cpp
   serve/uploads.cpp

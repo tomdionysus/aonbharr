@@ -53,6 +53,7 @@ add_executable(aonbharr_tests
   serve_new_tenant_test.cpp
   serve_spool_opener_test.cpp
   serve_spool_test.cpp
+  serve_tenant_api_test.cpp
   serve_upload_key_test.cpp
   serve_uploads_test.cpp
   tools_aonbharrd_test.cpp

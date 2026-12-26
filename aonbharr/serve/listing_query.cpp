@@ -326,6 +326,15 @@ ListShape tenant_list() {
   };
 }
 
+ListShape named_tenant_list() {
+  auto out = tenant_list();
+  for (const auto name : {"name", "unreadable"}) {
+    out.fields.push_back(text(name));
+    out.text_fields.push_back(name);
+  }
+  return out;
+}
+
 ListingQuery read_list_query(const std::multimap<std::string, std::string>& query, const ListShape& shape, ListingBounds bounds) {
   ListingQuery out;
   out.limit = std::min(bounds.limit_default, bounds.limit_max);

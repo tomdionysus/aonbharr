@@ -210,7 +210,7 @@ struct AdminApi::Core : std::enable_shared_from_this<Core> {
         }
       };
     }
-    call->read_json(tenant_body_fields(add),
+    call->read_json(tenant_body_fields(add ? "id" : ""),
                     [core = shared_from_this(), call, add, id = std::move(id), matches = std::move(matches)](std::optional<json::object> body) mutable {
                       if (body) core->ask(call, add, std::move(id), std::move(matches), *body);
                     });
