@@ -44,14 +44,18 @@ In order:
    push.
 2. In hand: the operator's files over `TenantWrites`, in new files beside the old, bound to
    nothing until the adapters come, when `names/tenant_intake.*`, `tenant_witness.*` and
-   `TenantChange::base` go: `names/tenant_order.*` (what a file holds, with its fuzz
-   target), `names/tenant_files.*` (reads one, writes it, removes it, tries again) and
-   their tests, on `FakeTenantSpace`, `FakeClaimKeys` and the simulated disk. How is under
-   Decisions, "The operator's files over merged tenants". `TenantWrites::add` changes with
-   it, so commit `tenant_writes.*` first from the snapshot the queued run builds
-   (`build/scratch/trial/next/`), then this. After it: `add-tenant` and `set-tenant`
-   write the new files, and the admin API's shape on `TenantWrites` (the note); both go in
-   with the adapters. Then who asks again for
+   `TenantChange::base` go. Written, not committed, and neither compiled nor run:
+   `names/tenant_order.*` with its fuzz target, `names/tenant_files.*`, `held_fields()` in
+   `tenant_change.*`, the identity given to `TenantWrites::add`, and the tests
+   `names_tenant_order_test.cpp`, `names_tenant_files_test.cpp` and one more in
+   `names_tenant_writes_test.cpp`. How is under Decisions, "The operator's files over
+   merged tenants". Next: one core for a build with these broken, then as written
+   (`NamesTenantOrder.*:NamesTenantFiles.*:NamesTenantWrites.*:NamesTenantChange.*:IocCheck.*:FuzzSmoke.*`):
+   the look at what the fields held before; the answer for an add whose identity has ended;
+   the removal only of what was read; the claims asked for again. Commit `tenant_writes.*`
+   first from the snapshot the run before it built (`build/scratch/trial/next/`), then
+   this. After it: `add-tenant` and `set-tenant` write the new files, and the admin API's
+   shape on `TenantWrites` (the note); both go in with the adapters. Then who asks again for
    claims that wait, for old names kept and for those of a tenant that has ended
    (`claims_of_the_ended`): the loader, when the claims or the cluster's reach change.
    To settle: an old name kept is forgotten in a crash, and no other node may give it
@@ -267,10 +271,22 @@ tests written with their code were not each watched failing.
   fields it names held. Made again, it is made only while they hold that still, and is
   otherwise left and named. So a crash never undoes a later change to those fields, and one
   to other fields does not stand in its way, as the record's version would.
+- A change is judged by values, not versions, so one made again after another has put the
+  old values back is made. The file could not tell that from a change never made.
 - No other member is asked. The log says how many hold the write of how many sought, and
   which claims are not had, by name: the operator must act on them.
 - Two tenants of one name, made on two sides of a split: a change by name is left
   and named, as the name does not say which.
+
+### The spread's record (Tom, relayed 2026-12-26)
+
+- The record is the stack's web standard, `CLAUDE-STYLE-2026-web-and-api.md`, 1.5 (1.9 for
+  CORS), with Tir Admin's `docs/admin-api.md`. The header and the field appear only when
+  short; a short change with no resource answers 200 with only `spread`; no resource has a
+  top-level `spread` of its own; several writes report the fewest held.
+- The design's text that counts is draft 4g as read here (`6cbc000e`). The headers to write
+  against are Dagda's `2bd42dd22` (`ClassedWrite::spread`, `SpreadEvidence::members`,
+  `ensure_local`) and Dannan's `e34cf0bb`.
 
 ### The cluster design (Tom, 2026-12-25 and 26, relayed; rounds 12 to 31)
 
