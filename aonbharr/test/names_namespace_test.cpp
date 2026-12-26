@@ -528,7 +528,9 @@ TEST(NamesNamespace, ADeleteBetweenAPutsReadAndItsCommitIsSeen) {
   EXPECT_EQ(fixture.lookup("acme", "/a").entry, std::optional<Entry>(entry));
 }
 
-TEST(NamesNamespace, APutGivesUpWhenOthersWriteItsPathAtEachOfItsTries) {
+// A plain put asks no condition, so it is never refused for another's write: the later write wins (the
+// cluster design, 3.4, a merged write always succeeds locally).
+TEST(NamesNamespace, APlainPutIsMadeHoweverOftenOthersWriteItsPath) {
   Fixture fixture;
   fixture.names->follow(tenants({{"acme", 10}}));
   ASSERT_TRUE(fixture.serves("acme")) << fixture.describe("acme");
@@ -542,11 +544,13 @@ TEST(NamesNamespace, APutGivesUpWhenOthersWriteItsPathAtEachOfItsTries) {
   });
   const auto made = fixture.put("acme", "/a", entry);
   fixture.clock.tell({});
-  EXPECT_EQ(made.outcome, WriteOutcome::unavailable);
-  EXPECT_FALSE(made.why.empty());
-  ASSERT_EQ(queued.size(), 3u) << "one for each try";
+  ASSERT_EQ(made.outcome, WriteOutcome::committed) << made.why;
+  EXPECT_TRUE(made.replaced);
+  ASSERT_GE(queued.size(), 2u) << "others wrote at too few of its tries to prove anything";
   for (const auto& other : queued) EXPECT_TRUE(fixture.was_made(other));
-  EXPECT_EQ(fixture.lookup("acme", "/a").entry, std::optional<Entry>(others[2]));
+  const auto found = fixture.lookup("acme", "/a");
+  EXPECT_EQ(found.entry, std::optional<Entry>(entry));
+  EXPECT_EQ(found.version, made.version);
 }
 
 TEST(NamesNamespace, ThrowsForAnEntryThatCannotBeStored) {
