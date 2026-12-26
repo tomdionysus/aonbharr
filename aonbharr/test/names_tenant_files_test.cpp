@@ -143,7 +143,7 @@ class NamesTenantFiles : public ::testing::Test {
   dannan::sched::WorkerPool pool{on_io(), gates, &clock, nullptr, [] { return 0.0; }};
   fixtures::FakeTenantSpace space;
   fixtures::FakeClaimKeys keys;
-  TenantClaiming claiming{keys};
+  TenantClaiming claiming{space, keys};
   TenantWrites writes{space, claiming, io.get_executor()};
   std::unique_ptr<TenantFiles> files;
 };
@@ -193,7 +193,7 @@ TEST_F(NamesTenantFiles, AnAddWhoseEndWasNotLearntIsMadeAgainAsTheSameTenant) {
   EXPECT_FALSE(waits("acme"));
   EXPECT_EQ(tenants().size(), 1U);
   EXPECT_EQ(space.writes.size(), 1U);
-  EXPECT_EQ(keys.held.at("host/acme.org"), acme) << "the first try had not asked for its claims";
+  EXPECT_EQ(keys.holders().at("host/acme.org"), acme) << "the first try had not asked for its claims";
 }
 
 TEST_F(NamesTenantFiles, AnAddOfATenantThatHasEndedDoesNotBringItBack) {

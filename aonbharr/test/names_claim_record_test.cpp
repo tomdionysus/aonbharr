@@ -123,6 +123,17 @@ TEST(NamesClaimRecord, ANameTakenBackIsClaimedAgainByTheEntryThatAsksNow) {
   EXPECT_TRUE(claims_due(entries, {{"name/acme", claim(own, "name")}}).rewrite.empty());
 }
 
+TEST(NamesClaimRecord, WhatAnEndedTenantStillHasIsFoundAndNothingElse) {
+  auto entries = make_tenant(other, named("bolt", {"b.org"}));
+  put(entries, end_tenant(own));
+  const auto due = claims_due(entries, {{"host/a.org", claim(own, "made")},
+                                        {"host/b.org", claim(other, "made")},
+                                        {"name/acme", claim(own, "made")},
+                                        {"name/before", claim(other, "name", EntrySeen::cannot_say)},
+                                        {"name/bolt", claim(other, "made")}});
+  EXPECT_EQ(due.give_up, (Claims{{"host/a.org", own}, {"name/acme", own}}));
+}
+
 TEST(NamesClaimRecord, AnEndedTenantHasNoneAndOneNotKnownHereKeepsItsOwn) {
   const std::map<std::string, ClaimRead> decided{{"name/acme", claim(own, "made", EntrySeen::cannot_say)}};
   EXPECT_EQ(claims_due(end_tenant(own), decided).give_up, (Claims{{"name/acme", own}}));

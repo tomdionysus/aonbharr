@@ -18,9 +18,6 @@
 // Only the fields that differ are written, so a change made meanwhile on another node to other fields is
 // kept. On one node two writes of one tenant are not in hand together, or both could pass the same
 // If-Held; the second is `busy`, never queued (law 4). Between nodes the later write of a field stands.
-//
-// TenantSpace is the store of the entries. Dagda's merged spaces do not say yet how many members hold a
-// write, so it has a fake and no adapter, and nothing in the daemon uses this until they do.
 
 #include <boost/asio/any_io_executor.hpp>
 #include <chrono>
@@ -33,32 +30,9 @@
 
 #include "aonbharr/names/tenant_claiming.h"
 #include "aonbharr/names/tenant_fields.h"
+#include "aonbharr/names/tenant_space.h"
 
 namespace aonbharr::names {
-
-struct EntriesRead {
-  bool answered = false;  // else `why`
-  TenantEntries entries;
-  std::string why = {};  // for a log
-};
-
-struct EntriesWritten {
-  bool written = false;    // on this node at the least; else its end was not learnt: `why`
-  std::size_t held = 0;    // the members known to hold it
-  std::size_t sought = 0;  // the members it was meant for
-  std::string why = {};    // for a log
-};
-
-// Thread-safe; no call waits. `done` is posted to `executor` exactly once, by `deadline`.
-class TenantSpace {
- public:
-  virtual ~TenantSpace() = default;
-  // Every entry this node holds.
-  virtual void read(std::chrono::milliseconds deadline, boost::asio::any_io_executor executor, std::function<void(EntriesRead)> done) = 0;
-  // All of `entries` or none, each over what its key held.
-  virtual void write(TenantEntries entries, std::chrono::milliseconds deadline, boost::asio::any_io_executor executor,
-                     std::function<void(EntriesWritten)> done) = 0;
-};
 
 struct TenantSaved {
   enum class Outcome : uint8_t {
@@ -98,8 +72,7 @@ class TenantWrites {
   // learnt: what is written is then the same, and a tenant already there has its claims asked for again.
   void add(const TenantIdentity& identity, NamedTenant wanted, boost::asio::any_io_executor executor, std::function<void(TenantSaved)> done);
   void change(const TenantIdentity& identity, Change change, boost::asio::any_io_executor executor, std::function<void(TenantSaved)> done);
-  // Ends one with an entry that cannot be read too, or it would stay for ever. What claims that one had is
-  // not known here, so they are left for claims_of_the_ended().
+  // Ends one with an entry that cannot be read too, or it would stay for ever.
   void end(const TenantIdentity& identity, boost::asio::any_io_executor executor, std::function<void(TenantSaved)> done);
 
  private:
