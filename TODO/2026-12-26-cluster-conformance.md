@@ -100,6 +100,8 @@ bound (until then the daemon keeps its present tenant store and API):
   stands. A tag in `If-Match` is 400 `invalid`, naming `If-Held`; `If-Match: *` is
   taken; there is no 428. (Tir Admin's `docs/admin-api.md`, "Changes".)
 - `DELETE` ends a tenant. It is new, and its page asks before it does so.
+- A tenant that cannot be read whole here is listed as its `id` and why (`unreadable`), never left
+  out, and can be ended.
 - `busy` and `unavailable` are 503 `busy`, and `unknown` 503 `timed_out`, each with
   Retry-After; `absent` 404, `not_held` 412, `refused` 400.
 
