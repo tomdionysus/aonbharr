@@ -7,9 +7,11 @@
 
 // A stand-in for the operations API, answering as ../tir-admin/docs/admin-api.md says every service
 // does and as aonbharr/admin/openapi.json describes this one: credentials with scopes, errors on the
-// one code table, lists read in pages and sorted, filtered and searched whole, a strong ETag on each
-// read of a tenant, changes refused without If-Match or with a stale one, unknown fields and bodies
-// past the bound refused, and no-store on every answer. CORS is Dannan's kit's, and not here.
+// one code table, lists read in pages and sorted, filtered and searched whole, unknown fields and bodies
+// past the bound refused, and no-store on every answer. A tenant is a merged object under an identity
+// drawn for it, with a strong ETag: a change is guarded by If-Held or by nothing, tells how far it has
+// reached when that is short, and says where the claims on its name and hosts stand. CORS is Dannan's
+// kit's, and not here.
 //
 // It is a pure handler: a request in, an answer out, with no Node types, so that each test makes its
 // own with fresh state and calls it directly (`standin_fetch`), and the Vite plugin (plugin.ts)
@@ -28,7 +30,15 @@ export type StandInOptions = {
 	uptime: () => number;
 	// The OpenAPI document, served at /api/v1/openapi.json.
 	document: unknown;
+	// How far each change reaches, when that is short of the nodes it is meant for.
+	spread?: Spread;
+	// The names and hosts whose claims are not decided yet.
+	waiting?: string[];
+	// Tenants that cannot be read whole here: each identity, and why.
+	unreadable?: Record<string, string>;
 };
+
+export type Spread = { held: number; sought: number };
 
 export const read_scope = "aonbharr:read";
 export const admin_scope = "aonbharr:admin";
@@ -37,7 +47,11 @@ const limit_default = 100;
 const limit_ceiling = 1000;
 
 type Item = Record<string, unknown>;
-type Tenant = Item & { id: string };
+type Tenant = Item & { id: string; name: string; hosts: string[]; upload_keys: Item[] };
+
+// The one tenant a new stand-in holds; those added after it are numbered on.
+const identity = (at: number) => at.toString(16).padStart(32, "0");
+export const acme_id = identity(10);
 
 class Refused extends Error {
 	constructor(
@@ -151,9 +165,9 @@ function listed(all: Item[], url: URL, spec: ListSpec, paged: boolean): { items:
 }
 
 const tenant_list: ListSpec = {
-	fields: { id: "string", durability: "string", entries_max: "number", upload_max: "number", cache: "string", index: "string", fallback: "string" },
+	fields: { id: "string", name: "string", unreadable: "string", durability: "string", entries_max: "number", upload_max: "number", cache: "string", index: "string", fallback: "string" },
 	listed: { durability: ["persisted", "replicated", "durable"] },
-	text: ["id", "hosts", "cache", "index", "fallback"],
+	text: ["id", "name", "hosts", "cache", "index", "fallback", "unreadable"],
 	key: "id",
 	default_sort: ["id"],
 };
@@ -173,7 +187,7 @@ const member_list: ListSpec = {
 	default_sort: ["id"],
 };
 
-const settings_fields = ["hosts", "durability", "entries_max", "upload_max", "cache", "index", "fallback", "fallback_except", "headers"];
+const settings_fields = ["name", "hosts", "durability", "entries_max", "upload_max", "cache", "index", "fallback", "fallback_except", "headers"];
 
 const strings = (value: unknown) => Array.isArray(value) && value.every(each => typeof each === "string");
 const count = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
@@ -183,6 +197,7 @@ function settings(parsed: Record<string, unknown>) {
 	const missing = settings_fields.filter(field => !(field in parsed));
 	if (missing.length > 0) throw invalid(`fields the route needs: ${missing.join(", ")}`);
 	const wrong = [
+		!(typeof parsed.name === "string" && /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(parsed.name)) && "name",
 		!strings(parsed.hosts) && "hosts",
 		!["persisted", "replicated", "durable"].includes(parsed.durability as string) && "durability",
 		!count(parsed.entries_max) && "entries_max",
@@ -218,13 +233,16 @@ export class StandIn {
 	private readonly _options: StandInOptions;
 	private readonly _tenants = new Map<string, { record: Tenant; version: number }>();
 	private readonly _paths = new Map<string, Item[]>();
+	private readonly _ended = new Set<string>();
+	private _drawn = 10;
 
 	constructor(options: StandInOptions) {
 		this._options = options;
-		this._tenants.set("acme", {
+		this._tenants.set(acme_id, {
 			version: 1,
 			record: {
-				id: "acme",
+				id: acme_id,
+				name: "acme",
 				hosts: ["acme.org", "www.acme.org"],
 				durability: "durable",
 				entries_max: 100000,
@@ -246,12 +264,12 @@ export class StandIn {
 			access: "everyone",
 			principal: "deploy",
 		});
-		this._paths.set("acme /", [
+		this._paths.set(`${acme_id} /`, [
 			{ path: "/assets/" },
 			file("/config.json", "12", 412, "application/json"),
 			file("/index.html", "11", 1830, "text/html"),
 		]);
-		this._paths.set("acme /assets/", [file("/assets/app.js", "15", 52011, "text/javascript"), file("/assets/site.css", "16", 7310, "text/css")]);
+		this._paths.set(`${acme_id} /assets/`, [file("/assets/app.js", "15", 52011, "text/javascript"), file("/assets/site.css", "16", 7310, "text/css")]);
 	}
 
 	answer(asked: Asked): Answer {
@@ -265,6 +283,36 @@ export class StandIn {
 
 	private _json(status: number, body: unknown, headers: Record<string, string> = {}): Answer {
 		return { status, headers: { "cache-control": "no-store", "content-type": "application/json", ...headers }, body: JSON.stringify(body) };
+	}
+
+	// The first to ask for a name or a host has it, in the order the tenants were added.
+	private _claim(tenant: Tenant, asks: (other: Tenant) => boolean, key: string) {
+		if (this._options.waiting?.includes(key)) return "waiting";
+		const first = [...this._tenants.values()].find(held => asks(held.record));
+		return first?.record.id === tenant.id ? "confirmed" : "taken by another";
+	}
+
+	private _shown(tenant: Tenant): Item {
+		return {
+			...tenant,
+			claims: {
+				name: this._claim(tenant, other => other.name === tenant.name, tenant.name),
+				hosts: Object.fromEntries(tenant.hosts.map(host => [host, this._claim(tenant, other => other.hosts.includes(host), host)])),
+			},
+		};
+	}
+
+	private _hidden(): Item[] {
+		return Object.entries(this._options.unreadable ?? {})
+			.filter(([id]) => !this._ended.has(id))
+			.map(([id, unreadable]) => ({ id, unreadable }));
+	}
+
+	// A change that was made: its spread in the header and the body when it is short, and then a body always.
+	private _made(status: number, body: Item | undefined, headers: Record<string, string> = {}): Answer {
+		const spread = this._options.spread;
+		if (spread) return this._json(status === 204 ? 200 : status, { ...body, spread }, { ...headers, "tir-spread": `held=${spread.held}, sought=${spread.sought}` });
+		return status === 204 ? { status, headers: { "cache-control": "no-store" }, body: null } : this._json(status, body, headers);
 	}
 
 	// Every route under /api/v1/ needs a scope: reading aonbharr:read, changing aonbharr:admin, which
@@ -291,7 +339,7 @@ export class StandIn {
 		if (!url.pathname.startsWith("/api/v1/")) throw new Refused(404, "not_found", "no such route");
 		const route = url.pathname.slice("/api/v1/".length).split("/").map(decodeURIComponent);
 		const reading = method === "GET";
-		if (!reading && method !== "POST" && method !== "PUT") throw new Refused(404, "not_found", "no such route");
+		if (!reading && method !== "POST" && method !== "PUT" && method !== "DELETE") throw new Refused(404, "not_found", "no such route");
 		const scopes = this._allow(asked, reading ? read_scope : admin_scope);
 
 		const no_query = () => {
@@ -320,38 +368,47 @@ export class StandIn {
 		}
 		if (route[0] !== "tenants") throw new Refused(404, "not_found", "no such route");
 
-		if (route.length === 1 && reading) return this._json(200, listed([...this._tenants.values()].map(held => held.record), url, tenant_list, true));
+		if (route.length === 1 && reading) return this._json(200, listed([...[...this._tenants.values()].map(held => this._shown(held.record)), ...this._hidden()], url, tenant_list, true));
 		if (route.length === 1 && method === "POST") {
 			no_query();
-			const record = json_body(asked, ["id", ...settings_fields]);
-			if (typeof record.id !== "string" || !/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(record.id)) throw invalid("the id is not a tenant id");
+			const record = json_body(asked, settings_fields);
 			settings(record);
-			if (this._tenants.has(record.id)) throw new Refused(409, "duplicate", "a tenant of that id is held, retired ones included");
-			const held = { version: 1, record: { ...(record as Tenant), upload_keys: [] } };
-			this._tenants.set(record.id, held);
-			return this._json(201, held.record, { etag: `"${held.version}"` });
+			if ([...this._tenants.values()].some(held => held.record.name === record.name)) throw new Refused(409, "duplicate", "a tenant has that name");
+			this._drawn += 1;
+			const held = { version: 1, record: { ...record, id: identity(this._drawn), upload_keys: [] } as unknown as Tenant };
+			this._tenants.set(held.record.id, held);
+			return this._made(201, this._shown(held.record), { etag: `"${held.version}"` });
 		}
 		if (route.length > 3) throw new Refused(404, "not_found", "no such route");
 
-		const held = this._tenants.get(route[1] ?? "");
-		if (!held) throw new Refused(404, "not_found", "no tenant of that id");
-		const etag = `"${held.version}"`;
-		if (route.length === 2 && reading) return no_query(), this._json(200, held.record, { etag });
-		if (route.length === 2 && method === "PUT") {
+		const id = route[1] ?? "";
+		const held = this._tenants.get(id);
+		const hidden = this._hidden().find(each => each.id === id);
+		if (!held && !hidden) throw new Refused(404, "not_found", "no such tenant");
+		const etag = held ? `"${held.version}"` : undefined;
+		if (route.length === 2 && reading) return no_query(), held ? this._json(200, this._shown(held.record), { etag: etag! }) : this._json(200, hidden);
+		if (route.length === 2 && (method === "PUT" || method === "DELETE")) {
 			no_query();
 			const match = asked.headers["if-match"];
-			if (match === undefined) throw new Refused(428, "if_match_required", "a change names the version it was read at");
-			if (match !== etag) throw new Refused(412, "changed", "the tenant has changed since it was read");
-			const changed = json_body(asked, settings_fields);
-			settings(changed);
-			held.record = { ...changed, id: held.record.id, upload_keys: held.record.upload_keys };
+			if (match !== undefined && match.trim() !== "*") throw invalid("a tenant is a merged object: a change is guarded by If-Held, not If-Match");
+			const changed = method === "PUT" ? json_body(asked, settings_fields) : undefined;
+			if (changed) settings(changed);
+			const guard = asked.headers["if-held"];
+			if (guard !== undefined && guard !== etag) throw new Refused(412, "aonbharr.not_held", "this node holds a different version");
+			if (!changed) {
+				this._tenants.delete(id);
+				this._ended.add(id);
+				return this._made(204, undefined);
+			}
+			if (!held) throw invalid("no record can carry it, or an entry of the tenant cannot be read here");
+			held.record = { ...changed, id, upload_keys: held.record.upload_keys } as unknown as Tenant;
 			held.version += 1;
-			return this._json(200, held.record, { etag: `"${held.version}"` });
+			return this._made(200, this._shown(held.record), { etag: `"${held.version}"` });
 		}
 		if (route.length === 3 && route[2] === "paths" && reading) {
 			const under = url.searchParams.get("under") ?? "/";
 			if (!under.startsWith("/") || !under.endsWith("/")) throw invalid("under is a directory's path, starting and ending with /");
-			return this._json(200, listed(this._paths.get(`${held.record.id} ${under}`) ?? [], url, path_list, true));
+			return this._json(200, listed(this._paths.get(`${id} ${under}`) ?? [], url, path_list, true));
 		}
 		throw new Refused(404, "not_found", "no such route");
 	}
