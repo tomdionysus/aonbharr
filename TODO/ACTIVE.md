@@ -71,11 +71,20 @@ In order:
      Dannan's `develop` (`d422d63c`) and in none of the prefixes we build on, so it is built and
      run on a private prefix of that `develop` with Dagda's repin. Below it the API ignores the
      field. Its two new cases need their red too;
-   - on the same branch, as they change with the swap and not before it: the tenants' part of
-     `aonbharr/admin/openapi.json` (`name` for `id` in a body, `claims`, `unreadable`, `spread`,
-     `Tir-Spread`, `If-Held` for `If-Match`, `DELETE`), and the dashboard's screens and stand-in
-     (claims, the name, an end that asks first, `If-Held`). `ServeAdminApi` checks the document
-     against the present routes, so it is red there until the swap;
+   - on the same branch, as they change with the swap and not before it: the document
+     (`aonbharr/admin/openapi.json`), the dashboard's client (`app/api.ts`) and its stand-in
+     (`standin/standin.ts`: options `spread`, `waiting`, `unreadable`, and `acme_id`) are written.
+     To write: `app/screens.tsx` (name and claims in the list and on the tenant, `Tenant <name>`
+     as the title, a tenant that cannot be read whole, an end that asks first by `useConfirm`,
+     `aonbharr.not_held` said beside Save, and a form with the name in place of the id), then
+     `screens.test.tsx` and `standin.test.ts` (`oneOf` in its validator, ids by `acme_id`,
+     `If-Held`, a tag in `If-Match` refused, `DELETE`, short spread, claims, unreadable), and
+     `ServeTenantApi` cases that check the daemon's answers against the document. `ServeAdminApi`
+     checks the document against the present routes, so it is red there until the swap. Nothing of
+     it has been run;
+   - `If-Held` and the spread's words are in the library's `feature/one-look` and in no tag: 0.1.7,
+     which `dashboard/package.json` names, sends only `If-Match`. The dashboard's branch is tried
+     with that library in a private copy, and its pin moves to 0.1.8 once tagged;
    - the port's mapping onto Dagda's header revision 3 (`1f0584be5`, `stands_now`).
    With the adapters: `add-tenant` and `set-tenant` write the new files, the admin API goes onto
    `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
