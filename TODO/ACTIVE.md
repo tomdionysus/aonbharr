@@ -27,46 +27,26 @@ In order:
    (`names/tenant_fields.*`, `tenant_claims.*`, `tenant_claiming.*`,
    `HostTable::of_claims`).
 
-   Written, not committed. Its first run built nothing to test: the admin API's new case did
-   not compile (`names::` where the file already uses the namespace), which is mended. It runs
-   again on neptune after item 2's run and on its objects (`build/scratch/trial/next4_run.rb`,
-   claim `model`): one build broken in four suites, then the code as written:
-   - `names/tenant_writes.*`, which makes, changes and ends a tenant on what this node
-     holds and at once, behind the port `TenantSpace`. Its nine cases were red and green
-     before `Outcome::changed` became `not_held`, which this run builds;
-   - an upload's short spread (`Tir-Spread`, and `spread` in the body);
-   - the one-node level, `persisted`, with the admin API's case for every level.
-     Expected red, never weakened, until Dagda acknowledges a path's commit on `held`
-     (G2): `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone`. The
-     dashboard's part waits for its own gate, on the cluster;
-   - the reds still owed by two cases, a host served by its decided claim and what an
-     ended tenant still has.
-   Then commit the three apart, `build/scratch/split.rb` writing the shared lists, and
-   push.
-2. In hand: the operator's files over `TenantWrites`, in new files beside the old, bound to
-   nothing until the adapters come, when `names/tenant_intake.*`, `tenant_witness.*` and
-   `TenantChange::base` go. Written, not committed, and in the run on
-   neptune since 17:55Z (`build/scratch/trial/next3_run.rb`, output `next3.out` beside it):
-   `names/tenant_order.*` with its fuzz target, `names/tenant_files.*`, `held_fields()` in
-   `tenant_change.*`, the identity given to `TenantWrites::add`, and the tests
-   `names_tenant_order_test.cpp`, `names_tenant_files_test.cpp` and one more in
-   `names_tenant_writes_test.cpp`. How is under Decisions, "The operator's files over
-   merged tenants". The run builds with these broken, then as written
-   (`NamesTenantOrder.*:NamesTenantFiles.*:NamesTenantWrites.*:NamesTenantChange.*:IocCheck.*:FuzzSmoke.*`):
-   the look at what the fields held before; the answer for an add whose identity has ended;
-   the removal only of what was read; the claims asked for again. Commit `tenant_writes.*`
-   first from the snapshot the run before it built (`build/scratch/trial/next/`), then
-   this. After it: `add-tenant` and `set-tenant` write the new files, and the admin API's
-   shape on `TenantWrites` (the note); both go in with the adapters. Then who asks again for
-   claims that wait, for old names kept and for those of a tenant that has ended
-   (`claims_of_the_ended`): the loader, when the claims or the cluster's reach change.
-   In hand beside it, in `build/model-tree` on `feature/cluster-model`: four commits made
-   here and not pushed until their runs are green (tenant writes; the one-node level with
-   the short spread; the operator's files; the rule for claims, `names/claim_record.*`).
-   Over them, not committed: `TenantClaiming` works out what is due from the entries and the
-   claims it reads (`names/tenant_space.h`, `ClaimKeys::decide`, `settle`, `settle_all`), so
-   no caller says what was dropped. Its tests are being moved onto it. Then the keeper that
-   calls `settle_all` when the tenants, the claims or the cluster's reach change.
+   Committed here and not pushed until their runs on neptune are green (claim `model`, one
+   core; the runners are `build/scratch/trial/next3_run.rb`, `next4_run.rb`, `next6_run.rb`,
+   each after the one before; a red is mended before the push):
+   - next3: the operator's files over `TenantWrites` (`names/tenant_order.*`,
+     `tenant_files.*`), five places broken, then as written;
+   - next4: `names/tenant_writes.*`, the short spread of an upload (`Tir-Spread`, and `spread`
+     in the body) and the one-node level, `persisted`. One red is expected in its green
+     run, never weakened, until Dagda acknowledges a path's commit on `held` (G2):
+     `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone`;
+   - next6: the rule for claims (`names/claim_record.*`) and the settling of them by any
+     node from what it reads (`names/tenant_space.h`, `tenant_claiming.*`).
+   The dashboard's part of the one-node level is not committed: it waits for its own gate,
+   on the cluster.
+2. In hand: `names/claim_keeper.*`, which settles every claim after a wake (the tenants, the
+   claims or the members within reach changed) and again by the retry policy while something
+   is undone. Written with its cases (`names_claim_keeper_test.cpp`), not compiled: next7,
+   red then green. Then the operator's act on the loopback route for a claim whose version no
+   copy has. With the adapters: `add-tenant` and `set-tenant` write the new files, the admin
+   API goes onto `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and
+   `TenantChange::base` go.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
@@ -81,8 +61,10 @@ kept and tried again, and nothing is said to be made. The mend is the
 `short_of_majority` item below; the code is replaced by item 2. It stays red until then.
 
 Draft 4g is answered "no objection": its text of 6cbc000e, and on 2026-12-26 its entries
-89 to 114 (`bfea9e73`), which ask no change of ours, and 115 to 119 (`cbe832b1`), with one
-condition on 115 (below, "Claims on names given up"). An end of a wait after the change was sent
+89 to 114 (`bfea9e73`), which ask no change of ours, 115 to 119 (`cbe832b1`), with one
+condition on 115 (below, "Claims on names given up"), now its entry 120, and 120 to 125
+(`19a0ca64`). Asked with that: that a token's hash may stand as an administrator's random id.
+`name_unconfirmed` is the fixed name of that mark wherever it is printed as data. An end of a wait after the change was sent
 is `timed_out`, not known made; `cancelled` means nothing was sent (112). `caught_up` counts
 the node itself, so a cluster of one is caught up (99). We do not use the kit's `UserStore`:
 people sign in through Lugh, and our administrators are token hashes in a space of our own. A write
@@ -95,7 +77,8 @@ revision adds `ClassedWrite::spread` and `SpreadEvidence::members`.
 The two lines a second that an unfounded cluster logs are Dannan's: it is mending both
 the repeat and the empty reason at their end on its `develop`, and will send the commit.
 
-Nothing of ours is a change over several keys (4.7), so nothing waits for its model.
+Changes over several keys or sets are not to be built until 4.7's model passes (Dannan's hold,
+2026-12-26). Nothing of ours is one, so nothing waits for it.
 
 Dannan's and Dagda's first headers are out (the note, "The headers"): our ports
 and fakes are written against them now. Hosts move onto the real thing when
@@ -300,6 +283,9 @@ tests written with their code were not each watched failing.
   revision 3. A host compares by the flag, never by a version's bytes.
 - The entries are read after the look at the versions, never before: older entries would show
   a name taken back as one given up.
+- Each node waits between one and two seconds, drawn at random, from a wake to its pass: all are
+  woken by the same change, and the one that made it is to be done first. A wake while a retry
+  is waited for brings it forward, as what changed may be what was lacking.
 - Removing an administrator is final (Tom, 2026-12-26): the mark beats any later edit and is
   kept for good, and letting the person in again is a new identity. `node/administrators.*`
   does this already.
