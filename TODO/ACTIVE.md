@@ -71,15 +71,17 @@ In order:
      `names/tenant_writes.*` makes, changes and ends a tenant over them, on what this
      node holds and at once, behind the port `TenantSpace` (its adapter waits for the
      merged spread, Dagda's step 6), with a fake and nine cases.
-     To write, red first: the admin API on `TenantWrites` (a tenant by its
-     identity, its claims and `Tir-Spread` in the answer), and the operator's files:
+     The admin API's shape on it is in the note, and is built with the adapters, as the
+     daemon needs a tenant store until then. So are the operator's files:
      `names/tenant_intake.*` keeps only reading a file, writing it through
      `TenantWrites` and removing it, and loses the every-member check, the witness, the
      lease, the base version and the request's spool file. Then who asks again for
      claims that wait, for old names kept, and for those of a tenant that has ended
-     (the loader, when the claims or the cluster's reach change). `HostTable::of_claims` with `hosts_served` serves a
-     host by its claim, written with a case, not built; the loader still builds the
-     old table until G5;
+     (`claims_of_the_ended`): the loader, when the claims or the cluster's reach
+     change. An old name kept is forgotten in a crash, and no other node may give it
+     up on its own view: to settle. `HostTable::of_claims` with `hosts_served` serves
+     a host by its claim, written with a case, not built; the loader builds the old
+     table until G5;
    - "waiting, not founded" on the operations listener: `node/standing.h` judges
      the node's states as the check `aonbharr.cluster`, with its tests, never
      built. Dannan's `Cluster::states` and its events feed it at step 7 (the

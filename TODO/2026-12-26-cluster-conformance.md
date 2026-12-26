@@ -84,6 +84,22 @@ Ruled by the coordinator on 2026-12-26, from the design's 3.7.
   spread and where each claim stands (`names/tenant_writes.h`). A write whose end
   is not learnt asks for no claim.
 
+The admin API on this, to be built when Dagda's merged and decided spaces can be
+bound (until then the daemon keeps its present tenant store and API):
+
+- `id` is the tenant's identity, in lower-case hexadecimal, and never changes; `name`
+  is a setting like the others, so a rename is a PUT. `POST` answers 201 with the
+  `id` it drew; a name a tenant here has already is 409 `duplicate`.
+- A Tenant gains `claims`: its name and each host with `confirmed`, `waiting` or
+  `taken by another`. A write is 200 or 201 whatever its claims say, with the
+  spread as for an upload.
+- The ETag is the SHA-256 of the name and record as this node holds them. If-Match
+  is judged on this node, so two cut-off nodes may both pass it: changes to
+  different fields are both kept, and of one field the later stands.
+- `DELETE` ends a tenant. It is new, and its page asks before it does so.
+- `busy` and `unavailable` are 503 `busy`, and `unknown` 503 `timed_out`, each with
+  Retry-After; `absent` 404, `changed` 412, `refused` 400.
+
 ## Names
 
 - An exact host name wins at once over a wildcard (R21.2).
