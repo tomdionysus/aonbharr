@@ -47,9 +47,13 @@ In order:
      not know while its copy of the administrators is not whole. Wired with step 7;
    - the smoke test's list of fuzz targets, which two new targets had made red.
    Committed too: the dashboard's part of the one-node level, its gate green (`COMPLETED.md`).
-2. Next: the tenant admin API over `TenantWrites`, tests first against the fake space and claims (the
-   note, "Tenants"), then its OpenAPI document and the dashboard's screens; the daemon keeps its
-   present API until the adapters exist. Then the port's mapping onto Dagda's header revision 3
+2. In hand: the tenant admin API over `TenantWrites`, tests first against the fake space and claims
+   (the note, "Tenants"), as a class of its own beside the present one (`serve/tenant_api.*`, not
+   written yet), which the daemon keeps until the adapters exist. Committed and never compiled:
+   `TenantClaiming::look`, by which a GET says where each claim stands and decides nothing. The
+   API takes `If-Held` by the kit's own `Call::if_held`, which is on Dannan's `develop`
+   (`d422d63c`) and in none of the prefixes we build on, so it is built and run on a private prefix
+   of that `develop`, with Dagda's repin. Then its OpenAPI document and the dashboard's screens, then the port's mapping onto Dagda's header revision 3
    (`1f0584be5`, `stands_now`). With the adapters: `add-tenant`
    and `set-tenant` write the new files, the admin API goes onto `TenantWrites`, and
    `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
@@ -309,6 +313,9 @@ tests written with their code were not each watched failing.
   has not heard of every administrator, and a 401 would send its bearer to sign in again. Whether the
   copy is whole is read before the search, so one made whole meanwhile is not taken as searched whole.
   One the copy does know comes in, and the reason goes to the log only.
+- A GET says of a claim what a write's answer does (2026-12-26, ours): one held by an entry since
+  written over is `waiting` until it is claimed again, though its host is served all the same. Two
+  answers for one claim would send an operator looking for a fault that is not there.
 - Removing an administrator is final (Tom, 2026-12-26): the mark beats any later edit and is
   kept for good, and letting the person in again is a new identity. `node/administrators.*`
   does this already.
