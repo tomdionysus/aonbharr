@@ -63,13 +63,13 @@ In order:
      caught up answers 404;
    - tenants, by the note's "Tenants" (ruled 2026-12-26): merged fields under a
      random identity, and a decided claim of one key for the name and each host.
-     To write, red first: the fields' keys, values and fold, with a fuzz target;
-     the claims over a port with a fake (its adapter waits for G5); then the admin
-     API, the operator's files (`names/tenant_intake.cpp` loses the every-member
-     check, the witness and the lease) and `names/route.h`, which serves a host by
-     its claim. `names/decided_tenants.*` and the plan in `names/tenant_claims.*`,
-     uncommitted and never built, are for the way not taken: remove them, and keep
-     the identity and the claims' keys;
+     Written with their tests and a fuzz target, never built, used by nothing:
+     `names/tenant_fields.*` (what the entries come to, and what a change writes)
+     and `names/tenant_claims.*` (where each claim stands). To write, red first: the
+     claims over a port with a fake (its adapter waits for G5); then the admin API,
+     the operator's files (`names/tenant_intake.cpp` loses the every-member check,
+     the witness and the lease) and `names/route.h`, which serves a host by its
+     claim;
    - "waiting, not founded" on the operations listener: `node/standing.h` judges
      the node's states as the check `aonbharr.cluster`, with its tests, never
      built. Dannan's `Cluster::states` and its events feed it at step 7 (the
