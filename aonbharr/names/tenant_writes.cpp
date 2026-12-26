@@ -44,13 +44,11 @@ std::vector<std::string> claims_wanted(const TenantIdentity& identity, const Nam
 
 // Everything but the constants is used on `strand`.
 struct TenantWrites::Core : std::enable_shared_from_this<Core> {
-  Core(TenantSpace& entries, TenantClaiming& claims, std::function<TenantIdentity()> identities, boost::asio::any_io_executor executor,
-       TenantWritesOptions given)
-      : space(entries), claiming(claims), draw(std::move(identities)), strand(boost::asio::make_strand(std::move(executor))), options(given) {}
+  Core(TenantSpace& entries, TenantClaiming& claims, boost::asio::any_io_executor executor, TenantWritesOptions given)
+      : space(entries), claiming(claims), strand(boost::asio::make_strand(std::move(executor))), options(given) {}
 
   TenantSpace& space;
   TenantClaiming& claiming;
-  const std::function<TenantIdentity()> draw;
   const boost::asio::any_io_executor strand;
   const TenantWritesOptions options;
   std::set<std::string> in_hand;  // an identity or a new tenant's name, as its key: one for each write in hand
@@ -125,15 +123,20 @@ struct TenantWrites::Core : std::enable_shared_from_this<Core> {
   }
 };
 
-TenantWrites::TenantWrites(TenantSpace& space, TenantClaiming& claiming, std::function<TenantIdentity()> draw, boost::asio::any_io_executor executor,
-                           TenantWritesOptions options)
-    : _core(std::make_shared<Core>(space, claiming, std::move(draw), std::move(executor), options)) {}
+TenantWrites::TenantWrites(TenantSpace& space, TenantClaiming& claiming, boost::asio::any_io_executor executor, TenantWritesOptions options)
+    : _core(std::make_shared<Core>(space, claiming, std::move(executor), options)) {}
 
-void TenantWrites::add(NamedTenant wanted, boost::asio::any_io_executor executor, std::function<void(TenantSaved)> done) {
+void TenantWrites::add(const TenantIdentity& identity, NamedTenant wanted, boost::asio::any_io_executor executor, std::function<void(TenantSaved)> done) {
   auto hand = name_key(wanted.name);
   _core->begin(std::move(hand), Caller{std::move(executor), std::move(done)},
-               [wanted = std::move(wanted)](Core& core, const std::string& hand, Caller& caller, TenantEntries entries) {
+               [identity, wanted = std::move(wanted)](Core& core, const std::string& hand, Caller& caller, TenantEntries entries) {
                  const auto here = tenants_of(entries);
+                 if (here.ended.contains(identity)) return core.refuse(hand, caller, Outcome::absent, "the tenant has ended");
+                 if (here.tenants.contains(identity) || here.unreadable.contains(identity) || here.arriving.contains(identity)) {
+                   const auto was = core.held(hand, caller, identity, entries);
+                   if (was) core.write(hand, std::move(caller), identity, was, std::move(entries), {});
+                   return;
+                 }
                  const auto same = std::find_if(here.tenants.begin(), here.tenants.end(), [&](const auto& one) { return one.second.name == wanted.name; });
                  if (same != here.tenants.end()) {
                    core.in_hand.erase(hand);
@@ -144,7 +147,6 @@ void TenantWrites::add(NamedTenant wanted, boost::asio::any_io_executor executor
                    saved.why = "a tenant has that name";
                    return caller.tell(std::move(saved));
                  }
-                 const auto identity = core.draw();
                  auto made = make_tenant(identity, wanted);
                  core.write(hand, std::move(caller), identity, std::nullopt, std::move(entries), std::move(made));
                });

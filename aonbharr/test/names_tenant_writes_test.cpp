@@ -37,7 +37,7 @@ NamedTenant acme(std::vector<std::string> hosts, std::string name = "acme") {
 }
 
 struct Writing {
-  Writing() : claiming(keys), writes(space, claiming, [this] { return TenantIdentity{++drawn}; }, io.get_executor()) {}
+  Writing() : claiming(keys), writes(space, claiming, io.get_executor()) {}
 
   auto into(std::vector<TenantSaved>& answers) {
     return [&answers](TenantSaved saved) { answers.push_back(std::move(saved)); };
@@ -46,9 +46,11 @@ struct Writing {
     io.restart();
     io.run();
   }
-  TenantSaved add(NamedTenant wanted) {
+  TenantIdentity draw() { return {++drawn}; }
+  TenantSaved add(NamedTenant wanted) { return add(draw(), std::move(wanted)); }
+  TenantSaved add(const TenantIdentity& identity, NamedTenant wanted) {
     std::vector<TenantSaved> answers;
-    writes.add(std::move(wanted), io.get_executor(), into(answers));
+    writes.add(identity, std::move(wanted), io.get_executor(), into(answers));
     return only(answers);
   }
   TenantSaved change(const TenantIdentity& identity, TenantWrites::Change change) {
@@ -184,8 +186,8 @@ TEST(NamesTenantWrites, ASecondWriteOfOneTenantInHandIsBusyAndAnothersIsNot) {
   here.writes.change(first, to(acme({"a.org"}, "acme")), here.io.get_executor(), here.into(changes));
   here.writes.change(first, to(acme({"b.org"}, "acme")), here.io.get_executor(), here.into(changes));
   here.writes.change(second, to(acme({"c.org"}, "bolt")), here.io.get_executor(), here.into(adds));
-  here.writes.add(acme({}, "new"), here.io.get_executor(), here.into(adds));
-  here.writes.add(acme({}, "new"), here.io.get_executor(), here.into(changes));
+  here.writes.add(here.draw(), acme({}, "new"), here.io.get_executor(), here.into(adds));
+  here.writes.add(here.draw(), acme({}, "new"), here.io.get_executor(), here.into(changes));
   here.run();
   ASSERT_EQ(changes.size(), 3U);
   EXPECT_EQ(changes[0].outcome, Outcome::busy);
@@ -195,6 +197,29 @@ TEST(NamesTenantWrites, ASecondWriteOfOneTenantInHandIsBusyAndAnothersIsNot) {
   ASSERT_EQ(adds.size(), 2U);
   EXPECT_EQ(adds[0].outcome, Outcome::made);
   EXPECT_EQ(adds[1].outcome, Outcome::made);
+}
+
+TEST(NamesTenantWrites, AnAddMadeAgainIsTheSameTenantAndOneEndedStaysEnded) {
+  Writing here;
+  const auto identity = here.draw();
+  here.keys.cut_off = true;
+  EXPECT_EQ(here.add(identity, acme({"a.org"})).claims.states.at("host/a.org"), ClaimState::waiting);
+  ASSERT_EQ(here.change(identity, to(acme({"b.org"}))).outcome, Outcome::made);
+
+  // As after a crash: the later change stands, and the claims are asked for again.
+  here.keys.cut_off = false;
+  const auto writes = here.space.writes.size();
+  const auto again = here.add(identity, acme({"a.org"}));
+  EXPECT_EQ(again.outcome, Outcome::made);
+  EXPECT_EQ(again.identity, identity);
+  EXPECT_EQ(again.tenant, acme({"b.org"}));
+  EXPECT_EQ(again.claims.states.at("host/b.org"), ClaimState::confirmed);
+  EXPECT_EQ(here.space.writes.size(), writes);
+  EXPECT_EQ(tenants_of(here.space.entries).tenants.size(), 1U);
+
+  ASSERT_EQ(here.end(identity).outcome, Outcome::made);
+  EXPECT_EQ(here.add(identity, acme({"a.org"})).outcome, Outcome::absent);
+  EXPECT_TRUE(tenants_of(here.space.entries).tenants.empty());
 }
 
 TEST(NamesTenantWrites, WhatCannotBeReadOrWrittenIsSaidAndTheNextIsTaken) {
