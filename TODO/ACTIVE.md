@@ -60,13 +60,13 @@ In order:
    `uploads.cpp`; `unseen`, `identity_named()` and the guard on `TenantWrites::end` (`3e50528`).
    Next, in order:
    - the run after next7, ready to start when it ends (`build/scratch/next8.sh`, already on neptune
-     with its snapshot of `ada49c2`; "check" says every break takes; the same build tree, so never
+     with its snapshot of `e7f5200`; "check" says every break takes; the same build tree, so never
      beside next7): one broken build, then as written, with `ServeAdminApi`, `ServeUploads` and
      `ServeListingQuery`. Red in the broken build: each `ServeTenantApi` case, and in
      `NamesTenantWrites` and `NamesTenantFields` those of `3e50528` (`AnEndOfATenantOtherThan...`,
      `ANodeAloneMakesATenant...`, `AnIdentityIsReadFromItsOneTextAlone`). A case that is not red is
      owed a break of its own;
-   - `If-Held` is written on `feature/if-held` (`1db0ad7`, off `feature/cluster-model`, worktree
+   - `If-Held` is written on `feature/if-held` (`51fb3b2`, off `feature/cluster-model`, worktree
      `build/if-held-tree`, local, not compiled) by the kit's own `Call::if_held`. That is on
      Dannan's `develop` (`d422d63c`) and in none of the prefixes we build on, so it is built and
      run on a private prefix of that `develop` with Dagda's repin. Below it the API ignores the
