@@ -1,0 +1,225 @@
+//
+// Aonbharr - The File Server and Edge
+//
+// Copyright (C) 2026 Tom Cully <mail@tomcully.com>
+// Licensed under the GNU GPLv3 - see <https://www.gnu.org/licenses/gpl-3.0.html>
+//
+
+// The cluster design, 3.7, and TODO/2026-12-26-cluster-conformance.md, "Tenants": a node alone makes and
+// changes tenants at once, only the fields that differ are written, and a claim that waits or is lost
+// undoes nothing. The stack's web standard, "Changes": a change guarded by what was read (If-Held) is not
+// made where this node holds something else.
+
+#include <gtest/gtest.h>
+
+#include <boost/asio/io_context.hpp>
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "aonbharr/names/tenant_writes.h"
+#include "aonbharr/test/fixtures/fake_claim_keys.h"
+#include "aonbharr/test/fixtures/fake_tenant_space.h"
+
+namespace aonbharr::names {
+namespace {
+
+using Outcome = TenantSaved::Outcome;
+
+NamedTenant acme(std::vector<std::string> hosts, std::string name = "acme") {
+  NamedTenant out;
+  out.name = std::move(name);
+  out.record.hosts = std::move(hosts);
+  return out;
+}
+
+struct Writing {
+  Writing() : claiming(keys), writes(space, claiming, [this] { return TenantIdentity{++drawn}; }, io.get_executor()) {}
+
+  auto into(std::vector<TenantSaved>& answers) {
+    return [&answers](TenantSaved saved) { answers.push_back(std::move(saved)); };
+  }
+  void run() {
+    io.restart();
+    io.run();
+  }
+  TenantSaved add(NamedTenant wanted) {
+    std::vector<TenantSaved> answers;
+    writes.add(std::move(wanted), io.get_executor(), into(answers));
+    return only(answers);
+  }
+  TenantSaved change(const TenantIdentity& identity, TenantWrites::Change change) {
+    std::vector<TenantSaved> answers;
+    writes.change(identity, std::move(change), io.get_executor(), into(answers));
+    return only(answers);
+  }
+  TenantSaved end(const TenantIdentity& identity) {
+    std::vector<TenantSaved> answers;
+    writes.end(identity, io.get_executor(), into(answers));
+    return only(answers);
+  }
+  TenantSaved only(std::vector<TenantSaved>& answers) {
+    EXPECT_TRUE(answers.empty()) << "answered inline";
+    run();
+    EXPECT_EQ(answers.size(), 1U);
+    return answers.empty() ? TenantSaved{} : answers.front();
+  }
+
+  boost::asio::io_context io;
+  uint8_t drawn = 0;
+  fixtures::FakeTenantSpace space;
+  fixtures::FakeClaimKeys keys;
+  TenantClaiming claiming;
+  TenantWrites writes;
+};
+
+TenantWrites::Change to(NamedTenant wanted) {
+  return [wanted = std::move(wanted)](const NamedTenant&) { return std::optional(wanted); };
+}
+
+TEST(NamesTenantWrites, ANodeAloneMakesATenantAndSaysWhatWaits) {
+  Writing here;
+  here.space.held = 1;
+  here.keys.cut_off = true;
+  const auto made = here.add(acme({"a.org"}));
+  EXPECT_EQ(made.outcome, Outcome::made);
+  EXPECT_EQ(made.tenant, acme({"a.org"}));
+  EXPECT_EQ(made.held, 1U);
+  EXPECT_EQ(made.sought, 3U);
+  EXPECT_EQ(made.claims.states, (std::map<std::string, ClaimState>{{"host/a.org", ClaimState::waiting}, {"name/acme", ClaimState::waiting}}));
+  EXPECT_EQ(tenants_of(here.space.entries).tenants.at(made.identity), acme({"a.org"}));
+}
+
+TEST(NamesTenantWrites, ANameInUseHereIsADuplicateAndSaysWhose) {
+  Writing here;
+  const auto first = here.add(acme({"a.org"}));
+  const auto second = here.add(acme({"b.org"}));
+  EXPECT_EQ(second.outcome, Outcome::duplicate);
+  EXPECT_EQ(second.identity, first.identity);
+  EXPECT_EQ(second.tenant, acme({"a.org"}));
+  EXPECT_EQ(here.space.writes.size(), 1U);
+}
+
+TEST(NamesTenantWrites, AHostAnotherTenantHasIsSaidAndTheRestIsMade) {
+  Writing here;
+  here.add(acme({"shared.org"}));
+  const auto second = here.add(acme({"b.org", "shared.org"}, "bolt"));
+  EXPECT_EQ(second.outcome, Outcome::made);
+  EXPECT_EQ(second.claims.states.at("host/shared.org"), ClaimState::taken_by_another);
+  EXPECT_EQ(second.claims.states.at("host/b.org"), ClaimState::confirmed);
+}
+
+TEST(NamesTenantWrites, AChangeWritesOnlyWhatDiffersSoAnothersChangeIsKept) {
+  Writing here;
+  const auto identity = here.add(acme({"a.org"})).identity;
+  auto theirs = acme({"a.org"});
+  theirs.record.index = "home.html";
+  here.space.before_write = [&] {
+    for (const auto& [key, value] : change_tenant(identity, here.space.entries, theirs)) here.space.entries.insert_or_assign(key, value);
+  };
+  const auto made = here.change(identity, to(acme({"b.org"})));
+  EXPECT_EQ(made.outcome, Outcome::made);
+  EXPECT_EQ(here.space.writes.back().size(), 2U) << "one host taken away and one added";
+  const auto stands = tenants_of(here.space.entries).tenants.at(identity);
+  EXPECT_EQ(stands.record.index, "home.html");
+  EXPECT_EQ(stands.record.hosts, (std::vector<std::string>{"b.org"}));
+  EXPECT_FALSE(here.keys.held.contains("host/a.org"));
+
+  // The same again differs in nothing: no write, and the claims are still said.
+  here.space.before_write = nullptr;
+  const auto writes = here.space.writes.size();
+  const auto again = here.change(identity, [](const NamedTenant& held) { return std::optional(held); });
+  EXPECT_EQ(again.outcome, Outcome::made);
+  EXPECT_EQ(again.claims.states.at("host/b.org"), ClaimState::confirmed);
+  EXPECT_EQ(here.space.writes.size(), writes);
+}
+
+TEST(NamesTenantWrites, AChangeToATenantOtherThanTheOneReadIsNotMade) {
+  Writing here;
+  const auto identity = here.add(acme({"a.org"})).identity;
+  EXPECT_EQ(here.change(identity, [](const NamedTenant&) { return std::optional<NamedTenant>(); }).outcome, Outcome::not_held);
+  EXPECT_EQ(here.space.writes.size(), 1U);
+}
+
+TEST(NamesTenantWrites, TwoTenantsSwapNames) {
+  Writing here;
+  const auto first = here.add(acme({}, "acme")).identity;
+  const auto second = here.add(acme({}, "bolt")).identity;
+  const auto renamed = here.change(first, to(acme({}, "bolt")));
+  EXPECT_EQ(renamed.claims.states.at("name/bolt"), ClaimState::taken_by_another);
+  EXPECT_EQ(renamed.claims.kept, (std::vector<std::string>{"name/acme"})) << "nobody asks for it yet";
+  EXPECT_EQ(here.change(second, to(acme({}, "acme"))).claims.states.at("name/acme"), ClaimState::taken_by_another);
+
+  // The first tenant's next round lets the name go that is now asked for. The change that dropped it said so.
+  const auto held = tenants_of(here.space.entries).tenants;
+  std::vector<ClaimsSettled> settled;
+  here.claiming.settle(first, held.at(first), renamed.claims.kept, claims_others_want(first, held), here.io.get_executor(),
+                       [&](ClaimsSettled one) { settled.push_back(std::move(one)); });
+  here.run();
+  ASSERT_EQ(settled.size(), 1U);
+  EXPECT_TRUE(settled[0].kept.empty());
+  EXPECT_EQ(here.change(second, to(acme({}, "acme"))).claims.states.at("name/acme"), ClaimState::confirmed);
+}
+
+TEST(NamesTenantWrites, AnEndedTenantGivesUpItsClaimsAndIsNoMore) {
+  Writing here;
+  const auto identity = here.add(acme({"a.org"})).identity;
+  const auto ended = here.end(identity);
+  EXPECT_EQ(ended.outcome, Outcome::made);
+  EXPECT_EQ(ended.tenant, std::nullopt);
+  EXPECT_TRUE(here.keys.held.empty());
+  EXPECT_EQ(here.end(identity).outcome, Outcome::absent);
+  EXPECT_EQ(here.change(identity, to(acme({}))).outcome, Outcome::absent);
+  EXPECT_NE(here.add(acme({"a.org"})).identity, identity) << "the name is free, the identity never again";
+}
+
+TEST(NamesTenantWrites, ASecondWriteOfOneTenantInHandIsBusyAndAnothersIsNot) {
+  Writing here;
+  const auto first = here.add(acme({}, "acme")).identity;
+  const auto second = here.add(acme({}, "bolt")).identity;
+  std::vector<TenantSaved> changes, adds;
+  here.writes.change(first, to(acme({"a.org"}, "acme")), here.io.get_executor(), here.into(changes));
+  here.writes.change(first, to(acme({"b.org"}, "acme")), here.io.get_executor(), here.into(changes));
+  here.writes.change(second, to(acme({"c.org"}, "bolt")), here.io.get_executor(), here.into(adds));
+  here.writes.add(acme({}, "new"), here.io.get_executor(), here.into(adds));
+  here.writes.add(acme({}, "new"), here.io.get_executor(), here.into(changes));
+  here.run();
+  ASSERT_EQ(changes.size(), 3U);
+  EXPECT_EQ(changes[0].outcome, Outcome::busy);
+  EXPECT_EQ(changes[1].outcome, Outcome::busy);
+  EXPECT_EQ(changes[2].outcome, Outcome::made);
+  EXPECT_EQ(changes[2].tenant, acme({"a.org"}, "acme"));
+  ASSERT_EQ(adds.size(), 2U);
+  EXPECT_EQ(adds[0].outcome, Outcome::made);
+  EXPECT_EQ(adds[1].outcome, Outcome::made);
+}
+
+TEST(NamesTenantWrites, WhatCannotBeReadOrWrittenIsSaidAndTheNextIsTaken) {
+  Writing here;
+  here.space.unreadable = true;
+  EXPECT_EQ(here.add(acme({})).outcome, Outcome::unavailable);
+  here.space.unreadable = false;
+  here.space.lose_writes = true;
+  EXPECT_EQ(here.add(acme({})).outcome, Outcome::unknown);
+  EXPECT_TRUE(here.keys.asked.empty()) << "no claim for a write not known to be made";
+  here.space.lose_writes = false;
+  const auto identity = here.add(acme({})).identity;
+
+  EXPECT_EQ(here.add(acme({}, "Not a name")).outcome, Outcome::refused);
+  EXPECT_EQ(here.change(identity, to(acme({"not a host"}))).outcome, Outcome::refused);
+  EXPECT_EQ(here.change(identity, to(acme({"a.org"}))).outcome, Outcome::made);
+
+  const TenantIdentity arriving = {77};
+  here.space.entries[identity_text(arriving) + "/host/x.org"] = {tenant_field_format, 1};
+  EXPECT_EQ(here.change(arriving, to(acme({}))).outcome, Outcome::unavailable);
+  here.space.entries[identity_text(identity) + "/durability"] = {tenant_field_format + 1};
+  EXPECT_EQ(here.change(identity, to(acme({}))).outcome, Outcome::refused);
+  EXPECT_EQ(here.end(identity).outcome, Outcome::made) << "or it would stay for ever";
+  EXPECT_EQ(here.end(identity).outcome, Outcome::absent);
+}
+
+}  // namespace
+}  // namespace aonbharr::names

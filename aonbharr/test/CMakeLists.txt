@@ -15,6 +15,7 @@ add_executable(aonbharr_tests
   names_route_test.cpp
   names_tenant_change_test.cpp
   names_tenant_claiming_test.cpp
+  names_tenant_writes_test.cpp
   names_tenant_claims_test.cpp
   names_tenant_fields_test.cpp
   names_tenant_holding_test.cpp
