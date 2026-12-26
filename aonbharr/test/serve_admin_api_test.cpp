@@ -35,6 +35,7 @@
 #include "aonbharr/serve/cache_control.h"
 #include "aonbharr/serve/listing_query.h"
 #include "aonbharr/test/fixtures/admin_kit.h"
+#include "aonbharr/test/fixtures/described.h"
 #include "aonbharr/test/fixtures/keys.h"
 #include "aonbharr/test/fixtures/serving.h"
 #include "aonbharr/version.h"
@@ -587,20 +588,6 @@ void references_in(const json::value& value, std::vector<std::string>& out) {
       out.emplace_back(each.as_string());
     else
       references_in(each, out);
-  }
-}
-
-// What `reference` names within `document`, or null: "#/" and names joined by '/' (RFC 6901, none escaped here).
-const json::value* named_by(const json::object& document, const std::string& reference) {
-  if (!reference.starts_with("#/")) return nullptr;
-  const json::object* at = &document;
-  for (std::size_t from = 2;;) {
-    const auto slash = reference.find('/', from);
-    const auto* found = at->if_contains(reference.substr(from, slash - from));
-    if (!found || slash == std::string::npos) return found;
-    if (!found->is_object()) return nullptr;
-    at = &found->as_object();
-    from = slash + 1;
   }
 }
 

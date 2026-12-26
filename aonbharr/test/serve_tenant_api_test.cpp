@@ -10,7 +10,7 @@
 // (../tir-admin/docs/admin-api.md, "Changes"): a node alone makes, changes and ends tenants; a write short of
 // its spread is a success that says so in Tir-Spread and `spread`, never 204; each claim is said where it
 // stands and undoes nothing; a tag in If-Match is refused on a merged object, and
-// If-Held guards a change by what this node holds.
+// If-Held guards a change by what this node holds. And aonbharr/admin/openapi.json, which says each answer.
 // RFC 9110 13.1.1 (If-Match), 8.8.3 (a strong tag), 9.1 (HEAD wherever GET is), 10.2.3 (Retry-After).
 
 #include <gtest/gtest.h>
@@ -23,8 +23,10 @@
 
 #include "aonbharr/names/tenant_claims.h"
 #include "aonbharr/names/tenant_writes.h"
+#include "aonbharr/serve/admin_api.h"
 #include "aonbharr/serve/tenant_api.h"
 #include "aonbharr/test/fixtures/admin_kit.h"
+#include "aonbharr/test/fixtures/described.h"
 #include "aonbharr/test/fixtures/fake_claim_keys.h"
 #include "aonbharr/test/fixtures/fake_tenant_space.h"
 #include "aonbharr/test/fixtures/keys.h"
@@ -370,6 +372,36 @@ TEST(ServeTenantApi, AReaderReadsAndOnlyAnAdministratorWrites) {
   expect_error(here.send("GET", tenants_route, {}, nobody), 403, "forbidden");
   expect_error(here.send("GET", tenants_route, {}, ""), 401, "unauthorized");
   EXPECT_EQ(here.space.writes.size(), 1u);
+}
+
+// A program is written from the document alone, so each shape a tenant's answers take is one it says.
+TEST(ServeTenantApi, TheDocumentDescribesEveryAnswer) {
+  OfTenants here;
+  const auto document = admin_document();
+  const std::string all = "/tenants";
+  const std::string one = "/tenants/{tenant}";
+  const auto expect = [&](const std::string& path, const std::string& method, unsigned status, const Answer& got) {
+    EXPECT_EQ(got.result_int(), status) << method << " " << path << " " << got.body();
+    expect_described(document, path, method, got);
+  };
+  expect(all, "get", 200, here.read(tenants_route));
+  expect(all, "post", 201, here.send("POST", tenants_route, body_of("acme", R"("a.org","shared.org")")));
+  expect(all, "post", 409, here.send("POST", tenants_route, body_of("acme")));
+  here.keys.cut_off = true;
+  here.space.held = 1;
+  expect(all, "post", 201, here.send("POST", tenants_route, body_of("bolt", R"("shared.org")")));
+  expect(one, "put", 200, here.send("PUT", at(first_id), body_of("acme", R"("a.org")", "home.html")));
+  expect(one, "get", 200, here.read(at(first_id)));
+  here.space.entries[first_id + "/upload_key/" + std::string(64, 'a')] = {names::tenant_field_format + 1};
+  expect(one, "get", 200, here.read(at(first_id)));
+  expect(all, "get", 200, here.read(tenants_route));
+  expect(all, "get", 200, here.read(tenants_route + "?limit=1"));
+  expect(one, "delete", 412, here.send("DELETE", at(first_id), {}, admin + "If-Held: \"other\"\r\n"));
+  expect(one, "delete", 200, here.send("DELETE", at(first_id)));
+  here.keys.cut_off = false;
+  here.space.held = 3;
+  expect(one, "delete", 204, here.send("DELETE", at(second_id)));
+  expect(one, "get", 404, here.read(at(second_id)));
 }
 
 }  // namespace
