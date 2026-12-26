@@ -19,15 +19,21 @@ for from each project, is
 In order:
 
 1. The test debt on `feature/admin-kit`, under the claim named `stop` on neptune.
-   The mended run passed, 11 of 11, and the issuers' cases fell from 5 s to
-   0.1 s and less: a server stopped from outside its io context waits out the
-   listener's `stop_wait`, in tests only. Three `ServeDrain` cases still took 5
-   to 10 s for the same cause in their own calls; mended in
-   `test/serve_drain_test.cpp`, not run. Two breaks are running
-   (`build/scratch/trial/stop_go.sh`). Then
-   `sh build/scratch/trial/drain_go.sh stop` runs the drain's cases and item 2;
-   commit the three test files, and report the five red cases by name to the
-   coordinator, saying two of the breaks are in the tests' own wiring.
+   Mended run: 11 of 11, the issuers' cases down from 5 s to 0.1 s and less (a
+   server stopped from outside its io context waits out the listener's
+   `stop_wait`, in tests only). Two breaks run: four of the five cases went red
+   (`NodeIssuers.NoRsaIsOffered`, `.RefusedGroupsAreNotOffered`,
+   `.AnIssuersKeysAreReadOverHttpsWithTheNamedRoot`,
+   `AdminApi.LughsTokensAreTakenBesideTheConfiguredOnes`).
+   `NodeIssuers.AnIssuerWhoseCertificateHasAnotherRootGivesNoKeys` stayed green:
+   the first break refused the connection before the root was looked at, and the
+   case took any error for the right one. It now asks for a certificate error,
+   and gets a break of its own. Three `ServeDrain` cases still took 5 to 10 s for
+   the same `stop_wait`, in their own calls; mended.
+   `build/scratch/trial/drain_go.sh stop` is running: the drain and issuers
+   cases, the break of the root alone, then item 2. After it, commit the three
+   test files and report the five by name to the coordinator, saying the root's
+   break and Lugh's are in the tests' own wiring.
 2. The conformance work, on `feature/cluster-model` (off `feature/admin-kit`,
    worktree `build/model-tree`; pushed once its first run is green). Nothing on it has been built.
    `model_go.sh`, which `drain_go.sh` ends with, runs it on neptune in the
@@ -50,17 +56,26 @@ In order:
      snapshot, not built. Dagda's adapter cannot say it before G3. Take a new
      snapshot after the first run, add `ServeFiles.*` and `ServeDrain.*` to
      `model.sh`'s filter, see it red by a break of the switch, and commit it alone;
-   - next, red first: a member that is cut off serves what it holds
-     (`names/tenant_loader.cpp` `load`, `names/namespace.cpp` `read_head`). Both
-     take an unfinished `HeadRead::converged` as a failure. Take the view it
-     gives, or a `HeadRead::local` one, serve from it, and keep retrying the
-     converged read; with no view at all, 503 as now. Until a converged read has
-     finished, a path that is not there is 503, not 404 (`look_up`'s `absent`),
-     behind a caught-up mark on the space that Dannan's `SetState::caught_up`
-     later sets;
-   - then: tenant changes decided, identity and first-decided claims (an exact
-     host already wins over a wildcard, `names/route.cpp`); local reads while
-     cut off; 404 only once the space has caught up (G4); "waiting, not founded"; seeds and break-glass.
+   - a member that is cut off serves what it holds: true already, no code. Dagda's
+     converged read falls back to the node's own head when peers cannot be read
+     (0.8.6 has it), so an unfinished read means there is no head here, which is
+     503. `NamesTenantLoader.LoadsWhatItHoldsWhenRestartedAlone` and
+     `NamesNamespace.AMemberRestartedAlone...` hold it. Left for Dannan's step 7:
+     a member still arriving, with part of a space, answers 503 and not 404 for a
+     path it does not find, by `SetState::caught_up`; a cut-off member that had
+     caught up answers 404;
+   - next: tenant changes decided. First, as pure code with its tests: from the
+     record held, the record wanted and the tenant's random identity, the keys that
+     change together (the record by identity, the name claim, a claim for each host
+     added or dropped) and what each expects (`Expect::absent` for a new claim,
+     `at_is` for what was read). Then a port of ours for the decided records, with a
+     fake, in the shapes of Dannan's `cluster/registers.h`; then
+     `names/tenant_intake.cpp` onto it, with the every-member check, the witness
+     and the lease removed. First-decided claims take the place of a host claimed
+     twice served by neither (`names/route.h`; an exact host already wins over a
+     wildcard);
+   - then "waiting, not founded" on the operations listener, and the admin tokens
+     and issuers as seeds, then a logged break-glass.
 3. Remove what the design replaces (the note, "What goes").
 
 Not built until its model passes: a change over several keys (4.7), so nothing
