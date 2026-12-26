@@ -69,7 +69,7 @@
 //   tenant.id, tenant.hosts, tenant.entries_max, tenant.upload_max, tenant.key (default "first"):
 //     the tenant `aonbharrd add-tenant` leaves for the daemon, and the id of its upload key. All but
 //     the key's id may be given to set-tenant, the hosts whole.
-//   tenant.durability (replicated or durable, default replicated; never empty): when an upload to the
+//   tenant.durability (persisted, replicated or durable, default replicated; never empty): when an upload to the
 //     tenant is acknowledged (names/tenant.h), for add-tenant and set-tenant.
 //   tenant.index, tenant.fallback, tenant.fallback_except, tenant.cache (as Cache-Control has it), and one for each
 //     header a tenant may set, named after it (tenant.content_security_policy): what `aonbharrd

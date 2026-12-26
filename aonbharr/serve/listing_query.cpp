@@ -318,8 +318,8 @@ ListShape path_list() {
 ListShape tenant_list() {
   return {
       .key = "id",
-      .fields = {text("id"), state("durability", {"replicated", "durable"}), number("entries_max"), number("upload_max"), text("cache"), text("index"),
-                 text("fallback")},
+      .fields = {text("id"), state("durability", {"persisted", "replicated", "durable"}), number("entries_max"), number("upload_max"), text("cache"),
+                 text("index"), text("fallback")},
       .text_fields = {"id", "hosts", "cache", "index", "fallback"},
       .directory = false,
   };

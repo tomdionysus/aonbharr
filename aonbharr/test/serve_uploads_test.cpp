@@ -108,6 +108,16 @@ Served with_short_commits() {
   return out;
 }
 
+// The stack's web standard, "Changes": a write short of its spread says so in a header and in the body.
+void says_short(const Answer& answer, uint64_t held, uint64_t sought) {
+  EXPECT_EQ(answer["Tir-Spread"], "held=" + std::to_string(held) + ", sought=" + std::to_string(sought));
+  const auto told = object_of(answer);
+  ASSERT_TRUE(told.contains("spread")) << answer.body();
+  const auto& spread = told.at("spread").as_object();
+  EXPECT_EQ(spread.at("held").to_number<uint64_t>(), held);
+  EXPECT_EQ(spread.at("sought").to_number<uint64_t>(), sought);
+}
+
 }  // namespace
 
 TEST(ServeUploads, ANewPathIsA201WithItsEvidenceAndIsServed) {
@@ -139,7 +149,8 @@ TEST(ServeUploads, ANewPathIsA201WithItsEvidenceAndIsServed) {
   EXPECT_EQ(text_at(version, "node"), to_string(found.version.node));
   const auto& write = told.at("write").as_object();
   EXPECT_EQ(text_at(write, "durability"), "replicated") << "what a tenant asks for unless it says otherwise";
-  EXPECT_EQ(write.at("held").to_number<uint64_t>(), 1u);
+  EXPECT_FALSE(told.contains("spread")) << "every member that may hold it does, so a cluster of one is not short";
+  EXPECT_EQ(made.count("Tir-Spread"), 0u);
   ASSERT_EQ(write.at("copies").as_array().size(), 1u);
   const auto& copy = write.at("copies").as_array().at(0).as_object();
   EXPECT_EQ(text_at(copy, "node"), to_string(serving.cluster.nodes.id(0)));
@@ -473,6 +484,34 @@ TEST(ServeUploads, AnUploadToAMemberLongAloneIsA503AndMadeAgainAfterTheHealIsA20
   EXPECT_TRUE(serving.spool_empties());
 }
 
+// The cluster design, 3.1 (R9): a tenant that takes one copy as enough is never refused for want of others, and
+// the answer says that there is one. The others have the file once they are back.
+TEST(ServeUploads, ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone) {
+  Served setup;
+  setup.size = 3;
+  setup.given = keyed({{"acme", 10}}, [](Tenant& tenant) { tenant.durability = Durability::persisted; });
+  Uploading serving(setup);
+  ASSERT_SERVES(serving, "acme");
+  serving.cluster.nodes.network().partition({{0}, {1, 2}});
+  ASSERT_TRUE(serving.cluster.comes_to_see_no_peer(0));
+  const auto made = serving.upload("/a", "hello");
+  ASSERT_EQ(made.result_int(), 201u) << made.body();
+  const auto told = object_of(made);
+  const auto& write = told.at("write").as_object();
+  EXPECT_EQ(text_at(write, "durability"), "persisted");
+  says_short(made, 1, 3);
+  EXPECT_EQ(serving.log->count(dannan::status::LogLevel::warn, "/a: stored, and not every member that is to hold it is known to"), 1u);
+  EXPECT_EQ(serving.get("/a").body(), "hello");
+
+  serving.cluster.nodes.network().heal();
+  const auto everywhere = [&] {
+    for (std::size_t i = 0; i < 3; ++i)
+      if (!serving.cluster.stores.api(i).objects().locally_available(sha256_of("hello"))) return false;
+    return true;
+  };
+  EXPECT_TRUE(serving.cluster.until(everywhere, std::chrono::seconds(120)));
+}
+
 // P3.3 from the other side: one member of three long away leaves the two copies the promise needs.
 TEST(ServeUploads, AnUploadWithOneMemberOfThreeLongAwayIsA201OnTwoCopies) {
   Served setup;
@@ -496,7 +535,7 @@ TEST(ServeUploads, AnUploadWithOneMemberOfThreeLongAwayIsA201OnTwoCopies) {
 }
 
 // P3.3 at the default level: a majority of the set is enough while a member that has just stopped is still
-// counted as live, and the answer says how many disks hold the file. `durable` is the tenant's to choose, and
+// counted as live, and the answer says how many members hold the file of how many sought. `durable` is the tenant's to choose, and
 // waits for that member, so it answers 503 meanwhile.
 TEST(ServeUploads, WithOneOfFourStillCountedAsLiveTheDefaultIsA201AndDurableIsA503) {
   for (const bool durable : {false, true}) {
@@ -522,7 +561,7 @@ TEST(ServeUploads, WithOneOfFourStillCountedAsLiveTheDefaultIsA201AndDurableIsA5
     const auto told = object_of(got);
     const auto& write = told.at("write").as_object();
     EXPECT_EQ(text_at(write, "durability"), "replicated");
-    EXPECT_EQ(write.at("held").to_number<uint64_t>(), 3u) << got.body();
+    says_short(got, 3, 4);
     EXPECT_EQ(serving.get("/one-away").body(), "hello, three");
   }
 }

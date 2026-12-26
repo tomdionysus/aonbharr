@@ -232,11 +232,11 @@ TEST(NamesTenantChange, RefusesWhatFormatThreeDoesNotDefine) {
            out.u8(0);
          };
        }},
-      {"durability 3",
+      {"durability 4",
        [](RawChange& r) {
          r.fields = [](Writer& out) {
            out.u8(6);
-           out.u8(3);
+           out.u8(4);
          };
        }},
       {"an entries bound cut short",

@@ -236,7 +236,10 @@ aonbharrd set-tenant --cluster-state <the node's state directory> --tenant-id ex
   disk, counting those that are away, so it survives the loss of any one of
   them. `durable` waits as well for every one of those members still counted as
   live: more copies at the answer, but uploads are answered 503 from the moment
-  a member stops until the cluster counts it as gone.
+  a member stops until the cluster counts it as gone. `persisted` is once one
+  member has it on disk: an upload is not refused for want of more copies, and is
+  lost with that disk if it fails before they have copied it. Its path is still
+  committed by a majority of the members, so a member alone answers 503.
 - The other settings are headers on every answer of the tenant's. The security
   headers a single-page app needs each have a setting named after the header;
   `aonbharrd --help` lists them. `tenant.headers` adds any other, one

@@ -167,7 +167,7 @@ interfaces:
       that has none, the caching of files uploaded without any, the security
       headers, and other response headers by name, less those HTTP answers
       for; and whether an upload waits for a majority of its copies (replicated,
-      the default) or for every live member's too (durable).
+      the default) for every live member's too (durable), or for one (persisted).
       Only what is named changes. The daemon makes the change
       when it reloads or starts.
     specification:

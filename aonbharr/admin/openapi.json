@@ -709,6 +709,7 @@
           "durability": {
             "type": "string",
             "enum": [
+              "persisted",
               "replicated",
               "durable"
             ]
@@ -781,6 +782,7 @@
           "durability": {
             "type": "string",
             "enum": [
+              "persisted",
               "replicated",
               "durable"
             ]
@@ -853,6 +855,7 @@
           "durability": {
             "type": "string",
             "enum": [
+              "persisted",
               "replicated",
               "durable"
             ]

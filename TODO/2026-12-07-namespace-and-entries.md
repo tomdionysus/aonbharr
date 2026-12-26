@@ -139,7 +139,7 @@ Same codec, at most 16 KiB.
 |---|---|---|
 | format | u8 = 1 | |
 | hosts | u16 count, strings at most 253 | Host names served, in ascending byte order without repeats: lower-case labels of 1 to 63 `[a-z0-9-]` with no leading or trailing `-` (IDNA A-labels are such labels); a wildcard only as a whole left label (`*.example.org`), never alone. |
-| durability | u8 | The upload default (spec 5.2), never lower: 1 `replicated`, 2 `durable`; Aonbharr's own values, not Dagda's. |
+| durability | u8 | The upload default (spec 5.2), never lower: 1 `replicated`, 2 `durable`, 3 `persisted` (one copy, the cluster design's one-node level); Aonbharr's own values, not Dagda's. |
 | entries max | u64 | The bound on paths (spec 5.1, G5). |
 | upload max | u64 | The largest upload, at most one extent until G1. |
 | cache | u8 flags, u32 | The entry's cache layout; the default for entries that inherit, so it never inherits itself. |

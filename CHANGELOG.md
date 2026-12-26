@@ -13,5 +13,8 @@ Changed:
 Added:
 
 - `set-tenant` changes a tenant's host names, its bounds and its index file, and `add-tenant` takes the index file.
-- `tenant.durability` (`--tenant-durability`) for `add-tenant` and `set-tenant`: `replicated` or `durable`.
-- The answer to an upload carries `write.held`, how many disks hold the file when it is acknowledged.
+- `tenant.durability` (`--tenant-durability`) for `add-tenant` and `set-tenant`: `persisted`, `replicated` or
+  `durable`. At `persisted` an upload's content is enough once one member has it on disk; its path is still
+  committed by a majority.
+- An upload stored by fewer members than are to hold it says so: the header `Tir-Spread: held=<n>, sought=<m>` and
+  `"spread": {"held", "sought"}` in the body. It is a 200 or 201 all the same, and the log names the members.

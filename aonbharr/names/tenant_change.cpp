@@ -95,10 +95,9 @@ void read_field(dannan::net::Reader& in, uint8_t field, TenantChange& change) {
     auto& held = change.hosts.emplace();
     for (uint16_t i = 0; i < hosts; ++i) held.push_back(in.string(host_max_bytes));
   } else if (field == field_durability) {
-    const uint8_t durability = in.u8();
-    if (durability != static_cast<uint8_t>(Durability::replicated) && durability != static_cast<uint8_t>(Durability::durable))
-      throw BadTenant("tenant change: an unknown durability");
-    change.durability = static_cast<Durability>(durability);
+    const auto durability = durability_of(in.u8());
+    if (!durability) throw BadTenant("tenant change: an unknown durability");
+    change.durability = *durability;
   } else if (field == field_entries_max) {
     change.entries_max = in.u64();
   } else if (field == field_upload_max) {
