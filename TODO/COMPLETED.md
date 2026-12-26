@@ -2,6 +2,16 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-26: the dashboard on merged tenants
+
+On `feature/if-held` (`6524678` to `807df02`), mars, one core, with the library's untagged
+`feature/one-look` (`55abb7b`) in a private copy: names and claims shown, a tenant ended after a
+question, one that cannot be read whole, `If-Held` in place of `If-Match`, a short spread told.
+Fifteen places broken: 32 passed, 15 failed; as written 47 of 47, with `tsc` and both builds. The
+suite was 36 and has 11 new cases; none was dropped. Two of the new ones passed over the breaks and are
+owed a break each (`ACTIVE.md`). `package.json` still names 0.1.7, on which the branch does not
+type-check, so it waits for 0.1.8.
+
 ## 2026-12-26: the one-node level on the tenants' screens
 
 On `feature/cluster-model` (`b15634c`), saturn, one core. The new case on the old screens: 12 passed,

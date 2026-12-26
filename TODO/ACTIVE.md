@@ -74,12 +74,13 @@ In order:
    - on the same branch, as they change with the swap and not before it: the document
      (`aonbharr/admin/openapi.json`), the dashboard's client (`app/api.ts`) and its stand-in
      (`standin/standin.ts`: options `spread`, `waiting`, `unreadable`, and `acme_id`) are written.
-     So are the screens (name and claims, an end that asks first, a tenant that cannot be read
-     whole, `aonbharr.not_held` said beside Save) and both test files. Their run is queued, one
-     core on any machine (`build/scratch/run_dash_ifheld.sh`): one set of deliberate breaks for
-     the red, then as written. To write: `ServeTenantApi` cases that check the daemon's answers
-     against the document. `ServeAdminApi` checks the document against the present routes, so it
-     is red there until the swap;
+     So are the screens and both test files, run red and green (`COMPLETED.md`), and
+     `ServeTenantApi.TheDocumentDescribesEveryAnswer` with its fixture
+     (`test/fixtures/described.h`), not compiled, whose red is owed. `ServeAdminApi` checks the
+     document against the present routes, so it is red there until the swap;
+   - two of the dashboard's new cases passed over the breaks and are owed one each: "ends a tenant
+     for good" (an identity drawn twice) and "says a change is saved, and how many nodes hold it"
+     (no `Tir-Spread` header);
    - `If-Held` and the spread's words are in the library's `feature/one-look` and in no tag: 0.1.7,
      which `dashboard/package.json` names, sends only `If-Match`. The dashboard's branch is tried
      with that library in a private copy, and its pin moves to 0.1.8 once tagged;
