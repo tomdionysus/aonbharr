@@ -242,7 +242,9 @@ TEST(ServeTenantApi, OneThatCannotBeReadWholeIsSaidToBeAndCanBeEnded) {
   const std::string verifier(64, 'a');
   here.space.entries[first_id + "/upload_key/" + verifier] = {names::tenant_field_format + 1};
   const std::string third_id = "03000000000000000000000000000000";
-  here.space.entries[third_id + "/index"] = here.space.entries.at(second_id + "/made");
+  auto changed = *here.standing({2});
+  changed.record.index = "home.html";
+  for (const auto& [key, value] : names::change_tenant({2}, here.space.entries, changed)) here.space.entries[third_id + key.substr(third_id.size())] = value;
 
   EXPECT_EQ(here.ids("?sort=name"), (std::vector<std::string>{second_id, first_id, third_id})) << "none is left out, and a tenant with no name is last";
   EXPECT_EQ(here.ids("?q=cannot%20be%20read"), std::vector<std::string>{first_id});
