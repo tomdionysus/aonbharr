@@ -44,9 +44,7 @@ In order:
    - `node/administrators_seed.*`, the seed of the administrators, in three steps each held before
      the next. Nothing calls it before Dannan's `member` event (step 7);
    - the smoke test's list of fuzz targets, which two new targets had made red.
-   On saturn, one core (claim `dash`, `build/scratch/dash_model.sh`, logs under
-   `/home/tom/aonbharr/dash-model/`): the dashboard's part of the one-node level, its new cases on
-   the old screens, then the dashboard's gate. Committed by itself when green, the tree there removed.
+   Committed too: the dashboard's part of the one-node level, its gate green (`COMPLETED.md`).
 2. Next: `no_entry` answered 503 with the reason for the administrators, and the port's mapping
    onto Dagda's header revision 3 (`1f0584be5`, `stands_now`). With the adapters: `add-tenant`
    and `set-tenant` write the new files, the admin API goes onto `TenantWrites`, and

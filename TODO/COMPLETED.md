@@ -2,6 +2,12 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-26: the one-node level on the tenants' screens
+
+On `feature/cluster-model` (`b15634c`), saturn, one core. The new case on the old screens: 12 passed,
+1 failed, `offers every level of the contract, one copy included`. The dashboard's gate once: 36 of
+36, with `tsc` and both builds. Not pushed before the claims' run is green.
+
 ## 2026-12-26: the operator's files, the short spread and the one-node level
 
 On `feature/cluster-model` (`16878b0`, `74d0a65`, `4ee97a4`), neptune, one core, named cases
