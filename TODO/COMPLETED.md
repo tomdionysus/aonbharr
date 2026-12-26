@@ -2,6 +2,19 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-26: the console trial ended
+
+Three members on three build machines served the Tir Admin console from
+2026-12-25 21:32Z to 2026-12-26 15:10Z, on an untagged private prefix, and were
+stopped on Tom's word. All three were up, live and ready when they were stopped
+and stopped cleanly. The only warnings logged were four expected kinds: the two
+relaxations for plain HTTP on loopback, and the store's bridge key
+twice. One finding, below us: in a cluster nobody has founded, Dannan logs the
+unread roster and the unread served register at INFO, one line each a second,
+for ever: 126,000 lines and 32 MB a member in 17.6 hours. The members' files, keys and
+claims are gone from the machines; the logs are in the ignored
+`build/live/trial-logs/`.
+
 ## 2026-12-25: Lugh's tokens at the admin API
 
 On `feature/admin-kit`, for the console trial, on Dannan `c5f15a453`, Dagda
