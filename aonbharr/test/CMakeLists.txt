@@ -10,6 +10,7 @@ add_executable(aonbharr_tests
   fuzz_smoke_test.cpp
   names_claim_keeper_test.cpp
   names_claim_record_test.cpp
+  names_claim_release_test.cpp
   names_entry_test.cpp
   names_namespace_test.cpp
   names_path_test.cpp

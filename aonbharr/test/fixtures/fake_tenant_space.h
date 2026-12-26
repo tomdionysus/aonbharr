@@ -72,7 +72,8 @@ class FakeTenantSpace final : public names::TenantSpace {
             std::function<void(names::EntriesSeen)> done) override {
     count();
     names::EntriesSeen out;
-    out.answered = true;
+    out.answered = !unlooked;
+    if (unlooked) out.why = "nothing here to read";
     for (const auto& one : asked) {
       const std::size_t had = versions[one.key].size();
       const std::size_t named = one.version.at(0);
@@ -87,6 +88,7 @@ class FakeTenantSpace final : public names::TenantSpace {
   std::size_t held = 3;
   std::size_t sought = 3;
   bool unreadable = false;
+  bool unlooked = false;  // `seen` cannot be answered
   bool lose_writes = false;
   std::function<void()> before_write;
   std::function<void(const std::string& key)> before_version;

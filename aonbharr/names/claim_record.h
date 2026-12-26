@@ -68,5 +68,8 @@ std::string asking_field(const TenantIdentity& identity, const TenantEntries& en
 // `decided` holds every claim read that has a holder. A tenant that is not here, is arriving or has an entry
 // that cannot be read is no evidence, so nothing is due for it.
 ClaimsDue claims_due(const TenantEntries& entries, const std::map<std::string, ClaimRead>& decided);
+// The claims nothing here accounts for: the entry that asked was not seen, and the holder neither wants the name
+// by `entries` nor has ended. Their askings are still to arrive, or were lost.
+std::vector<ClaimsDue::Claim> claims_unseen(const TenantEntries& entries, const std::map<std::string, ClaimRead>& decided);
 
 }  // namespace aonbharr::names
