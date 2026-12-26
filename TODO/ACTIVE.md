@@ -53,18 +53,21 @@ In order:
      again at each change of the space (step 7);
    - the smoke test's list of fuzz targets, which two new targets had made red.
    Committed too: the dashboard's part of the one-node level, its gate green (`COMPLETED.md`).
-2. In hand: the tenant admin API over `TenantWrites`, tests first against the fake space and claims
-   (the note, "Tenants"), as a class of its own beside the present one (`serve/tenant_api.*`, not
-   written yet), which the daemon keeps until the adapters exist. Committed and
-   not compiled: the tenant's JSON, a whole list's page and the short spread's words, moved out of
-   `serve/admin_api.cpp` and `uploads.cpp` to be shared. The API takes `If-Held` by the kit's own `Call::if_held`, which is on Dannan's `develop`
-   (`d422d63c`) and in none of the prefixes we build on, so it is built and run on a private prefix
-   of that `develop`, with Dagda's repin. Then its OpenAPI document and the dashboard's screens,
-   then the port's mapping onto Dagda's header revision 3 (`1f0584be5`, `stands_now`). With the
-   adapters: `add-tenant` and `set-tenant` write the new files, the admin API goes onto
+2. The tenant admin API over `TenantWrites` is written (`serve/tenant_api.*`, `1fcf32c`, `7e72c6b`;
+   the note, "Tenants"), a class of its own beside the present one, which the daemon keeps until
+   the adapters exist. It and what it stands on are committed and not compiled: the tenant's JSON,
+   a whole list's page and the short spread's words, shared with `serve/admin_api.cpp` and
+   `uploads.cpp`; `unseen`, `identity_named()` and the guard on `TenantWrites::end` (`3e50528`).
+   Next, in order:
+   - the run after next7: each new case (`ServeTenantApi`, and those of `3e50528`) red by a
+     deliberate break, then green, with `ServeAdminApi`, `ServeUploads` and `ServeListingQuery`;
+   - `If-Held` by the kit's own `Call::if_held`, in a commit apart: it is on Dannan's `develop`
+     (`d422d63c`) and in none of the prefixes we build on, so it is built and run on a private
+     prefix of that `develop` with Dagda's repin. Until then the API ignores the field;
+   - its OpenAPI document and the dashboard's screens;
+   - the port's mapping onto Dagda's header revision 3 (`1f0584be5`, `stands_now`).
+   With the adapters: `add-tenant` and `set-tenant` write the new files, the admin API goes onto
    `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
-   Committed and not compiled (`3e50528`): the write says which members were not seen to hold it
-   (`unseen`, for the log), `identity_named()`, and the guard on `TenantWrites::end`.
    Settled for the API while reading (the note, "Tenants", holds the rest):
    - `claims` is `{"name": <state>, "hosts": {<host>: <state>}}`; a tenant's list has `name` as a
      field to sort, filter and search on, by a shape of its own (`named_tenant_list()`);
