@@ -26,6 +26,10 @@ core, named cases only:
   decided claims. The way not taken for tenants is in the ignored
   `build/scratch/way-b/`.
 
+Draft 4g of the design read (changes 52 to 88) and answered, no objection. Written from
+it, not built: a renamed tenant keeps its old name until the new one is confirmed. The
+claims joined the queued run, with two builds that break them.
+
 The whole suite was not run.
 
 ## 2026-12-26: the console trial ended
@@ -35,8 +39,9 @@ Three members on three build machines served the Tir Admin console from
 stopped on Tom's word. All three were up, live and ready when they were stopped
 and stopped cleanly. The only warnings logged were four expected kinds: the two
 relaxations for plain HTTP on loopback, and the store's bridge key
-twice. One finding, below us: in a cluster nobody has founded, Dannan logs the
-unread roster and the unread served register at INFO, one line each a second,
+twice. One finding, below us: in a cluster nobody has founded, the unread
+roster and the unread served register are logged at INFO, one line each a second
+(Dannan finds the two lines are not its own, and has asked Dagda),
 for ever: 126,000 lines and 32 MB a member in 17.6 hours. The members' files, keys and
 claims are gone from the machines; the logs are in the ignored
 `build/live/trial-logs/`.
