@@ -94,9 +94,9 @@ std::string tenant_tag(const names::Tenant& tenant) {
   return "\"" + dannan::identity::hex(hasher.finish()) + "\"";
 }
 
-std::vector<Call::Field> tenant_body_fields(bool with_id) {
+std::vector<Call::Field> tenant_body_fields(std::string_view called) {
   std::vector<Call::Field> out;
-  if (with_id) out.push_back({"id", json::kind::null, true});
+  if (!called.empty()) out.push_back({std::string(called), json::kind::null, true});
   for (const auto name : {"hosts", "durability", "entries_max", "upload_max", "cache", "index", "fallback", "fallback_except", "headers"})
     out.push_back({name, json::kind::null, true});
   return out;

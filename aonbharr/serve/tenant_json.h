@@ -40,9 +40,9 @@ struct BadBody : std::runtime_error {
   using std::runtime_error::runtime_error;
 };
 
-// The fields of a write's body, for the kit to refuse any other and a missing one. Their kinds are
+// The fields of a write's body, `called` the one that says which tenant (empty: none), for the kit to refuse any other and a missing one. Their kinds are
 // tenant_of's to check, which says what each is.
-std::vector<dannan::admin::Call::Field> tenant_body_fields(bool with_id);
+std::vector<dannan::admin::Call::Field> tenant_body_fields(std::string_view called);
 // Throws BadBody when `name` is missing or no string.
 std::string text_of(const dannan::json::object& body, std::string_view name);
 // The tenant a body of tenant_body_fields() asks for. Its keys are not given here. Throws BadBody.

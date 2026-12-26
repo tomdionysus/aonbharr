@@ -34,6 +34,7 @@
 #include "aonbharr/serve/admin_api.h"
 #include "aonbharr/serve/cache_control.h"
 #include "aonbharr/serve/listing_query.h"
+#include "aonbharr/test/fixtures/admin_kit.h"
 #include "aonbharr/test/fixtures/keys.h"
 #include "aonbharr/test/fixtures/serving.h"
 #include "aonbharr/version.h"
@@ -55,40 +56,6 @@ using namespace aonbharr::serve;
 using namespace aonbharr::serve::test;
 
 const std::string acme = "/api/v1/tenants/acme/paths";
-const std::string reader = "Authorization: Bearer reader\r\n";
-const std::string admin = "Authorization: Bearer admin\r\n";
-const std::string admin_alone = "Authorization: Bearer admin-alone\r\n";
-const std::string nobody = "Authorization: Bearer scopeless\r\n";
-const std::string tenants_route = "/api/v1/tenants";
-const std::string console = "https://console.example";
-
-// Grants the scopes its tokens name; any other token resolves to nobody. While `failing`, it cannot
-// say, as when an issuer is out of reach.
-class GrantingVerifier final : public dannan::admin::Verifier {
- public:
-  void verify(std::string credential, boost::asio::any_io_executor executor, std::function<void(dannan::admin::Verdict)> done) override {
-    const std::map<std::string, std::vector<std::string>> tokens{
-        {"reader", {std::string(read_scope)}},
-        {"admin", {std::string(read_scope), std::string(admin_scope)}},
-        {"admin-alone", {std::string(admin_scope)}},
-        {"scopeless", {}},
-    };
-    using Kind = dannan::admin::Verdict::Kind;
-    dannan::admin::Verdict verdict;
-    const auto found = tokens.find(credential);
-    if (failing) {
-      verdict.kind = Kind::failed;
-      verdict.why = "the issuer is out of reach";
-    } else if (found != tokens.end()) {
-      verdict.kind = Kind::resolved;
-      verdict.principal.subject = found->first;
-      verdict.principal.scopes = found->second;
-    }
-    boost::asio::post(executor, [done = std::move(done), verdict = std::move(verdict)]() mutable { done(std::move(verdict)); });
-  }
-
-  bool failing = false;
-};
 
 // Stands in for the intake: keeps what it is asked, and answers what the case sets, posted; while
 // `holding`, not until the case calls release().
@@ -262,20 +229,6 @@ std::vector<std::string> paths_of(const Answer& answer) {
   if (items && items->is_array())
     for (const auto& item : items->as_array()) out.push_back(text_at(item.as_object(), "path"));
   return out;
-}
-
-// The contract's error: its status, its code, the envelope alone and no-store.
-void expect_error(const Answer& got, unsigned status, const std::string& code, const std::string& context = {}) {
-  EXPECT_EQ(got.result_int(), status) << context << " " << got.body();
-  EXPECT_EQ(field(got, Field::cache_control), "no-store") << context;
-  EXPECT_EQ(field(got, Field::content_type), "application/json") << context;
-  const auto whole = object_of(got);
-  EXPECT_EQ(whole.size(), 1u) << context << " " << got.body();
-  const auto* error = whole.if_contains("error");
-  ASSERT_TRUE(error && error->is_object()) << context << " " << got.body();
-  EXPECT_EQ(text_at(error->as_object(), "code"), code) << context;
-  EXPECT_FALSE(text_at(error->as_object(), "message").empty()) << context;
-  EXPECT_EQ(error->as_object().size(), 2u) << context;
 }
 
 // Every page of a listing, followed by its `next` until it is null.

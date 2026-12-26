@@ -75,6 +75,8 @@ struct ListShape {
 ListShape path_list();
 // The tenants (openapi.json, Tenant).
 ListShape tenant_list();
+// The tenants known by an identity, their names a setting (serve/tenant_api.h).
+ListShape named_tenant_list();
 
 struct SortKey {
   std::string field;

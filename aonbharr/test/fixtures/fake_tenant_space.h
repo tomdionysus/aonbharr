@@ -54,7 +54,14 @@ class FakeTenantSpace final : public names::TenantSpace {
       out.unseen = unseen;
     }
     writes.push_back(std::move(wanted));
-    boost::asio::post(executor, [done = std::move(done), out = std::move(out)]() mutable { done(std::move(out)); });
+    auto tell = [executor, done = std::move(done), out = std::move(out)] { boost::asio::post(executor, [done, out] { done(out); }); };
+    if (!hold_writes) return tell();
+    _held.push_back(std::move(tell));
+  }
+  // Answers the writes that landed while `hold_writes`, and holds no more.
+  void release() {
+    hold_writes = false;
+    for (const auto& tell : std::exchange(_held, {})) tell();
   }
 
   void version(std::string key, std::chrono::milliseconds, boost::asio::any_io_executor executor, std::function<void(names::EntryVersioned)> done) override {
@@ -92,6 +99,7 @@ class FakeTenantSpace final : public names::TenantSpace {
   bool unreadable = false;
   bool unlooked = false;  // `seen` cannot be answered
   bool lose_writes = false;
+  bool hold_writes = false;  // a write lands and is answered at release()
   std::function<void()> before_write;
   std::function<void(const std::string& key)> before_version;
   std::function<void()> after_seen;
@@ -103,6 +111,8 @@ class FakeTenantSpace final : public names::TenantSpace {
     for (const auto& [key, value] : entries)
       if (auto& had = versions[key]; had.empty() || had.back() != value) had.push_back(value);
   }
+
+  std::vector<std::function<void()>> _held;
 };
 
 }  // namespace aonbharr::fixtures
