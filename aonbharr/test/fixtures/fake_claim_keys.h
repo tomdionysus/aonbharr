@@ -28,6 +28,7 @@ namespace aonbharr::fixtures {
 class FakeClaimKeys final : public names::ClaimKeys {
  public:
   void read(std::chrono::milliseconds, boost::asio::any_io_executor executor, std::function<void(names::ClaimsRead)> done) override {
+    ++reads;
     names::ClaimsRead out;
     out.answered = !unreadable;
     if (unreadable)
@@ -73,6 +74,7 @@ class FakeClaimKeys final : public names::ClaimKeys {
   bool unreadable = false;
   bool lose_answers = false;
   std::function<void(const std::string& key)> before;
+  std::size_t reads = 0;
   std::vector<std::string> asked;  // the key of every decide, in order
   std::size_t most_out = 0;        // the most calls that were unanswered at one time
 
