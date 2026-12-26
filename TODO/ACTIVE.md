@@ -53,10 +53,12 @@ In order:
    `TenantClaiming::look`, by which a GET says where each claim stands and decides nothing. The
    API takes `If-Held` by the kit's own `Call::if_held`, which is on Dannan's `develop`
    (`d422d63c`) and in none of the prefixes we build on, so it is built and run on a private prefix
-   of that `develop`, with Dagda's repin. Then its OpenAPI document and the dashboard's screens, then the port's mapping onto Dagda's header revision 3
-   (`1f0584be5`, `stands_now`). With the adapters: `add-tenant`
-   and `set-tenant` write the new files, the admin API goes onto `TenantWrites`, and
-   `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
+   of that `develop`, with Dagda's repin. Then its OpenAPI document and the dashboard's screens,
+   then the port's mapping onto Dagda's header revision 3 (`1f0584be5`, `stands_now`). With the
+   adapters: `add-tenant` and `set-tenant` write the new files, the admin API goes onto
+   `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
+   Beside it, small and first: a node's setting grants nothing the cluster's data shows as removed
+   (Decisions; the note, "Administrators"). `node/break_glass.*` does not do it yet.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
@@ -75,10 +77,8 @@ Draft 4g is answered "no objection": its text of 6cbc000e, and on 2026-12-26 its
 condition on 115 (below, "Claims on names given up"), now its entry 120, and 120 to 125
 (`19a0ca64`), 126 and 127 (`bd7fcb47`), and 128 to 131
 (`f3dba9e4`). A hash of a random secret is a random id (3.8), so our tokens keep their hash as
-identity when seeded too; that reading is with Dannan. **Asked of Tom through the coordinator:**
-whether removing an administrator also stops a token or an issuer still named in a node's own
-settings, its break-glass. We recommend that it does, and a new token in the file is the way in.
-`node/break_glass.*` stays as it is until he answers.
+identity when seeded too (Dannan agrees). Dannan adds an entry 132, on an old administrators'
+record and on which node carries administrators over; it has not been sent to us yet.
 `name_unconfirmed` is the fixed name of that mark wherever it is printed as data. An end of a wait after the change was sent
 is `timed_out`, not known made; `cancelled` means nothing was sent (112). `caught_up` counts
 the node itself, so a cluster of one is caught up (99). We do not use the kit's `UserStore`:
@@ -319,6 +319,12 @@ tests written with their code were not each watched failing.
 - Removing an administrator is final (Tom, 2026-12-26): the mark beats any later edit and is
   kept for good, and letting the person in again is a new identity. `node/administrators.*`
   does this already.
+- Removal stops a node's break-glass too (Tom, 2026-12-26: "Removal stops it"): a token or an
+  issuer that the node's copy of the cluster's data shows as removed is not let in by the node's
+  own setting. The way in is then a new one in the file. A node cut off honours its setting until
+  the removal reaches it.
+- Every merged space of ours is opened with its rule named, never on the library's defaults
+  (Dagda, 2026-12-26): the default of a space founded on 0.9.0 is not that of an older one.
 
 ### The operator's files over merged tenants (2026-12-26)
 
