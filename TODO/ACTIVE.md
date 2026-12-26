@@ -12,7 +12,7 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 by the coordinator, 14:41Z): "the focus is on building out and integrating
 with the new Dannan/Dagda structure. All Tir projects must conform to it ASAP."
 Questions go to the coordinator, who puts them to Tom. Aonbharr has no
-objection to the cluster design, draft 4g (sha256 6cbc000e, then bfea9e73). How we conform, and what we wait
+objection to the cluster design, draft 4g (entries up to 131). How we conform, and what we wait
 for from each project, is
 [`2026-12-26-cluster-conformance.md`](2026-12-26-cluster-conformance.md).
 
@@ -33,7 +33,7 @@ In order:
    `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone`.
 
    Queued on neptune, one core (`build/scratch/trial/next6_run.rb`, claim `model`; logs
-   `/home/tom/aonbharr/trial/next6-*.log`), five broken builds, then as written; the branch's
+   `/home/tom/aonbharr/trial/next6-*.log`), seven broken builds, then as written; the branch's
    commits after `abe6648` are pushed when it is green, and a red is mended first:
    - the rule for claims (`names/claim_record.*`) and their settling by any node
      (`names/tenant_space.h`, `tenant_claiming.*`);
@@ -41,14 +41,16 @@ In order:
      the members within reach changed) and again by the retry policy while something is undone;
    - `names/claim_release.*`, the operator's act for a claim whose asking was lost. It goes onto
      Dannan's operator route, behind its check of the node's key, with step 7;
+   - `node/administrators_seed.*`, the seed of the administrators, in three steps each held before
+     the next. Nothing calls it before Dannan's `member` event (step 7);
    - the smoke test's list of fuzz targets, which two new targets had made red.
-2. Next: the gate of the dashboard's part of the one-node level, not committed, on the
-   cluster, never the Mac. Then the administrators' seed (entry 124: a seeded issuer's identity
-   from the founding's id and its URL; an identity with a record or a withdrawal is not
-   written again; a "seeded" mark, kept for good), and the port's mapping onto Dagda's header
-   revision 3 (`1f0584be5`, `stands_now`). With the adapters: `add-tenant` and `set-tenant`
-   write the new files, the admin API goes onto `TenantWrites`, and `names/tenant_intake.*`,
-   `tenant_witness.*` and `TenantChange::base` go.
+   On saturn, one core (claim `dash`, `build/scratch/dash_model.sh`, logs under
+   `/home/tom/aonbharr/dash-model/`): the dashboard's part of the one-node level, its new cases on
+   the old screens, then the dashboard's gate. Committed by itself when green, the tree there removed.
+2. Next: `no_entry` answered 503 with the reason for the administrators, and the port's mapping
+   onto Dagda's header revision 3 (`1f0584be5`, `stands_now`). With the adapters: `add-tenant`
+   and `set-tenant` write the new files, the admin API goes onto `TenantWrites`, and
+   `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
@@ -65,7 +67,12 @@ kept and tried again, and nothing is said to be made. The mend is the
 Draft 4g is answered "no objection": its text of 6cbc000e, and on 2026-12-26 its entries
 89 to 114 (`bfea9e73`), which ask no change of ours, 115 to 119 (`cbe832b1`), with one
 condition on 115 (below, "Claims on names given up"), now its entry 120, and 120 to 125
-(`19a0ca64`), and 126 and 127 (`bd7fcb47`). A hash of a random secret is a random id (3.8), so our tokens stay as they are..
+(`19a0ca64`), 126 and 127 (`bd7fcb47`), and 128 to 131
+(`f3dba9e4`). A hash of a random secret is a random id (3.8), so our tokens keep their hash as
+identity when seeded too; that reading is with Dannan. **Asked of Tom through the coordinator:**
+whether removing an administrator also stops a token or an issuer still named in a node's own
+settings, its break-glass. We recommend that it does, and a new token in the file is the way in.
+`node/break_glass.*` stays as it is until he answers.
 `name_unconfirmed` is the fixed name of that mark wherever it is printed as data. An end of a wait after the change was sent
 is `timed_out`, not known made; `cancelled` means nothing was sent (112). `caught_up` counts
 the node itself, so a cluster of one is caught up (99). We do not use the kit's `UserStore`:
@@ -76,8 +83,9 @@ Dagda's step 6, as does the merged register's. A cluster of one is not short for
 the count sought is bounded by the members that may hold the class. Dagda's second header
 revision adds `ClassedWrite::spread` and `SpreadEvidence::members`.
 
-The two lines a second that an unfounded cluster logs are Dannan's: it is mending both
-the repeat and the empty reason at their end on its `develop`, and will send the commit.
+The flood of log lines from a cluster not yet founded is mended on Dannan's `develop` ("Say why a
+node waits once, not at every try"), and `If-Held` on merged objects landed beside it; both
+reach us with 0.16.0.
 
 Changes over several keys or sets are not to be built until 4.7's model passes (Dannan's hold,
 2026-12-26). Nothing of ours is one, so nothing waits for it.
@@ -291,6 +299,10 @@ tests written with their code were not each watched failing.
 - Each node waits between one and two seconds, drawn at random, from a wake to its pass: all are
   woken by the same change, and the one that made it is to be done first. A wake while a retry
   is waited for brings it forward, as what changed may be what was lacking.
+- The administrators' seed (entry 128) is written by the node that ran the founding act and no other.
+  In any other case the design names, an operator starts it. Whether the old
+  state had administrators is judged once and written first, so a run cut short does not take its
+  own first records for the old state's. A seeded issuer's identity is of the founding's id and its URL.
 - Removing an administrator is final (Tom, 2026-12-26): the mark beats any later edit and is
   kept for good, and letting the person in again is a new identity. `node/administrators.*`
   does this already.
