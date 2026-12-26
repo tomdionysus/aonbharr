@@ -80,8 +80,11 @@ In order:
      name and each host a decided claim of one key, which needs no change over
      several keys; `decided_tenants` is the other way. Neither goes further until
      it is answered;
-   - then "waiting, not founded" on the operations listener, and the admin tokens
-     and issuers as seeds, then a logged break-glass.
+   - "waiting, not founded" on the operations listener: `node/standing.h` judges
+     the node's states as the check `aonbharr.cluster`, with its tests, never
+     built. Dannan's `Cluster::states` and its events feed it at step 7 (the
+     composition root's to wire); until then nothing calls it;
+   - then the admin tokens and issuers as seeds, then a logged break-glass.
 3. Remove what the design replaces (the note, "What goes").
 
 Not built until its model passes: a change over several keys (4.7), so nothing
