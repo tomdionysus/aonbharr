@@ -117,10 +117,11 @@ kept and tried again, and nothing is said to be made. The mend is the
 Draft 4g is answered "no objection": its text of 6cbc000e, and on 2026-12-26 its entries
 89 to 114 (`bfea9e73`), which ask no change of ours, 115 to 119 (`cbe832b1`), with one
 condition on 115 (below, "Claims on names given up"), now its entry 120, and 120 to 125
-(`19a0ca64`), 126 and 127 (`bd7fcb47`), and 128 to 131
-(`f3dba9e4`). A hash of a random secret is a random id (3.8), so our tokens keep their hash as
-identity when seeded too (Dannan agrees). Dannan adds an entry 132, on an old administrators'
-record and on which node carries administrators over; it has not been sent to us yet.
+(`19a0ca64`), 126 and 127 (`bd7fcb47`), 128 to 131 (`f3dba9e4`) and 132 to 134 (`dac72932`). A
+hash of a random secret is a random id (3.8), so our tokens keep their hash as identity when
+seeded too (Dannan agrees). Our administrators have been in each node's settings and in no store,
+so nothing of an old cluster's is carried over (132). A brought claim is answered from the
+tenants' entries, whatever order it comes in (134).
 `name_unconfirmed` is the fixed name of that mark wherever it is printed as data. An end of a wait after the change was sent
 is `timed_out`, not known made; `cancelled` means nothing was sent (112). `caught_up` counts
 the node itself, so a cluster of one is caught up (99). We do not use the kit's `UserStore`:
