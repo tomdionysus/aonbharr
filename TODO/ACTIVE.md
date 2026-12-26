@@ -91,10 +91,10 @@ Dannan's contract 2 works (its step 7).
 Answered on 2026-12-26: feature branches, designs included, may be committed and
 pushed, and a merge to `develop`, a tag or a release still needs Tom's yes (Tom);
 the trial stops (Tom; done); tenants are merged fields and single-key claims, which
-replaces "the tenant commit waits for the model" (the coordinator). The 4f line
-replaces Dannan 0.16.0 and Dagda 0.9.0 as releases (Tom, 16:00Z, relayed): where
-this plan waits for those two, it waits for the first releases of that line. Their
-numbers, and whether 0.17.0 stands for the first install, are not said yet.
+replaces "the tenant commit waits for the model" (the coordinator). The cluster
+design's first releases are Dannan 0.16.0 and Dagda 0.9.0 (Tom, 16:00Z; Dannan's
+confirmation, relayed): our merge and our first install both wait for them. The
+kit items planned for 0.17.0 are in 0.16.0, the admin routing and page base first.
 Nothing is installed on a live node before the new releases.
 
 ## Standing facts behind the work
@@ -108,11 +108,11 @@ Where one differs from the section above or the conformance note, those win.
 - the ETag changes with the media type, before conditionals are bound (RFC 9110
   8.8.1: today it is the content's hash alone);
 - the admin page's four gaps (Decisions, "The shape of the admin interface"),
-  on the library's tag with the shared host and on Dannan 0.17.0. "You" showing
+  on the library's tag with the shared host and on Dannan 0.16.0. "You" showing
   the subject twice is the library's; Tir Admin is told.
 
-**Branches.** `develop` waits for the first tagged releases of the 4f line, which
-replaces Dagda 0.9.0 on Dannan 0.16.0. Conforming to the design reshapes what merges.
+**Branches.** `develop` waits for Dagda 0.9.0 on Dannan 0.16.0, both tagged, which
+carry the cluster design. Conforming to the design reshapes what merges.
 
 | Branch | State |
 |---|---|
@@ -122,7 +122,7 @@ replaces Dagda 0.9.0 on Dannan 0.16.0. Conforming to the design reshapes what me
 | `feature/admin-kit` | 432 of 434 on 2026-12-24, off `feature/register-majority`; only named cases since |
 | `feature/cluster-model` | off `feature/admin-kit`, not built |
 
-- The two red, never weakened, wait for that Dagda release:
+- The two red, never weakened, wait for Dagda 0.9.0:
   `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` and the last line of
   `AMemberRestartedAloneReadsWhatItHoldsAndCommitsNothing`. P3.3 and the public
   text say so in a sentence, to be taken out then.
@@ -137,8 +137,8 @@ prefix on the claim board): build `feature/admin-kit` there once, with
 `contract::Cancel`. It lacks `88cefefc3` and `5f0d17deb`: read a red in the
 loader's cases against those first.
 
-**On the 4f line's Dagda and Dannan, tagged** (written for 0.9.0 and 0.16.0; check
-each against the line's change log first):
+**On Dagda 0.9.0 and Dannan 0.16.0, tagged** (written before they took on the
+cluster design; check each against their change logs first):
 
 - the loader and the witness take the view of a short read when there is one;
   the loader's reason names the away member from the read's structured evidence,
@@ -161,7 +161,7 @@ each against the line's change log first):
   The dashboard job's first hosted run is read once and reported.
 
 **The first install** (the four live nodes, by hand: Decisions) waits for Dannan
-0.17.0, Dagda's release on it, the library, a compliant dashboard and our full
+0.16.0, Dagda 0.9.0, the library, a compliant dashboard and our full
 gate, then the coordinator's go-ahead on the day. The plan, private in
 `build/live/install-plan.md`, is to be redone on the design. Owed before it, on
 build nodes and the tagged set: the unit's first start; four real members and
@@ -469,7 +469,7 @@ coordinator's decisions on it, which Tom may overrule:
   cannot be kept to one base, and need not be.
 - **No admin page merges, ships or is tagged before the library's source check and
   the routing tests are green** (the coordinator). Those need the library's part and
-  Dannan 0.17.0.
+  Dannan 0.16.0 (planned for 0.17.0 at first).
 - Our gaps against it, read in the code, and the order accepted for mending them,
   after the trial and once the library's part is there:
   1. browser tests on the built admin under a base that is not "/", red first, as
@@ -509,11 +509,11 @@ The coordinator drafts the web standard's amendment for Tom; nobody else edits i
 `feature/admin-kit` goes on being built and tested against Dannan's develop,
 unmerged.
 
-**The first install waits for 0.17.0** (Tom, 2026-12-25, relayed: "Hold the
-releases"), replacing the same day's plan for 0.16.0 with Dagda 0.9.0. Why: it is to
-have the dashboard, and an admin page needs the shared design's checks, which need
-Dannan 0.17.0 and the library. Its cost: nothing is served on the live nodes until
-then. Merging into `develop` is not held by it.
+**The first install and the merge wait for Dannan 0.16.0 and Dagda 0.9.0** (Tom,
+2026-12-25, "Hold the releases", and 2026-12-26, relayed): the two carry the cluster
+design, and the kit items that were to be 0.17.0. This replaces waiting for 0.17.0. The
+install is to have the dashboard, whose checks need those items and the library. Its
+cost: nothing is served on the live nodes until then.
 
 ### Any number of nodes, none special (Tom, 2026-12-24, relayed)
 
