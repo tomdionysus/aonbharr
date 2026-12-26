@@ -129,6 +129,20 @@ describe("The tenants", () => {
 		expect(JSON.parse(held.body!).durability).toBe("replicated");
 	});
 
+	it("offers every level of the contract, one copy included", async () => {
+		const standin = fresh();
+		const router = dashboard(standin, "/tenants/new");
+		fireEvent.change(await screen.findByLabelText("Id"), { target: { value: "beta" } });
+		fireEvent.change(screen.getByLabelText("Hosts, one to a line"), { target: { value: "beta.test" } });
+		const level = screen.getByLabelText("Uploads acknowledged when") as HTMLSelectElement;
+		expect([...level.options].map(option => option.value)).toEqual(["persisted", "replicated", "durable"]);
+		fireEvent.change(level, { target: { value: "persisted" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(router.state.location.pathname).toBe("/tenants/beta"));
+		const held = standin.answer({ method: "GET", url: "/api/v1/tenants/beta", headers: { authorization: "Bearer reader" }, body: "" });
+		expect(JSON.parse(held.body!).durability).toBe("persisted");
+	});
+
 	it("refuses a change as changed when another changed the tenant since it was read, and keeps theirs", async () => {
 		const standin = fresh();
 		dashboard(standin, "/tenants/acme");

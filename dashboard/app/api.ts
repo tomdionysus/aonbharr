@@ -46,7 +46,7 @@ export type UploadKey = { id: string; scope: string };
 // What can be changed of a tenant; its keys are given and taken by their own requests.
 export type TenantSettings = {
 	hosts: string[];
-	durability: "replicated" | "durable";
+	durability: "persisted" | "replicated" | "durable";
 	entries_max: number;
 	upload_max: number;
 	cache: string;
