@@ -19,27 +19,26 @@ for from each project, is
 In order:
 
 1. The test debt on `feature/admin-kit`, under the claim named `stop` on neptune.
-   Mended run: 11 of 11, the issuers' cases down from 5 s to 0.1 s and less (a
-   server stopped from outside its io context waits out the listener's
-   `stop_wait`, in tests only). Two breaks run: four of the five cases went red
-   (`NodeIssuers.NoRsaIsOffered`, `.RefusedGroupsAreNotOffered`,
+   All five cases have gone red against a deliberate break:
+   `NodeIssuers.NoRsaIsOffered`, `.RefusedGroupsAreNotOffered`,
    `.AnIssuersKeysAreReadOverHttpsWithTheNamedRoot`,
-   `AdminApi.LughsTokensAreTakenBesideTheConfiguredOnes`).
-   `NodeIssuers.AnIssuerWhoseCertificateHasAnotherRootGivesNoKeys` stayed green:
-   the first break refused the connection before the root was looked at, and the
-   case took any error for the right one. It now asks for a certificate error,
-   and gets a break of its own. Three `ServeDrain` cases still took 5 to 10 s for
-   the same `stop_wait`, in their own calls; mended.
-   `build/scratch/trial/drain_go.sh stop` is running: the drain and issuers
-   cases, the break of the root alone, then item 2. After it, commit the three
-   test files and report the five by name to the coordinator, saying the root's
-   break and Lugh's are in the tests' own wiring.
+   `AdminApi.LughsTokensAreTakenBesideTheConfiguredOnes` and, by a break of the root
+   alone, `NodeIssuers.AnIssuerWhoseCertificateHasAnotherRootGivesNoKeys`. The three
+   `ServeDrain` cases fell from 5 to 10 s to under 0.6 s: a server stopped from
+   outside its io context waits out the listener's `stop_wait`, in tests only.
+   Owed: the fifth case green on the mended code. Its new assertion had the wrong
+   words for the refusal ("the server's certificate: ..."), now corrected; the
+   run of item 2's second snapshot carries it. Then commit the three test files
+   and report the five by name to the coordinator, saying the root's break and
+   Lugh's are in the tests' own wiring.
 2. The conformance work, on `feature/cluster-model` (off `feature/admin-kit`,
    worktree `build/model-tree`; pushed once its first run is green). Nothing on it has been built.
-   `model_go.sh`, which `drain_go.sh` ends with, runs it on neptune in the
-   ended trial's build tree (to be removed after the last run): red, then green, by named
-   cases. Green is the snapshot `build/scratch/trial/model-green/`, the first three
-   below. Then commit the code, the level apart from the other two:
+   Two runs on neptune in the ended trial's build tree (to be removed after the
+   last), one after the other under one claim. `drain_go.sh stop` is on its last
+   part: red, then green, of the first three below. Then `next_go.sh stop`
+   (`build/scratch/trial/`): the current worktree, `ServeFiles` red by a swap of
+   two answers, then every new case green with admin-kit's three test files over
+   them. Then commit the code, each of the first three alone, the rest apart:
    - a plain PUT is never refused for others' writes: red committed (`0c938cf`),
      code written. In `put_over` the last of `commits_max` tries carries no
      condition; the earlier ones keep theirs, as the node's own guard;
@@ -52,10 +51,8 @@ In order:
      that picks the level; its gate has not run on it;
    - a file whose object no member holds any more is a 500 and logged, not a 503
      that asks for more tries: the read of objects is behind a port,
-     `serve/object_reads.h`, with a fake; written with two cases, not in the
-     snapshot, not built. Dagda's adapter cannot say it before G3. Take a new
-     snapshot after the first run, add `ServeFiles.*` and `ServeDrain.*` to
-     `model.sh`'s filter, see it red by a break of the switch, and commit it alone;
+     `serve/object_reads.h`, with a fake; written with two cases, not built.
+     Dagda's adapter cannot say it before G3;
    - a member that is cut off serves what it holds: true already, no code. Dagda's
      converged read falls back to the node's own head when peers cannot be read
      (0.8.6 has it), so an unfinished read means there is no head here, which is
@@ -69,8 +66,7 @@ In order:
      `names/decided_tenants.h` makes, changes and ends a tenant over a port of
      ours, `TenantKeys`, which has a fake and no adapter until Dagda's change over
      several keys (G5). The record stays at format 3: the name is found by its
-     claim. Needs a snapshot and `NamesTenantClaims.*:NamesDecidedTenants.*` in
-     the filter;
+     claim;
    - next: the operator's files and the admin API onto it (`names/tenant_intake.cpp`
      loses the every-member check, the witness and the lease), and first-decided
      claims in place of a host claimed twice served by neither (`names/route.h`).
@@ -84,7 +80,11 @@ In order:
      the node's states as the check `aonbharr.cluster`, with its tests, never
      built. Dannan's `Cluster::states` and its events feed it at step 7 (the
      composition root's to wire); until then nothing calls it;
-   - then the admin tokens and issuers as seeds, then a logged break-glass.
+   - the administrators as the cluster's own, by the conformance note's
+     "Administrators": `node/break_glass.h` and the records
+     (`node/administrators.h`) are written with their tests and fuzz target,
+     never built, and wired to nothing. The space itself needs G1, and the seed
+     Dannan's `member` event.
 3. Remove what the design replaces (the note, "What goes").
 
 Not built until its model passes: a change over several keys (4.7), so nothing
