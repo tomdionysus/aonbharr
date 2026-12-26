@@ -1,6 +1,6 @@
 # Aonbharr - Active Work
 
-Last updated: 2026-12-25. `COMPLETED.md` is the record. The history was
+Last updated: 2026-12-26. `COMPLETED.md` is the record. The history was
 rewritten on 2026-12-14 to Tom's address (`COMPLETED.md`); commit ids here
 are the new ones, and `build/before-author-fix.bundle` keeps the old. The specification
 is [`2026-12-06-spec.md`](2026-12-06-spec.md); the asks of the other
@@ -8,578 +8,207 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
-Tom, directly (2026-12-13): carry on autonomously, commit and push as
-required, ask interactively. No sibling has released since 2026-12-14 (Dannan
-0.15.0, Dagda 0.8.6, tir-admin-ui 0.1.7). The last handoff is at the top of
-`COMPLETED.md`. `develop` waits for the Dagda release that carries
-`RegisterOptions::majority` before the merge (Tom: "Wait for Dagda").
-All four feature branches are pushed to both remotes. No claim is held.
+2026-12-26. The stop of 2026-12-25 on all development is lifted (Tom, relayed
+by the coordinator, 14:41Z): "the focus is on building out and integrating
+with the new Dannan/Dagda structure. All Tir projects must conform to it ASAP."
+Questions go to the coordinator, who puts them to Tom. Aonbharr has no
+objection to the cluster design, draft 4f. How we conform, and what we wait
+for from each project, is
+[`2026-12-26-cluster-conformance.md`](2026-12-26-cluster-conformance.md).
 
-**In hand: the console trial** (Tom's wish, relayed by the coordinator,
-2026-12-25): three members on three build Pis serve the Tir Admin console with
-Lugh's sign-on and the service plugins, that evening or the next day, as Tom
-chooses. Untagged, in private prefixes, nothing live; nothing from it is merged,
-packaged or deployed. Tir Admin runs the trial; we report to it and the
-coordinator. In order:
+In order:
 
-1. Lugh's admin verifier is in `feature/admin-kit` and its named tests pass
-   (2026-12-25, `COMPLETED.md`).
-2. The set: Dannan `c5f15a453`, Dagda `trial-160` (Louhi's private merge), Lugh
-   `d71d9ad`, one prefix for every service, `/root/louhi-work/stack-160/root/usr`,
-   Louhi's and read only, alike on all four Pis: libdannan 0.16.0, libdagda 0.8.6.
-   We make no copy of our own (the coordinator), and never run Louhi's script on it.
-   Our binary is `/home/tom/aonbharr/trial/bin/aonbharrd` on neptune.
-3. Three members with Tir Admin, one each on mars, saturn and neptune (mars for
-   jupiter, which went down twice; it stays on mars even if jupiter is back). It has
-   answered (2026-12-25): its HAProxy ends TLS on each Pi and our listeners serve
-   plain HTTP on loopback, files on 18473 and operations on 18474, and
-   our members speak to one another on TCP 18452; one issuer and
-   one console origin, both on port 18443; the issuer's certificate and its CA
-   are ML-DSA-65 on an X25519MLKEM768 listener, so both relaxations stay
-   refused. It uploads:
-   the tenant falls back to `/index.html` except under `/assets/` and for
-   `/config.json`, and carries its security headers; the upload key stays in a
-   0600 file on one Pi and only the path is sent. We send the commit, the binary's
-   path and sha256 and the start command.
+1. The test debt on `feature/admin-kit`: `test/fixtures/serving.h` and
+   `test/node_issuers_test.cpp` are changed. `sh build/scratch/trial/stop_go.sh`
+   is running them on neptune under the claim named `stop` (2026-12-26 15:05Z):
+   the mended run, then two breaks. The same claim then runs item 2. Then release the claim, commit the two
+   files, and report the five red cases by name to the coordinator, saying two
+   of the breaks are in the tests' own wiring.
+2. The conformance work, on `feature/cluster-model` (off `feature/admin-kit`,
+   worktree `build/model-tree`; pushed once its first run is green). Nothing on it has been built.
+   `sh build/scratch/trial/model_go.sh <claim name>` runs it on neptune in the
+   trial's build tree, under a claim, after item 1: red, then green, by named
+   cases. Green is the snapshot `build/scratch/trial/model-green/`, the first three
+   below. Then commit the code, the level apart from the other two:
+   - a plain PUT is never refused for others' writes: red committed (`0c938cf`),
+     code written. In `put_over` the last of `commits_max` tries carries no
+     condition; the earlier ones keep theirs, as the node's own guard;
+   - a 503 for want of copies says "not confirmed" and how many members hold
+     the file: red committed (`b4eb056`), code written;
+   - the one-node level, `persisted`: tests, code, contract, README,
+     specification, dashboard type, form and stand-in written. A member cut off
+     but still counting its peers as live answers 503 until Dagda reports a
+     path commit's real holders (G2 in the note). The dashboard has a case
+     that picks the level; its gate has not run on it;
+   - a file whose object no member holds any more is a 500 and logged, not a 503
+     that asks for more tries: the read of objects is behind a port,
+     `serve/object_reads.h`, with a fake; written with two cases, not in the
+     snapshot, not built. Dagda's adapter cannot say it before G3. Take a new
+     snapshot after the first run, add `ServeFiles.*` and `ServeDrain.*` to
+     `model.sh`'s filter, see it red by a break of the switch, and commit it alone;
+   - next: tenant changes decided, identity and first-decided claims (an exact
+     host already wins over a wildcard, `names/route.cpp`); local reads while
+     cut off; 404 only once the space has caught up (G4); "waiting, not founded"; seeds and break-glass.
+3. Remove what the design replaces (the note, "What goes").
 
-   The layout, the names, the CA and the Content-Security-Policy are settled
-   (2026-12-25; kept in the ignored `build/live/trial-facts.md`). The tenant is
-   set while all three members are up, and one member at a time is stopped only on
-   our word.
+Not built until its model passes: a change over several keys (4.7), so nothing
+that makes a tenant ships before it.
 
-   At the first start, tell Tir Admin whether the member fetched Lugh's keys.
+Dannan's and Dagda's first headers are out (the note, "The headers"): our ports
+and fakes are written against them now. Hosts move onto the real thing when
+Dannan's contract 2 works (its step 7).
 
-   Lugh has registered the API with prefix `aonbharr` and both scopes, granted to
-   the operators' group and the console's client (2026-12-25, by its set-up script).
-   Mars has the prefix, the issuer's CA and the proxy (2026-12-25).
+Answered on 2026-12-26: feature branches, designs included, may be committed and
+pushed, and a merge to `develop`, a tag or a release still needs Tom's yes (Tom);
+the trial stops (Tom; done); the tenant commit waits for the model, built
+against a fake, none of it shipped and not split (the coordinator).
+Nothing is installed on a live node before the new releases.
 
-   Running since 2026-12-25 21:32Z (light claims, plain processes, a reboot does not
-   bring them back; `/home/tom/aonbharr/trial/member.sh start|stop|status` on each
-   Pi). All three are ready, have read Lugh's keys over the post-quantum front with
-   both relaxations refused, and hold the console's tenant; a file put on one was
-   read on all.
+## Standing facts behind the work
 
-   Now, in order:
-   - **The unfounded cluster: traced; no member is added, removed or stopped until it
-     is settled** (the coordinator agrees; Tir Admin is told). Dannan 0.16.0 founds in
-     two steps: the cluster (`Context::founding().found()`), then the roster, by each
-     node's own driver. Nobody in the stack calls the first, so the driver and the
-     served gate fail and log at INFO each second. Dannan answers: the lines are mended
-     in its 0.16.0 (`feature/unfounded-quiet`: the driver and the gate wait for the
-     founding itself, and each line is said once per reason); `members()` stays the
-     0.15 roster at founding. **Tom's ruling (relayed by Dannan, 2026-12-25): the host
-     decides who founds; Dannan does not found by itself.** Dagda's recommendation
-     fits it: one explicit `found()` from any one node, naming the whole set, only when
-     every node lists all the others active, never on a timer. We add no call now;
-     whether `aonbharrd` gets such an act of the operator's is to be settled with the
-     coordinator when we pin Dannan 0.16.0. Nothing we store appears to pass through
-     Dannan's agreement. Dagda has answered (2026-12-25): nothing we use
-     needs the founding. The coordinator keeps both holds, no `found()` and no change of
-     membership, until Tom rules; a change that cannot be avoided goes to it first.
-   - The console is uploaded (15 files) and read through all three; the fallback holds
-     for `%2F`, trailing dot, `~.` and `%2E%2E` paths, directly and through the front;
-     our API's host answers there. The first upload carried no `Content-Type`, so
-     every file was `application/octet-stream` and Tom's browser could not open it;
-     right on all three since (six paths checked). Tir Admin
-     signed on with a real Lugh token holding both scopes (21:47Z, headless Chromium,
-     through mars's member): Overview, Tenants, Members, Peers, Partition and Clock
-     opened with no refused request and no browser error, a reload at a deep address
-     came back to it, and Members showed 3 of 3 reachable. No change was tried.
-   - For after the trial: "You" shows the subject twice when the token has no
-     name; it is the library's (`tir-admin-ui`, `Overview.tsx`), and Tir Admin is told.
-   - Found by it, for after the trial: an upload with no `Content-Type` is stored as
-     `application/octet-stream` without a word, where nginx goes by the extension
-     (`serve/uploads.cpp`; the capability principle: a table, the operator's to change).
-     And our ETag is the content's hash alone: once conditionals are bound, a file put
-     again with another type would answer 304 and leave a browser the old type
-     (RFC 9110 8.8.1), so the tag must change with the type before D2 is bound.
-   - After the trial: stop the members, remove `/home/tom/aonbharr/trial` on all three,
-     release the claims named `member`.
-4. Owed on the verifier before `feature/admin-kit` merges (the coordinator's
-   condition too), in the next claimed build, with the whole suite on the tagged pins:
-   - five cases passed on the old code too and are to be seen red once against a
-     deliberate break, reported by name: `NoRsaIsOffered`, `RefusedGroupsAreNotOffered`, the two over
-     HTTPS and `AdminApi.LughsTokensAreTakenBesideTheConfiguredOnes`;
-   - the two over HTTPS and that last one each take 5.0 s. Not name lookup, not
-     `RelyingParty` (the last makes none) and not making an ES256 key (a daemon case
-     makes one in 110 ms). Those three are the only cases of that run with a Dannan
-     HTTP server in the test, so look at its stop: `ListenerConfig::stop_wait` is
-     5000 ms, and `stop_accepting()` called from a thread outside the io context waits
-     it out if nothing runs the context. Unproved: prove it, then mend the cause.
-5. Lugh has mended its `RelyingParty`, which could be used after it was destroyed
-   during a key fetch: `feature/admin-verifier` `902ce5f`, untagged, proved under
-   ASan. The trial set has the client before it (`d71d9ad`), so the trial takes the
-   risk, at a member's stop only; the first install waits for the mend. When the
-   set moves to `902ce5f`, red first: the root gives the client its logger
-   (`trusted.keys.logger.emplace(...)`, scope `aonbharr.issuers`) and the test of an
-   issuer out of reach asks for the warning that names it. Until then a member does
-   not log a failed key fetch; a token of the issuer's answered 503 tells it.
+Where one differs from the section above or the conformance note, those win.
 
-**After the trial, the admin page and plugin** (Decisions, "The shape of the admin
-interface"): the four gaps listed there, in that order. Waiting on the library's tag
-that has the shared host, and on Dannan 0.17.0.
+**After the console trial** (ended 2026-12-26, `COMPLETED.md`), red first:
 
-**The first install waits for Dannan 0.17.0 and the library, with the dashboard
-compliant** (Tom, 2026-12-25, relayed by the coordinator: "Hold the releases").
-Nothing is installed before that. The daemon, the admin API and the verifier may
-still merge into `develop` on Dannan 0.16.0 and Dagda 0.9.0; the dashboard, its CI
-job, its packaging and the daemon's serving of it (`admin.web`,
-`read_console_module`) stay out of that merge, on a branch of their own, until its
-checks are green: the design lets an admin API merge only with no page, module or
-manifest entry. Dagda's repin follows (the coordinator); no date.
+- an upload with no `Content-Type` takes its type from the file's extension by
+  a table, the operator's to change (`serve/uploads.cpp`), as nginx does;
+- the ETag changes with the media type, before conditionals are bound (RFC 9110
+  8.8.1: today it is the content's hash alone);
+- the admin page's four gaps (Decisions, "The shape of the admin interface"),
+  on the library's tag with the shared host and on Dannan 0.17.0. "You" showing
+  the subject twice is the library's; Tir Admin is told.
 
-**After the trial's build, on Dagda's repin** (green and pushed, 2026-12-25:
-`feature/dannan-0160` `6c77b6dac`, on Dannan develop `2cede831`, keep-both in; a
-branch, not a release): build `feature/admin-kit` there once in a private build, to
-prove `test/fixtures/on_world.h` on `contract::Cancel`, with
-`-Werror=return-type`, as a schedule's lambda that returns on one path only compiles
-with a warning and crashes. Dagda posts the shared, read-only prefix on the claim
-board: waiting on that. It lacks two of Dagda's commits our tenant loader needs,
-`88cefefc3` and `5f0d17deb`, which come with 0.9.0: the loader's changes for a short
-read and the named members wait for them, and a red in the loader's cases there is
-read against those two first. Merging waits for the tags.
+**Branches.** `develop` waits for Dagda 0.9.0 on Dannan 0.16.0, both tagged. The
+cluster design may reshape what merges.
 
-`set-tenant` takes hosts, bounds and the index since 2026-12-25, on
-`feature/admin-kit`. It merges into `develop` only with `feature/keep-both`: a
-change that names hosts would bring a retired tenant back, as the admin API's
-PUT can on this branch today, and the check against it (`why_not_written`) is
-there.
+| Branch | State |
+|---|---|
+| `feature/listeners` | 399 of 399 on `build-dev/prefix/usr`; the classical certificate settings remain |
+| `feature/register-majority` | 414 of 416, off `feature/listeners` |
+| `feature/keep-both` | 438 of 440, then the two mended and the intake's 53 of 53; worktree `build/keep-both-tree`; `set-tenant` with hosts merges only with it |
+| `feature/admin-kit` | 432 of 434 on 2026-12-24, off `feature/register-majority`; only named cases since |
+| `feature/cluster-model` | off `feature/admin-kit`, not built |
 
-**Jobs on the build nodes** (the coordinator, 2026-12-24): the board clears a
-claim five minutes after asking for it, and a session waiting on a job never
-sees the question. So each job runs in the background under
-`build/scratch/claimed.sh`, which reads the claim once a minute and stops the
-job when it has gone or is asked for (exit 9). No job runs on cores that were
-cleared. Two of our jobs on one machine are two claims, each with its own name.
-
-Uploads write content at the tenant's durability and go on to the path's
-commit when Dagda answers `met` and a majority of the set the evidence names
-holds it. The default level is `replicated` since 2026-12-24, on
-`feature/register-majority` (suite 414 of 416, the two red waiting on Dagda
-0.9.0), merged into `feature/admin-kit` and `feature/keep-both`, both built
-since.
-
-`feature/listeners` builds against `build-dev/prefix/usr` on jupiter and
-saturn (suite 399 of 399); leave that prefix for it. On that branch the
-admin API answers everyone 401; the credential check is on `feature/admin-kit`
-([`2026-12-14-admin-api.md`](2026-12-14-admin-api.md)).
-
-**While a release is waited for** (Tom's yes, relayed by the coordinator,
-2026-12-23): build and test against the upstream's develop in a private
-prefix, on a feature branch; merge into our `develop` only after the
-upstream's tag; package, release and deploy nothing on an untagged pin. An
-integration fault goes to the upstream's session and the coordinator at once.
-
-**Order of work** (Tom, 2026-12-23, relayed by the coordinator: "Your Tir
-Admin plugin should be higher priority."; the reading is the coordinator's):
-the majority run in hand first, since both of the next stand on it; then the
-plugin's real API, on Dannan 0.16.0's admin kit, and serving the console;
-then everything else that is not on the critical path.
-
-**Majority registers, on `feature/register-majority`** (off
-`feature/listeners`): done, committed and pushed to both remotes
-(2026-12-24). 414 of 416 on Dagda
-develop `cbe0fbf78` and Dannan 0.15.0 (`COMPLETED.md`), built on neptune (`majority-src`) in
-`build-majority/release` from `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr`,
-which is on all four; Lir, Lugh, Louhi and the coordinator are told before it
-changes. It reports 0.8.6, so `AONBHARR_DAGDA_VERSION` stays.
-
-- Two cases stay red, never weakened, until 0.9.0 counts the agreed members
-  and not those active now:
+- The two red, never weakened, wait for Dagda 0.9.0:
   `AMemberThatNoLongerSeesItsPeersStillCommitsNothing` and the last line of
-  `AMemberRestartedAloneReadsWhatItHoldsAndCommitsNothing`. P3.3 and the
-  public text say so in a sentence, to be taken out then.
-- The coordinator agreed to the push with the two red and named here
-  (2026-12-24). No merge into `develop` before Dagda's tag, and not until the
-  suite is green on it.
+  `AMemberRestartedAloneReadsWhatItHoldsAndCommitsNothing`. P3.3 and the public
+  text say so in a sentence, to be taken out then.
+- The dashboard, its CI job, its packaging and the daemon's serving of it
+  (`admin.web`, `read_console_module`) stay out of the merge, on a branch of
+  their own, until the library's checks are green. The admin API may merge.
+- The whole suite runs once on the tagged pins before any merge.
 
-**`storage.data.replicas`**, the copies kept of each file, is done and
-committed there (2026-12-24, `COMPLETED.md`); Tir Admin has its answers. One
-real member was driven over plain loopback with the console's shape by
-`build/try-console.sh`.
+**On Dagda's repin** (`feature/dannan-0160`, `6c77b6dac`; it posts the shared
+prefix on the claim board): build `feature/admin-kit` there once, with
+`-Werror=return-type`, to prove `test/fixtures/on_world.h` on
+`contract::Cancel`. It lacks `88cefefc3` and `5f0d17deb`: read a red in the
+loader's cases against those first.
 
-**Next, in order:**
+**On Dagda 0.9.0 and Dannan 0.16.0, tagged:**
 
-1. The admin kit, on `feature/admin-kit` (2026-12-24, off
-   `feature/register-majority`; the findings are below):
-   - done and committed (2026-12-24, `COMPLETED.md`): the kit's schemas, HEAD,
-     `Code::internal()` and the two time settings. Two cases stay red until
-     Dagda 0.9.0. The merge waits for Dannan's 0.16.0 and Dagda's tag on it.
-     The whole suite runs once more, on the tagged pins, before any merge.
-     The install plan's HAProxy part is held until the
-     coordinator's round with Tom, as a file that lists every peer is a gap
-     Tir Admin raised (2026-12-24); the trial on one member is done.
-     Its whole suite ran on 2026-12-24 (mars): 432 of 434, the two red
-     waiting on Dagda 0.9.0. The design as settled is in `COMPLETED.md`;
-   - after a sync, touch every changed file on the node: rsync keeps times, so
-     ninja can miss one;
-   - the worker pool's schedule returns a cancel in 0.16.0
-     (`contract::Schedule`, `contract::Cancel`; on Dannan's develop since
-     2026-12-25, `92b859af`; Dagda's repin onto it is still to come). Only five
-     places in our tests set one, and we have no `dannan::Time` of our own.
-     All five take it from `test/fixtures/on_world.h`, written to fit the type
-     of today and the new one. The coordinator says when a pair of Dannan and
-     Dagda carries it; then it is built there once, and at the repin the
-     fixture gives way to Dannan's own `World::schedule_cancel`;
-   - Dannan's pin there is 0.16.0 (Dagda's stays 0.8.6). The build is on mars,
-     in `/home/tom/aonbharr/admin-kit-src/build-kit2/release`, on the second
-     shared pair `/root/dagda-0160b` (read, never changed);
-   - the docs are in step (README, LLMS.yaml, the packaged configuration, the
-     admin API's note).
-2. The install plan: the coordinator accepted draft 3 on 2026-12-24
-   (`build/live/install-plan.md`, private); its go-ahead is asked again on the
-   day, with everything owed below done. Every member stays needed for a
-   tenant's change there: a member cut off could bring a retired tenant back.
-   It is Dannan 0.17.0, the Dagda release pinned to it, and our develop with the
-   admin kit and a compliant dashboard merged (Tom, 2026-12-25). Owed before the
-   install:
-   - on build nodes, again on the tagged pair: the unit's first start, and
-     four real members, their memory under the site's upload, which sets
-     `cluster.memory_bytes`;
-   - the cluster port forwarded at every site, which Tom will do. The nodes
-     themselves filter nothing (read 2026-12-24).
-3. On Dagda 0.9.0: the register rules Tom chose (Decisions), and the
-   acknowledgement of a path's commit and a DELETE on the copies held. Dagda
-   (2026-12-24): neither rule changes its design; keep-both is on its
-   develop at `31dd64440` (2026-12-24), untagged. While a member cannot read keep-both, a
-   space opens and its first commit is answered
-   `RegisterEvidence::form_not_read`: a tenant write must take that as not
-   made, and the tenants' space is founded once every member runs 0.9.0. Its
-   contract is read on `feature/keep-both` (`833c0e0c2`, 2026-12-24), and what
-   changes here is in the namespace note, "Two records for one tenant": tests
-   first, on `feature/keep-both` off `feature/register-majority` (its worktree
-   is `build/keep-both-tree`). It compiles since 2026-12-24, against Ath's
-   private prefix `/home/tom/ath/next/prefix` (Dannan 0.15.0, Dagda
-   `31dd64440`; on all four, read and never changed; Ath says before it
-   replaces it), in `/home/tom/aonbharr/keep-both-src` on mars. Whole
-   suite once: 438 of 440, the two cases that wait on 0.9.0 green there; the
-   two red were the tests' own reads and are mended, the intake's 53 cases
-   green (`COMPLETED.md`). The whole suite runs again on the tagged pins.
-   A converged read of a space with no head is refused while a member cannot
-   read the form: Dagda's fault to mend (its word, 2026-12-24), placed in 0.9.0
-   by the coordinator. It will finish with no view only when every member of
-   the roster has answered, those away included, as one that is away may have
-   written alone. Our loader is left as it is: until its first load clients
-   get 503 with Retry-After, where an empty set would answer 421 for every
-   host, which we do not know to be true. So a new cluster's first load waits
-   for every member to answer, or to leave the roster. To check at the repin:
-   0.9.0 also marks a read short and names the members it did not hear; the
-   loader and the witness must take the view of a short read when there is one.
-   Also there, red first: with a member away and nothing written, the loader's
-   reason names that member, from the read's structured evidence (the field
-   Dagda's changelog NOTICE names), never by matching its reason text (the
-   coordinator, 2026-12-24). The admin API's 503 and the status page give the
-   loader's reason since `8b5e9e4`, on `feature/admin-kit`.
-   `heads::RegisterStampAhead` and `form_not_read` need nothing here, by
-   reading: both come back as a commit that wrote nothing, with the reason.
-   Dagda's leases say how they settled from 0.9.0 (contract version 9, its develop
-   `73c2c9e16`): `names/tenant_intake.cpp` goes by the outcome and needs nothing;
-   after `may_land` it could ask `standing()` with the proposed lease, not retry.
-   A refused path commit is still tried again, as the store refuses one whose
-   object it does not find, and the retry writes the object first.
-4. HAProxy 3.0.11 in front of one real member: done on neptune (2026-12-24,
-   `COMPLETED.md`), as wanted but for D15 below. It ran the admin kit's build,
-   not the one to be installed.
+- the loader and the witness take the view of a short read when there is one;
+  the loader's reason names the away member from the read's structured evidence,
+  never its text; `form_not_read` is a write not made;
+- a path's commit and a DELETE are acknowledged on the copies held;
+- Lugh's client at `902ce5f` or later: the root gives it its logger
+  (`trusted.keys.logger.emplace(...)`, scope `aonbharr.issuers`), and the test of
+  an issuer out of reach asks for the warning that names it;
+- 503 `short_of_majority` with `held`, `needed`, `members` for a tenant's write
+  known to be held; `timed_out` also where it is not known to be made;
+- the fixture gives way to `World::schedule_cancel`; `http.header_bytes` takes
+  its default; the public helper that logs what escapes `io.run()`; every
+  switch over `agree::Unanswered` (`refused` is new), and no blind retry of an
+  unknown set; CORS, `ServeOptions::always` and `evaluate` as D1 to D3 bind;
+- one-way, and a whole-cluster restart (wire 4, wrap/2). 0.10.0 is a second
+  one-way move, with `register_migration_consumer` and `migration_done` for our spaces;
+- then the full gate (release and one `-fsigned-char` run), `ci.sh check`,
+  `LLMS.yaml` rationalised, the merge, and merged branches removed from both
+  remotes (`/Users/tom/devroot/lir-develop-cluster/build/branches-order.md`).
+  The dashboard job's first hosted run is read once and reported.
 
-**With Dannan** (2026-12-24, D15 in the requests): its HTTP server closes at
-once after an answer given before the body's end, and a client can see a reset
-in place of our 401, 413 or 503. Behind HAProxy a refused 16 MB upload was a
-502 once in two runs. Dannan confirms it by reading, not yet by a
-test; not in 0.16.0, and it recommends 0.17.0 to Tom. No stopgap here.
+**The first install** (the four live nodes, by hand: Decisions) waits for Dannan
+0.17.0, Dagda's release on it, the library, a compliant dashboard and our full
+gate, then the coordinator's go-ahead on the day. The plan, private in
+`build/live/install-plan.md`, is to be redone on the design. Owed before it, on
+build nodes and the tagged set: the unit's first start; four real members and
+their memory under the site's upload, which sets `cluster.memory_bytes`; the
+cluster port forwarded at each site, by Tom. The plan's rules: read-only checks
+first, one node at a time, an armed way back, a board note before each, no reboot,
+nothing that restarts Mimir, packages by name and version and simulated first,
+the four alike, loopback ports read with `ss -ltn` then. `storage.data.replicas`
+is 4 there; we recommend 3, and Tom has not answered. The site's exact
+Content-Security-Policy comes from Tir Admin's plan once Tom has agreed it. Its other
+settings: fallback `/index.html` except `/assets/` and `/config.json`; `immutable`
+for a year on `assets/`, `no-cache` on `index.html`, `config.json` and
+`robots.txt`; assets go up first, then `config.json`, then `index.html`. 0.1.0
+needs Tom's fresh yes.
 
-**The admin API's error codes.** `timed_out` and `internal` are done and Tir
-Admin is told (2026-12-24).
-The shared table (`../tir-admin/docs/admin-api.md`, "Errors") has these
-(agreed 2026-12-24, on its develop at `c0675aa`):
+**Known limits, waiting below us:**
 
-- 503 `short_of_majority`: the change is kept by fewer members than it needs and may
-  take effect. For us, a tenant's write known to be held, once Dagda 0.9.0
-  says how many hold it; its optional evidence is `held`, `needed` and
-  `members`, the number `needed` is judged against;
-- 503 `timed_out` also when the service does not know whether it was made;
-- 409 `no_majority`: refused, made nowhere. Not ours today: "not every member
-  answered and agreed" stays `unavailable`, as it needs every member.
+- D15: Dannan's HTTP server closes at once after an answer given before the
+  body's end, so a client can see a reset in place of our 401, 413 or 503 (502
+  behind HAProxy, once in two runs). It recommends 0.17.0. No stopgap.
+- A node exchanges about 29 head spaces, so a cluster holds under 30 tenants;
+  from 0.9.0 a space past that converges by notice, and the loader logs it.
+- Dagda: the largest file is one extent (G1); a download holds its whole object in
+  memory (G2, D3); 4 uploads written at once on a node; a path is a tree key
+  of at most 8192 bytes; a tenant's record at most 64 KiB; a new tenant's first
+  count can restart under steady writes. Our needs for the large-object design
+  of 0.10.0 are in [`2026-12-06-requests.md`](2026-12-06-requests.md), G1.
+- Dannan: whole entries only (D1 to D3), no HTTP/2 (D8), content coding or access
+  log (D13); D14, one address can hold all 256 exchanges (P3.6), in 0.16.0.
 
-**The console is the first site to serve**, on all four live Macha nodes, by
-hand (Tom, directly, 2026-12-23; Decisions). It needs Dannan 0.17.0, the
-Dagda release pinned to it, the library, and our full gate on them. HAProxy and
-the site's files are Tir Admin's install plan, which goes to the coordinator
-and then to Tom. The admin kit goes in with the first install. Before
-the install:
+**Before live, not for the trial:** a key withdrawn while an upload runs is checked
+at the request's head only; shutting a tenant off (a state in the record; allowed
+with a member down; a member back from a cut reads the record before serving it
+again; nothing of it answered or cached while off); the access log.
 
-- the first start under the systemd unit (`packaging/`, committed; its install
-  tried in a DESTDIR on the cluster);
-- take the exact CSP from Tir Admin's install plan once Tom has agreed it, not
-  from here (the host name is chosen; it is in the session's memory, not here);
-- one live node is at a remote site and may come and go; it was reached and
-  read like the others on 2026-12-24;
-- what a node serves without a majority is proved in the simulated cluster of
-  three and told to Tir Admin (2026-12-24): it goes on serving what it holds,
-  cut off or restarted alone; a file no member in reach holds is 503. With
-  four members and four copies, one cut off serves every file, and an upload
-  succeeds with one away and is 503 with two away (simulated, 2026-12-24);
-- `storage.data.replicas` is 4 in the accepted plan, and 3 against 4 is with
-  Tom (the coordinator asks him; 2026-12-24). A node fetches a file it does not
-  hold from one that does, so 4 only serves a node cut off from every peer; at
-  3 such a node answers 503 for the files it lacks, and a fifth node adds
-  capacity. Ours recommends 3; the plan stays at 4 until he answers. Read at start: a later
-  raise restarts the nodes one after another, and is judged only when all have
-  it. While nodes differ, one at the lower value may drop a copy the others
-  count: wasted transfer, no loss seen, untested (Dagda, 2026-12-24);
-- how many may be away, told to Tom, who kept four (2026-12-24). From Dagda's
-  answers (2026-12-24, read, not run): in 0.9.0 a register's majority is of the
-  agreed members, dead and stood-down ones counted until retired, so a write
-  needs 2 of 3 or 3 of 4, and either cluster takes writes with one member away
-  and not with two; with 4 copies an upload's bytes need 3 of 4 too. A node
-  still serves every file it holds, whoever is away;
-- tenant changes keep the every-member rule for the live install (Decisions);
-  on the 0.10.0 line, once Dagda's register majority counts the agreed
-  members, they move to a majority of them, which reworks the intake and the
-  witness. Keeping tenants' records under Dannan's Agreement is a design
-  question the coordinator put on hold: not started;
-- the install plan's rules: read-only checks first; one node at a time; an armed way back; a
-  board note before each; no reboot; nothing that restarts Mimir; Lugh's
-  package left alone; packages by name and version, simulated first; the four
-  alike, so one pair of loopback ports free on all of them (8443, our
-  operations default, is taken on at least one), read with `ss -ltn` then.
+**For 0.2.0: closed prefixes.** Nothing built until the first install is out, and
+the new record format's design goes to the coordinator first. A tenant's rule of
+prefix, audience and scope: a path under it needs a Lugh token, judged before the
+lookup, so a missing path, a redirect and the fallback answer the same 401;
+`no-store`. Tir Admin's one path is `/config.json`, audience `tir-admin` (a second
+verifier; a token's audience is a list that must contain it), scope
+`tir-admin:read`, plain Bearer. 503 without Lugh's keys only for a request with a
+token, the same on every closed path; 401 without one. A withdrawn sign-on stays
+good on a cut-off member until its token expires: accepted. Until then a private
+entry is 401 to everyone.
 
-The CSP's shape (Tir Admin, 2026-12-24: through its gate and committed;
-`'wasm-unsafe-eval'` may be added, not decided; the exact value depends on the
-services registered):
+**Later:** react-router 8, when `tir-admin-ui` allows it; path scopes with sign-in
+(`PathGrants`, a Lugh later than `04ec5b8`; the upload keys stay until then); the
+intake asking `standing()` after `may_land`.
 
-    default-src 'none'; script-src 'self'; connect-src 'self' blob:; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; frame-src 'self' blob:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-
-Its settings (Tir Admin, 2026-12-23): fallback `/index.html`, excepted
-`/assets/` and `/config.json`; Content-Security-Policy (about 550 characters, growing with each
-service), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
-no Permissions-Policy; `max-age=31536000, immutable` on `assets/`, `no-cache`
-on `index.html`, `config.json` and `robots.txt`; 14 files, the largest 235,625
-bytes; assets go up first, then `config.json`, then `index.html`. All of it
-fits what is written.
-
-**The Dannan 0.16.0 items, on `feature/admin-kit`.** Dagda's branch for it is
-ready: `feature/dannan-0160` at `c32134309`, on Dannan `5ad4c7ea`, holding
-everything in `cbe0fbf78`, majority included. Its whole suite is green there
-(Dagda, 2026-12-24: 1652 of 1655, the known 3 skipped). It merges
-into Dagda's `develop` only after Dannan tags 0.16.0, and ours waits for both.
-
-- A Dannan-only prefix is on every Pi (the coordinator),
-  `/root/dagda-0160/prefix/usr`, and Dagda on it beside it,
-  `/root/dagda-0160/dagda-prefix/usr`, both read-only, so we build neither.
-  Dagda says before either changes.
-- Wire 4 alone: every node of a cluster stops and starts together.
-- People sign in at the console through Lugh, whose verifier for the kit's
-  port is written, on its `feature/admin-verifier` (`2c3dfcc`); it comes in
-  `lugh-dev` with Lugh's release on 0.16.0. Until ours is wired to it (the
-  trial, above) programs alone sign in, by the kit's `TokenVerifier`.
-- What stays ours beside the kit, and why (read in its headers and `api.cpp`):
-  the reading of If-Match, as `Call::if_match` wants the version now current
-  and the intake compares with the record the members hold; both listings, as a
-  list field holds one value and our tenants' `q` searches an array of hosts;
-  Retry-After on our 503s.
-- `openapi.json` stays the text the dashboard and the cases are checked
-  against until the kit carries schemas (item 1 above).
-- `aonbharr:admin` passes every route on Dannan's develop from `57a7fb25`,
-  which the second pair carries.
-- Then capacity and the classical certificate settings (`a3922312` is in `5ad4c7ea`).
-
-**Dagda 0.10.0 carries the large-object lifecycle** (Tom, 2026-12-23,
-relayed): one design for G1, G2, Mimir's large values and Ilmarinen's needs,
-to Tom before code. Our current needs went to Dagda on 2026-12-23
-(`2026-12-06-requests.md`, G1): the one change since G1 and G2 were sent is
-that the specification's multipart upload (5.4) needs parts that outlive a
-connection and a node, so Dagda's "no resumable uploads" does not fit us.
-Draft 1 of the design was read and corrected the same day (G1, "Draft 1"); it
-goes to the coordinator, then to Tom.
-
-**A limit on tenants, from below** (Dagda, 2026-12-23): a node can exchange
-about 29 head spaces, by Dannan's cap of 64 adverts. We open one paths space a
-tenant and one for the tenants' records, so a cluster holds under 30 tenants,
-where nginx has no such bound: a defect by the capability principle, mended
-below us. On Dagda's 0.9.0 a space past the bound opens, commits and converges
-by notice, and says so in `SpaceOpened::adverts_refused`, which the tenant
-loader logs on `feature/keep-both`.
-The aggregate advert that lifts the bound is the coordinator's to place with
-Tom. The console alone is one tenant, so its install does not wait.
-
-Next, in order:
-
-1. the classical certificate settings, when a Dannan release carries
-   `a3922312` (it was `aa420c14` before Dannan's history moved; on its
-   develop, untagged);
-2. `set-tenant` gaining hosts, bounds and index: in hand ("Resume here");
-3. react-router 8, when `tir-admin-ui` allows it (its peer range is `^7.13`);
-4. at the merge into `develop`: the dashboard job's first hosted run is read
-   once and reported to the coordinator;
-5. `LLMS.yaml` is brought current and rationalised before any release (Tom's
-   standing order, relayed 2026-12-13).
-
-Dannan's two-certificate listener landed on its develop (`aa420c14`, the
-coordinator, 2026-12-13): `listen::CertificatePaths` gains `classical_chain`
-and `classical_key` (ECDSA only), served only to clients that need it under
-the relaxation `ClassicalTls::certificate`, counted in
-`ListenerCounters::classical_certificates`; node settings
-`<name>.tls.classical_certificate` and `.classical_key`. `feature/listeners`
-designs against it. Dannan develop `44b496af` adds the HTTP handler guard (a
-throwing handler logged ERROR, counted, 500 if nothing was answered) and
-request heads of 64 KiB and 256 fields; `http.header_bytes` stays our
-setting, with that default from 0.16.0. Dannan's D3 note (`a24b7c82`, body source,
-`Exchange::serve`) is reviewed: four points sent to the coordinator
-(2026-12-14): a status other than 200 for error pages and fallbacks, Vary and
-Content-Encoding kept on 304, Retry-After on a source's 503, and a deadline
-on a source read.
-
-Waiting on Dagda, in its order (no dates; it reports each step):
-
-1. a release with `RegisterOptions::majority` (on its develop) and the key
-   bound lift (the coordinator says when);
-2. G10, ordered reads over a space's values, after those;
-3. Dagda 0.9.0 (DurableStore, wrap/2, post-quantum stage 1, owed-alone; on
-   Dannan 0.16.0; one-way, as wrap/2 has no wrap/1 path and a node on 0.8.x
-   cannot read what it wraps, so the move stops the whole cluster) and 0.10.0
-   (the v20 layout, post-quantum stages 2 to 4; a second one-way move). The v20 prepare brings
-   `register_migration_consumer(name)` and `migration_done(name)`; the
-   namespace and tenant spaces are ours, and what it asks of us comes with
-   its design, before it lands.
-
-Then: the pin to Dagda 0.9.0 on Dannan 0.16.0, fixing only what it breaks;
-the full gate (release and one `-fsigned-char` run), `ci.sh check`,
-`LLMS.yaml` rationalised; the merge into `develop`, merged branches removed
-from both remotes (`/Users/tom/devroot/lir-develop-cluster/build/branches-order.md`);
-the four live Macha nodes by hand, telling Tom how to reach them; 0.1.0 only
-with the coordinator's fresh yes, naming the functionality.
-
-**The listeners** (`feature/listeners`) are done but for the classical
-certificate settings above. `build/try-node.sh <aonbharrd> <scratch
-directory>` drives one member with `curl`. `feature/single-page-app` is
-merged in again whenever it moves.
-
-From the coordinator on resuming (2026-12-22; Tom lifted the stop, tags and
-releases still wait for his yes): Dannan 0.16.0 changes the bindings (D1
-multipart takes an Entropy in `ServerOptions`; D2 `evaluate(request,
-current, now)` with optional validators; D3 `ServeOptions::always` is an
-`http::AnswerFields`); wire 4 registers message types by name as 64-bit
-ids, withdrawing our numbered blocks (288-303, 864-895), and 0.16.0 is a
-whole-cluster restart; Dagda's versions moved later that day (below); the
-package's unit wants and is after `time-sync.target`.
-
-Dagda's versions, by Tom's choices of 2026-12-22 (the coordinator): 0.9.0
-is DurableStore on Dannan 0.16.0, with wrap/2, post-quantum stage 1 and
-owed-alone, and one-way: a node on 0.8.x cannot read what 0.9.0 wraps, so the
-move stops the whole cluster and cannot be undone (Dagda's correction, the
-same day). The v20 layout and post-quantum stages 2 to 4 are 0.10.0, a second
-one-way move. The key bound lift and `RegisterOptions::majority`
-land in whichever release their branches merge in.
-
-Dannan register forwarding is on its develop at `b5ea978a`, untagged, for
-0.16.0 (the coordinator, 2026-12-14): `Registers::apply(RegisterOp)` forwards
-set, clear, compare-and-set and forget from a node outside a slot's set; a
-set, clear or forget that meets silence answers unknown, so a safe retry is a
-compare-and-set; `agree::Unanswered` gains `refused` (an ABI change);
-`transact` from outside a part's set is refused until 0.17.0. Take it up at
-the next repin: check every switch over `Unanswered` and that no retry of an
-unknown set is blind.
-
-Dannan 0.16.0 also carries a public helper that logs an exception escaping
-an `io.run()` thread before terminate: take it up with the move to 0.16.0
-(the coordinator, 2026-12-13).
-
-**Waits on Dannan 0.16.0, outside 0.1.0** (settled 2026-12-13): browsers
-(the dual listener, dannan-ca certificates), the admin kit's credential
-check, CORS on every API (Dannan's HTTP core; nothing written here), and D14
-(`feature/one-client-bound`, left alone; law 2, P3.6: one address can hold
-all 256 exchanges). Tir Admin is told when the listeners are merged and
-packaged; `admin-api.md` is settled with it directly. The admin kit is parked at
-Dannan `f785470b` (`feature/admin-kit`), behind option A (a large value
-sent again) and register forwarding, all in 0.16.0; the coordinator says
-when it lands, and the API refuses everyone until then (2026-12-14).
-
-**For 0.2.0: closed prefixes** (asked by Tir Admin; the coordinator's ruling,
-relayed by Tir Admin, 2026-12-24). Nothing of it is built until the first
-install is out, and the design of the new tenant record format goes to the
-coordinator before it is built. A tenant's rule of
-prefix, audience and scope: a served path under it needs a Lugh token.
-Judged before the lookup, so a missing path, a redirect and the fallback give
-the same 401 as a wrong scope; served `no-store`. It needs Dannan 0.16.0's
-`Verifier` port, Lugh's adapter for it and a new tenant record format, with a
-planned step for live records. Moving tenant changes to a majority must settle
-a cut-off member that still holds the old rule. Tir Admin's answers
-(2026-12-24): the one path is `/config.json`; the audience is `tir-admin`,
-not ours, so a second verifier, and a token's audience is a list that must
-contain it, the scope `tir-admin:read` deciding; plain Bearer, no key
-binding; 503 without Lugh's keys for a request with a token, its status and
-body the same on every closed path, missing ones included, and 401 for one
-without whatever the keys; no nonce and no header made for each answer; a
-withdrawn sign-on good on a cut-off member until the token
-expires is accepted. Until then a
-private entry is 401 to everyone.
-
-**Before live, not for the trial** (agreed with the coordinator): a key
-withdrawn while an upload runs (checked at the request's head only), to be
-settled with the shut-off; shutting a tenant off (a state in the record, not
-a removal; allowed with a member down, naming who confirmed; a member back
-from a cut reads the current record before serving the tenant again; while
-off nothing of the tenant's is answered or cached); an upload's 201 resting
-on one node (G9; P3.3 waits on it); the access log (D13).
-
-**Capability gaps** (the audit, sent to the coordinator 2026-12-13; the
-reference is a static origin and cache as capable as nginx, RFC 9110 and
-9111):
-
-- Waiting on Dagda (sent by the coordinator): the largest file is one extent, upload and serving (G1); a
-  download holds its whole object in memory (G2, with Dannan's D3); at most
-  4 uploads written at once per node, as a put takes the whole object; a
-  tenant added or changed only with every member up (G3, G9); a new tenant's
-  first count can restart under steady writes (a hold on a head); the tenant
-  record bounded by the 64 KiB register value; a path bounded by the tree
-  key's 8192 bytes.
-- Waiting on Dannan (sent by the coordinator): whole entries only, with no ranges or conditionals (D1 to D3); no
-  HTTP/2 (D8) or content coding; no access log (D13); browsers and D14 on
-  0.16.0.
-- Ours: `uploads.writing_max` and `http.header_bytes` are settings
-  (`http.header_bytes` takes Dannan 0.16.0's default).
-- Dagda's, passed to dagda-ee by the coordinator: a path is a tree key of at most
-  8192 bytes (`key_max_bytes`), which caps the header-line setting for paths.
-- The store needs its data directory to exist.
-
-**Not proven**: a file replaced between the intake's last look and its
-removal; the tests written with their code were not each watched failing.
-
-**Later, on Dannan's notes**: bind the RFC 9110 tables to `Exchange::serve()`
-and `evaluate()` when D3's design note fixes their signatures; D1's default
-bound is 64 where 16 was asked, and Aonbharr passes 16 itself.
+**Not proven:** a file replaced between the intake's last look and its removal; the
+tests written with their code were not each watched failing.
 
 **Standing.**
 
-- The cluster: any free node, never a preferred one; `-j` at most 2 (Tir ML
-  keeps one core on each), nice 19, claim each step and release it.
-  `build/remote.sh` exits 0 on a failed build: read the log's `PASSED` line.
-  The hosted x86-64 release job's first result is read after the push that
-  carries it.
-- `LLMS.yaml` changes in the same commit as what it describes, and before
-  every release is read whole against the code, corrected and checked
-  (`checker/check.py`, from `build/llms-venv`; the order is
-  `/Users/tom/devroot/lir-develop-cluster/build/llms-yaml-order.md`). Open
-  in it: `manifest` links for the siblings once live, and
-  `checked_against`, `distribution` and `project.version` with the first
-  release; the fuzz targets' kind `fuzzing` if the schema has it.
-- Dependencies are linked at the pins by `find_package`, never copied;
-  `tools/ci.sh stack` installs them.
-- The dashboard is a Tir Admin plugin that also runs standalone; the
-  specification still names `@lugh/admin-ui`. L1 (`lugh-dev` 0.8.0,
-  `PathGrants`) is Step 4's, with sign-in; the upload keys stay until then.
-  Lugh's develop (`04ec5b8`, unreleased, Lugh's word, 2026-12-24) grants
-  `aonbharr:read`, `aonbharr:admin` and `aonbharr:<area>.write` to an API
-  application registered with the scope prefix `aonbharr`; it refuses
-  `aonbharr:<area>.read`. `aonbharr:read` alone gives no path access. Before
-  that version `PathGrants::parse` reports the admin names as malformed, so
-  sign-in takes it or a later one.
-- Everything on GitHub is on the forge too; branches completely merged are
-  removed from both after a check that their content is in `develop`.
-  `github-pull/2` is on the forge only; the dependabot branch is kept.
-
-**Open with Tom**: nothing now. Whether a tenant's add or change needs every
-member is with the coordinator.
+- The cluster: any free node, never a preferred one; nice 19; claim each step and
+  release it. Each job runs in the background under `build/scratch/claimed.sh`,
+  which stops it when the claim has gone or is asked for (exit 9). Two jobs on one
+  machine are two claims. After a sync, touch every changed file on the node, as
+  rsync keeps times. `build/remote.sh` exits 0 on a failed build: read the
+  log's `PASSED` line.
+- Shared prefixes are read, never changed: `/root/dagda-0160`, `/root/dagda-0160b`
+  (admin-kit's, built on mars in `admin-kit-src/build-kit2/release`),
+  `/home/tom/aonbharr/build-cbe0fbf78/prefix/usr` (others use ours: Lir, Lugh, Louhi
+  and the coordinator are told before it changes), `/home/tom/ath/next/prefix`.
+- While a release is waited for: build against the upstream's develop in a private
+  prefix on a feature branch; merge only after its tag; package, release and
+  deploy nothing on an untagged pin. An integration fault goes to its session and
+  the coordinator at once.
+- `LLMS.yaml` changes in the commit of what it describes, and is read whole
+  against the code before every release (`checker/check.py`, from
+  `build/llms-venv`; `/Users/tom/devroot/lir-develop-cluster/build/llms-yaml-order.md`).
+  Open in it: `manifest` links for the siblings; `checked_against`,
+  `distribution` and `project.version` with the first release.
+- Dependencies are linked at the pins by `find_package`, never copied; `tools/ci.sh
+  stack` installs them.
+- What stays ours beside Dannan's admin kit: reading If-Match, both listings, and
+  Retry-After on our 503s. `openapi.json` is the text the dashboard and the cases
+  are checked against.
+- Everything on GitHub is on the forge too. `github-pull/2` is on the forge only; the
+  dependabot branch is kept.
 
 ## Open items
 
@@ -593,6 +222,20 @@ member is with the coordinator.
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+### The cluster design (Tom, 2026-12-25 and 26, relayed; rounds 12 to 31)
+
+In the conformance note, with the reasons. In short: a plain upload never needs a
+majority; tenants, names and hosts are decided; a conditional upload is
+decided; two clusters never merge; an operator founds, once; stable parts are
+built now and the several-keys rule waits for its model.
+
+- **The one-node level is named `persisted`** (2026-12-26): the name Dagda gives
+  the same promise, and the stack uses one set of names. It is the tenant's to
+  choose and never the default, as the file is lost with the one disk. It replaces
+  the specification's "never `persisted`" (R9: a host offers a one-node level).
+- **A plain put keeps this node's own condition until its last try** (2026-12-26):
+  it keeps the path bound and `replaced` exact, and refuses nobody.
 
 - **A node that has not loaded the tenants says so** (2026-12-24): 503 with
   Retry-After until the first whole load ends, never an empty set taken
