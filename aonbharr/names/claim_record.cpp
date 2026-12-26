@@ -92,4 +92,16 @@ ClaimsDue claims_due(const TenantEntries& entries, const std::map<std::string, C
   return out;
 }
 
+std::vector<ClaimsDue::Claim> claims_unseen(const TenantEntries& entries, const std::map<std::string, ClaimRead>& decided) {
+  const auto here = tenants_of(entries);
+  std::vector<ClaimsDue::Claim> out;
+  for (const auto& [key, read] : decided) {
+    const auto& holder = read.claim.identity;
+    if ((read.seen != EntrySeen::cannot_say && read.seen != EntrySeen::not_seen) || here.ended.contains(holder)) continue;
+    if (const auto tenant = here.tenants.find(holder); tenant != here.tenants.end() && claims_of(holder, tenant->second, {}).states.contains(key)) continue;
+    out.emplace_back(key, holder);
+  }
+  return out;
+}
+
 }  // namespace aonbharr::names
