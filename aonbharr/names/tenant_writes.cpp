@@ -118,8 +118,8 @@ TenantWrites::TenantWrites(TenantSpace& space, TenantClaiming& claiming, boost::
     : _core(std::make_shared<Core>(space, claiming, std::move(executor), options)) {}
 
 void TenantWrites::add(const TenantIdentity& identity, NamedTenant wanted, boost::asio::any_io_executor executor, std::function<void(TenantSaved)> done) {
-  auto hand = name_key(wanted.name);
-  _core->begin(std::move(hand), Caller{std::move(executor), std::move(done)},
+  auto key = name_key(wanted.name);
+  _core->begin(std::move(key), Caller{std::move(executor), std::move(done)},
                [identity, wanted = std::move(wanted)](Core& core, const std::string& hand, Caller& caller, TenantEntries entries) {
                  const auto here = tenants_of(entries);
                  if (here.ended.contains(identity)) return core.refuse(hand, caller, Outcome::absent, "the tenant has ended");
