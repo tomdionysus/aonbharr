@@ -428,7 +428,8 @@ TEST(ServeUploads, AClientThatGoesAwayLeavesNothing) {
   EXPECT_EQ(serving.cluster.lookup("acme", "/a").outcome, LookupOutcome::absent);
 }
 
-// The one rule: nothing is acknowledged before it is as durable as it was asked to be.
+// The one rule: nothing is acknowledged before it is as durable as it was asked to be. The client is told that
+// it is not confirmed, and how many copies there are: the write is kept where it was made, and refuses nothing.
 TEST(ServeUploads, AWriteShortOfItsCopiesIsA503AndNamesNothing) {
   Served setup;
   setup.size = 3;
@@ -439,6 +440,7 @@ TEST(ServeUploads, AWriteShortOfItsCopiesIsA503AndNamesNothing) {
   const auto got = serving.upload("/a", "hello");
   EXPECT_EQ(got.result_int(), 503u) << got.body();
   EXPECT_EQ(got.count(Field::retry_after), 1u);
+  EXPECT_EQ(got.body(), "not confirmed: members that hold the file: 1; its set: 3; asked for: `replicated`; send it again\n");
   serving.cluster.nodes.network().heal();
   EXPECT_EQ(serving.cluster.lookup("acme", "/a").outcome, LookupOutcome::absent);
 }
@@ -457,6 +459,7 @@ TEST(ServeUploads, AnUploadToAMemberLongAloneIsA503AndMadeAgainAfterTheHealIsA20
   EXPECT_EQ(got.result_int(), 503u) << got.body();
   EXPECT_EQ(got.count(Field::retry_after), 1u);
   EXPECT_EQ(serving.log->count(dannan::status::LogLevel::warn, "/a: the object is short of the copies"), 1u) << "refused for another reason";
+  EXPECT_EQ(got.body(), "not confirmed: members that hold the file: 1; its set: 3; asked for: `replicated`; send it again\n");
   EXPECT_EQ(serving.cluster.lookup("acme", "/a").outcome, LookupOutcome::absent);
   EXPECT_TRUE(serving.spool_empties());
 
@@ -557,6 +560,7 @@ TEST(ServeUploads, AtFourCopiesAnUploadNeedsThreeMembers) {
   const auto refused = serving.upload("/two-away", "hello, two");
   EXPECT_EQ(refused.result_int(), 503u) << refused.body();
   EXPECT_EQ(serving.log->count(dannan::status::LogLevel::warn, "/two-away: the object is short of the copies"), 1u) << "refused for another reason";
+  EXPECT_EQ(refused.body(), "not confirmed: members that hold the file: 2; its set: 4; asked for: `durable`; send it again\n");
   EXPECT_EQ(serving.get("/one-away").body(), "hello, three") << "what is held is still served";
 }
 
