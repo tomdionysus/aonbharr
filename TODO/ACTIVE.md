@@ -18,96 +18,59 @@ for from each project, is
 
 In order:
 
-1. The test debt on `feature/admin-kit`.
-   All five cases have gone red against a deliberate break:
-   `NodeIssuers.NoRsaIsOffered`, `.RefusedGroupsAreNotOffered`,
-   `.AnIssuersKeysAreReadOverHttpsWithTheNamedRoot`,
-   `AdminApi.LughsTokensAreTakenBesideTheConfiguredOnes` and, by a break of the root
-   alone, `NodeIssuers.AnIssuerWhoseCertificateHasAnotherRootGivesNoKeys`. The three
-   `ServeDrain` cases fell from 5 to 10 s to under 0.6 s: a server stopped from
-   outside its io context waits out the listener's `stop_wait`, in tests only.
-   Owed: the fifth case green on the mended code. Its new assertion had the wrong
-   words for the refusal ("the server's certificate: ..."), now corrected; the
-   run of item 2 carries it. Then commit the three test files.
-   The five are reported by name to the coordinator, with whose wiring was broken.
-2. The conformance work, on `feature/cluster-model` (off `feature/admin-kit`,
-   worktree `build/model-tree`), pushed at `22c7330`. Done there: a plain PUT is never
-   refused for others' writes, and a 503 for want of copies says how many members
-   hold the file (four named cases red, then green, 2026-12-26).
-   Queued: one core on neptune, `build/scratch/trial/next_run.rb`, which takes the
-   claim `model`, builds the snapshot `next/` in the ended trial's build tree
-   (removed after the last run) and gives the claim back. It runs `ServeFiles` red
-   by a swap of two answers, `NamesTenantClaiming` red by two builds with breaks
-   (between them each of its ten cases), `NamesTenantWrites` red by two more, then
-   every new case with admin-kit's three test files.
-   When it is green, commit each of these apart, with its documents:
-   - the one-node level, `persisted`: built. An upload's content is taken on one copy.
-     `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone` stays red, never
-     weakened, until Dagda acknowledges a path's commit on `held` (G2 in the note):
-     today a member alone cannot commit a path, so it answers 503, and the README
-     says so. Three older cases used the value the level now has; they use the next
-     undefined one. The dashboard has a case that picks the level; its gate has not run;
-   - a file whose object no member holds any more is a 500 and logged, not a 503
-     that asks for more tries: the read of objects is behind a port,
-     `serve/object_reads.h`, with a fake; written with two cases, not built.
-     Dagda's adapter cannot say it before G3;
-   - a member that is cut off serves what it holds: true already, no code. Dagda's
-     converged read falls back to the node's own head when peers cannot be read
-     (0.8.6 has it), so an unfinished read means there is no head here, which is
-     503. `NamesTenantLoader.LoadsWhatItHoldsWhenRestartedAlone` and
-     `NamesNamespace.AMemberRestartedAlone...` hold it. Left for Dannan's step 7:
-     a member still arriving, with part of a space, answers 503 and not 404 for a
-     path it does not find, by `SetState::caught_up`; a cut-off member that had
-     caught up answers 404;
-   - tenants, by the note's "Tenants" (ruled 2026-12-26): merged fields under a
-     random identity, and a decided claim of one key for the name and each host.
-     Written with their tests and a fuzz target, never built, used by nothing:
-     `names/tenant_fields.*` (what the entries come to, and what a change writes)
-     `names/tenant_claims.*` (where each claim stands) and
-     `names/tenant_claiming.*`, which takes and gives up claims over the port
-     `ClaimKeys` (its adapter waits for G5), with a fake and ten cases. A renamed
-     tenant keeps its old name until the new one is confirmed, unless another tenant
-     asks for it (4g, 3.7): `claims_others_want` works out who asks.
-     `names/tenant_writes.*` makes, changes and ends a tenant over them, on what this
-     node holds and at once, behind the port `TenantSpace` (its adapter waits for the
-     merged spread, Dagda's step 6), with a fake and nine cases.
-     The admin API's shape on it is in the note, and is built with the adapters, as the
-     daemon needs a tenant store until then. So are the operator's files:
-     `names/tenant_intake.*` keeps only reading a file, writing it through
-     `TenantWrites` and removing it, and loses the every-member check, the witness, the
-     lease, the base version and the request's spool file. Then who asks again for
-     claims that wait, for old names kept, and for those of a tenant that has ended
-     (`claims_of_the_ended`): the loader, when the claims or the cluster's reach
-     change. An old name kept is forgotten in a crash, and no other node may give it
-     up on its own view: to settle. `HostTable::of_claims` with `hosts_served` serves
-     a host by its claim, written with a case, not built; the loader builds the old
-     table until G5;
-   - "waiting, not founded" on the operations listener: `node/standing.h` judges
-     the node's states as the check `aonbharr.cluster`, with its tests, never
-     built. Dannan's `Cluster::states` and its events feed it at step 7 (the
-     composition root's to wire); until then nothing calls it;
-   - the administrators as the cluster's own, by the conformance note's
-     "Administrators": `node/break_glass.h` and the records
-     (`node/administrators.h`) are written with their tests and fuzz target,
-     never built, and wired to nothing. The space itself needs G1, and the seed
-     Dannan's `member` event.
-3. Remove what the design replaces (the note, "What goes").
+1. The conformance work, on `feature/cluster-model` (off `feature/admin-kit`,
+   worktree `build/model-tree`). Committed there, each piece apart and wired to nothing
+   where it says so (`COMPLETED.md`, 2026-12-26): a plain PUT never refused for others'
+   writes; a file nobody holds any more is a 500 (`serve/object_reads.h`; Dagda's
+   adapter cannot say it before G3); `node/standing.h`; `node/break_glass.h`;
+   `node/administrators.h`; tenants as merged fields with decided claims
+   (`names/tenant_fields.*`, `tenant_claims.*`, `tenant_claiming.*`,
+   `HostTable::of_claims`).
+
+   Written, not committed, in the run now queued for one core of neptune
+   (`build/scratch/trial/next2_run.rb`, claim `model`; it runs one build broken in
+   four suites, then the code as written, and gives the claim back):
+   - `names/tenant_writes.*`, which makes, changes and ends a tenant on what this node
+     holds and at once, behind the port `TenantSpace`. Its nine cases were red and green
+     before `Outcome::changed` became `not_held`, which this run builds;
+   - an upload's short spread (`Tir-Spread`, and `spread` in the body);
+   - the one-node level, `persisted`, with the admin API's case for every level.
+     Expected red, never weakened, until Dagda acknowledges a path's commit on `held`
+     (G2): `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone`. The
+     dashboard's part waits for its own gate, on the cluster;
+   - the reds still owed by two cases, a host served by its decided claim and what an
+     ended tenant still has.
+   Then commit the three apart, `build/scratch/split.rb` writing the shared lists, and
+   push.
+2. Next to write: the operator's files over `TenantWrites`. `names/tenant_intake.*`
+   keeps only reading a file, writing it through `TenantWrites` and removing it, and
+   loses the every-member check, the witness, the lease, the base version and the
+   request's spool file. The admin API's shape on it is in the note. Both go in with the
+   adapters, as the daemon needs a tenant store until then. Then who asks again for
+   claims that wait, for old names kept and for those of a tenant that has ended
+   (`claims_of_the_ended`): the loader, when the claims or the cluster's reach change.
+   To settle: an old name kept is forgotten in a crash, and no other node may give it
+   up on its own view.
+3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
+   and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
+   fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
+   member that is cut off serves what it holds already, with no change of ours.
+4. Remove what the design replaces (the note, "What goes").
+
+One case is red on the trial's prefix and green on the second pair:
+`NamesTenantIntakeOfThree.AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`. The commit
+is answered short of its majority, standing on this node, and the intake words every
+unfinished commit as a write that failed, where the case wants "not known". The file is
+kept and tried again, and nothing is said to be made. The mend is the
+`short_of_majority` item below; the code is replaced by item 2. It stays red until then.
 
 The coordinator was told "no objection" to draft 4g on 2026-12-26, for the text of the
 hash above; it had named another hash, so a later text is answered again. A write
-short of its spread, and the guard `If-Held` on merged objects, are recorded in Tir
-Admin's `docs/admin-api.md`, "Changes": the header `Tir-Spread: held=<n>, sought=<m>`
-and a body field `spread` with both, only when short, on a 200 or 201 and never a 204,
-the members named in the log alone. An upload's answer says it of the file's content
-(`serve/uploads.cpp`, written with its cases, not built), in place of `write.held`.
-That, and the admin API's case for every durability level, came after the snapshot now
-on the cluster, so they need the next run: `ServeUploads.*` red on the old answer, then
-green, and `ServeAdminApi.*`. The
-path entry's own spread, and so DELETE's, waits for Dagda's step 6. A cluster of one
-is not short for ever, as the count sought is bounded by the members that may hold the
-class.
-Dagda's second header revision adds `ClassedWrite::spread` and `SpreadEvidence::members`;
-the merged register's spread comes in its step 6.
+short of its spread, and the guard `If-Held` on merged objects, are in Tir Admin's
+`docs/admin-api.md`, "Changes". The path entry's own spread, and so DELETE's, waits for
+Dagda's step 6, as does the merged register's. A cluster of one is not short for ever, as
+the count sought is bounded by the members that may hold the class. Dagda's second header
+revision adds `ClassedWrite::spread` and `SpreadEvidence::members`.
 
 The two lines a second that an unfounded cluster logs are Dannan's: it is mending both
 the repeat and the empty reason at their end on its `develop`, and will send the commit.
