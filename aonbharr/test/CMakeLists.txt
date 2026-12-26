@@ -19,8 +19,10 @@ add_executable(aonbharr_tests
   names_tenant_claims_test.cpp
   names_tenant_fields_test.cpp
   names_tenant_holding_test.cpp
+  names_tenant_files_test.cpp
   names_tenant_intake_test.cpp
   names_tenant_loader_test.cpp
+  names_tenant_order_test.cpp
   names_tenant_witness_test.cpp
   names_tenant_test.cpp
   node_admin_test.cpp

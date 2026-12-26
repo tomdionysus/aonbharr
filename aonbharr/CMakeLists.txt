@@ -22,8 +22,10 @@ add_library(aonbharr STATIC
   names/tenant_claims.cpp
   names/tenant_fields.cpp
   names/tenant_holding.cpp
+  names/tenant_files.cpp
   names/tenant_intake.cpp
   names/tenant_loader.cpp
+  names/tenant_order.cpp
   names/tenant_witness.cpp
   node/admin.cpp
   node/issuers.cpp

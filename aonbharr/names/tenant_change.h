@@ -70,6 +70,10 @@ Tenant applied(const TenantChange& change, Tenant tenant);
 // headers `held` has and `wanted` does not taken away, the keys left alone. No base: the caller's.
 TenantChange whole_settings(const Tenant& wanted, const Tenant& held);
 
+// What `tenant` holds in the fields the change names, as a change: made to that tenant it changes nothing.
+// A fallback taken away takes its exceptions, so they are said too.
+TenantChange held_fields(const TenantChange& change, const Tenant& tenant);
+
 // The fields the change names, for a log: never their values.
 std::string changed_fields(const TenantChange& change);
 

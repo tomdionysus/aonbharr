@@ -62,9 +62,9 @@ class TenantSpace {
 
 struct TenantSaved {
   enum class Outcome : uint8_t {
-    made,         // written, or it says already what was asked
+    made,         // written, or it says already what was asked; an add: the tenant of that identity is here
     duplicate,    // add: a tenant here has the name, and is `tenant`; nothing written
-    absent,       // there is no such tenant here, or it has ended; nothing written
+    absent,       // there is no such tenant here, or it has ended, an add's own included; nothing written
     not_held,     // change: this node holds something other than the caller read; nothing written
     busy,         // another write of the tenant, or another add of the name, is in hand; nothing written
     refused,      // no record can carry it, or, but for an end, an entry of the tenant cannot be read; nothing written
@@ -92,11 +92,11 @@ class TenantWrites {
   // throw BadTenant, which is `refused`. Called once, by one thread at a time.
   using Change = std::function<std::optional<NamedTenant>(const NamedTenant& held)>;
 
-  // `draw` gives a random identity, never the same again, and is called by one thread at a time.
-  TenantWrites(TenantSpace& space, TenantClaiming& claiming, std::function<TenantIdentity()> draw, boost::asio::any_io_executor executor,
-               TenantWritesOptions options = {});
+  TenantWrites(TenantSpace& space, TenantClaiming& claiming, boost::asio::any_io_executor executor, TenantWritesOptions options = {});
 
-  void add(NamedTenant wanted, boost::asio::any_io_executor executor, std::function<void(TenantSaved)> done);
+  // `identity` is drawn at random by the caller, who asks with the same one again when the end was not
+  // learnt: what is written is then the same, and a tenant already there has its claims asked for again.
+  void add(const TenantIdentity& identity, NamedTenant wanted, boost::asio::any_io_executor executor, std::function<void(TenantSaved)> done);
   void change(const TenantIdentity& identity, Change change, boost::asio::any_io_executor executor, std::function<void(TenantSaved)> done);
   // Ends one with an entry that cannot be read too, or it would stay for ever. What claims that one had is
   // not known here, so they are left for claims_of_the_ended().

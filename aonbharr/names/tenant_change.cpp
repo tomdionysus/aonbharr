@@ -250,6 +250,20 @@ TenantChange whole_settings(const Tenant& wanted, const Tenant& held) {
   return change;
 }
 
+TenantChange held_fields(const TenantChange& change, const Tenant& tenant) {
+  TenantChange held;
+  if (change.fallback) held.fallback = tenant.fallback;
+  if (change.fallback_except || (change.fallback && change.fallback->empty())) held.fallback_except = tenant.fallback_except;
+  if (change.cache) held.cache = tenant.cache;
+  if (change.hosts) held.hosts = tenant.hosts;
+  if (change.durability) held.durability = tenant.durability;
+  if (change.entries_max) held.entries_max = tenant.entries_max;
+  if (change.upload_max) held.upload_max = tenant.upload_max;
+  if (change.index) held.index = tenant.index;
+  for (const auto& header : change.headers) held.headers.push_back({header.name, held_value(tenant, header.name)});
+  return held;
+}
+
 std::string changed_fields(const TenantChange& change) {
   return field_names(change, [](const auto&) { return true; });
 }
