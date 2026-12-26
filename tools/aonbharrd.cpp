@@ -314,6 +314,7 @@ int main(int argc, char** argv) {
   std::unique_ptr<names::TenantLoader> tenants;
   std::unique_ptr<names::TenantWitness> witness;
   std::unique_ptr<names::TenantIntake> intake;
+  std::unique_ptr<serve::StoreReads> file_reads;
   std::unique_ptr<serve::Files> files;
   std::unique_ptr<serve::Uploads> uploads;
   std::unique_ptr<serve::AdminApi> admin_api;
@@ -366,6 +367,7 @@ int main(int argc, char** argv) {
       uploads.reset();
       if (files) files->stop();
       files.reset();
+      file_reads.reset();
       if (intake) intake->stop();
       intake.reset();
       if (witness) witness->stop();
@@ -440,7 +442,8 @@ int main(int argc, char** argv) {
     const auto current = [&loader = *tenants] { return loader.current(); };
     serve::FilesOptions files_options;
     files_options.line_bytes = settings.header_line_bytes;
-    files = std::make_unique<serve::Files>(store->context(), *paths, current, context.time().executor(), program.logger("aonbharr.files"), files_options);
+    file_reads = std::make_unique<serve::StoreReads>(store->context());
+    files = std::make_unique<serve::Files>(*file_reads, *paths, current, context.time().executor(), program.logger("aonbharr.files"), files_options);
     serve::UploadsOptions uploads_options;
     uploads_options.extent_bytes = extent_bytes;
     uploads_options.line_bytes = settings.header_line_bytes;

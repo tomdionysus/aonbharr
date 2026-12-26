@@ -16,8 +16,9 @@
 // What it answers when there is no file to give: 400 for a path with no normal form or a Host that
 // is not there exactly once (RFC 9112 3.2), 421 for a Host no tenant owns (RFC 9110 15.5.20), 404,
 // 301 to the directory's path, 401 for an entry that is not for everyone, 500 for a register or an
-// object that is not what it should be, each logged, and 503 with Retry-After while the tenants
-// are not loaded, the store cannot answer in time, or nothing present holds the object.
+// object that is not what it should be and for a file whose object no member holds any more, each
+// logged, and 503 with Retry-After while the tenants are not loaded, the store cannot answer in time,
+// or no copy of the object is in reach.
 //
 // HTTP's own mechanics (framing, HEAD's missing body, deadlines on the client) are Dannan's. The
 // lookup is control work (law 1) and the read is the client's work (law 2); every call to the store
@@ -36,7 +37,7 @@
 #include "aonbharr/names/namespace.h"
 #include "aonbharr/names/tenant_loader.h"
 #include "aonbharr/serve/field_text.h"
-#include "dagda/context.h"
+#include "aonbharr/serve/object_reads.h"
 #include "dannan/http/server.h"
 #include "dannan/status/log.h"
 
@@ -55,9 +56,9 @@ class Files {
   // The tenants in force, null before the first load. Called on any thread.
   using CurrentTenants = std::function<std::shared_ptr<const names::Tenants>()>;
 
-  // `store`, `names`, what `tenants` reads and the executor's context outlive the files' stop().
+  // `objects`, `names`, what `tenants` reads and the executor's context outlive the files' stop().
   // Throws std::invalid_argument for options out of bounds.
-  Files(dagda::Context& store, names::Namespace& names, CurrentTenants tenants, boost::asio::any_io_executor executor, dannan::status::ScopedLogger log,
+  Files(ObjectReads& objects, names::Namespace& names, CurrentTenants tenants, boost::asio::any_io_executor executor, dannan::status::ScopedLogger log,
         FilesOptions options);
   // Stops it, if it was not.
   ~Files();

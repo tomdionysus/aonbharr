@@ -43,14 +43,14 @@ struct Asked {
 // files. The store and the namespace are called with the lock held, so that none is called once
 // stop() has returned; neither call waits on anything.
 struct Files::Core : std::enable_shared_from_this<Core> {
-  Core(dagda::Context& context, names::Namespace& namespace_, CurrentTenants current, asio::any_io_executor on, dannan::status::ScopedLogger logger,
+  Core(ObjectReads& reads, names::Namespace& namespace_, CurrentTenants current, asio::any_io_executor on, dannan::status::ScopedLogger logger,
        FilesOptions given)
-      : store(context), names(namespace_), tenants(std::move(current)), executor(std::move(on)), log(std::move(logger)), options(given) {
+      : objects(reads), names(namespace_), tenants(std::move(current)), executor(std::move(on)), log(std::move(logger)), options(given) {
     if (options.piece_bytes == 0 || options.line_bytes == 0) throw std::invalid_argument("serve: piece_bytes and line_bytes must each be at least 1");
     if (options.read_deadline <= std::chrono::milliseconds::zero()) throw std::invalid_argument("serve: read_deadline must be positive");
   }
 
-  dagda::Context& store;
+  ObjectReads& objects;
   names::Namespace& names;
   const CurrentTenants tenants;
   const asio::any_io_executor executor;
@@ -124,23 +124,26 @@ struct Files::Core : std::enable_shared_from_this<Core> {
     dagda::store::ObjectId id{};
     std::copy(entry.content.id.begin(), entry.content.id.end(), id.bytes.begin());
     const bool reading = unless_stopped([&] {
-      store.objects().read(id, {}, options.read_deadline, executor,
-                           [self = shared_from_this(), reply, key, length, fields = std::move(fields)](dagda::store::ReadResult read) mutable {
-                             self->was_read(reply, key, length, std::move(fields), std::move(read));
-                           });
+      objects.read(id, options.read_deadline, executor, [self = shared_from_this(), reply, key, length, fields = std::move(fields)](ObjectRead read) mutable {
+        self->was_read(reply, key, length, std::move(fields), std::move(read));
+      });
     });
     if (!reading) reply.try_again("the server is stopping");
   }
 
-  void was_read(const Reply& reply, const std::string& key, uint64_t length, Headers fields, dagda::store::ReadResult read) {
-    using dagda::store::ReadEnd;
-    if (read.end != ReadEnd::served || !read.object) {
-      // Held by nothing present is not gone: a node that is away may hold it.
-      log.warn(key + ": its object was not read: " +
-               (read.end == ReadEnd::not_found   ? "no node present holds it"
-                : read.end == ReadEnd::timed_out ? "the deadline passed"
-                                                 : "the store could not answer"));
-      return reply.try_again("the file cannot be read now");
+  void was_read(const Reply& reply, const std::string& key, uint64_t length, Headers fields, ObjectRead read) {
+    switch (read.answer) {
+      case ReadAnswer::read:
+        break;
+      case ReadAnswer::named_and_gone:
+        // Not 404: the path has a file, and asking again cannot give it.
+        log.error(key + ": its object is gone, held by no member: " + read.why);
+        return reply.refuse(Status::internal_server_error, "what is stored here cannot be served");
+      case ReadAnswer::copies_unreachable:
+      case ReadAnswer::unavailable:
+        // Held by nothing in reach is not gone: a node that is away may hold it.
+        log.warn(key + ": its object was not read: " + read.why);
+        return reply.try_again("the file cannot be read now");
     }
     if (read.object->bytes.size() != length) {
       log.error(key + ": its object is " + std::to_string(read.object->bytes.size()) + " bytes and its entry says " + std::to_string(length));
@@ -169,9 +172,9 @@ struct Files::Core : std::enable_shared_from_this<Core> {
   }
 };
 
-Files::Files(dagda::Context& store, names::Namespace& names, CurrentTenants tenants, asio::any_io_executor executor, dannan::status::ScopedLogger log,
+Files::Files(ObjectReads& objects, names::Namespace& names, CurrentTenants tenants, asio::any_io_executor executor, dannan::status::ScopedLogger log,
              FilesOptions options)
-    : _core(std::make_shared<Core>(store, names, std::move(tenants), std::move(executor), std::move(log), options)) {}
+    : _core(std::make_shared<Core>(objects, names, std::move(tenants), std::move(executor), std::move(log), options)) {}
 
 Files::~Files() { stop(); }
 

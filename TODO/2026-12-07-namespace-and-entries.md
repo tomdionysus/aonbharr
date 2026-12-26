@@ -410,7 +410,8 @@ and handed each `Tenants` snapshot by the root. Class of work: control
 
 `aonbharr/serve/files.{h,cpp}` (2026-12-10): GET and HEAD of a whole entry.
 
-- Files has the store's context, the namespace, a function giving the
+- Files has the reads of objects (`serve/object_reads.h`, a port over Dagda's
+  store), the namespace, a function giving the
   tenants in force, an executor and a logger, and adds its two routes to
   Dannan's router. The namespace and the store are called with its lock
   held after a check that it has not stopped, so neither is touched once
@@ -431,8 +432,9 @@ and handed each `Tenants` snapshot by the root. Class of work: control
 - 503 with `Retry-After: 1` before the tenants are loaded, once stopped,
   when a lookup or a read is not answered in time, and when no node
   present holds the object: one that is away may. 500, logged as an
-  error, for a register that is not an entry and an object whose length is
-  not the entry's.
+  error, for a register that is not an entry, an object whose length is
+  not the entry's, and an object the store says no member holds any more
+  (`named_and_gone`, which Dagda does not say yet).
 - The read's deadline is 15 s: with the lookup's 10 s it stays under the
   route's idle bound of 30 s, so a slow store is a 503 and not a closed
   connection.
