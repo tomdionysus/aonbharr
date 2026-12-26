@@ -7,7 +7,8 @@
 
 // The cluster design, 3.8: the seed is written once and never read into the space again; an identity comes
 // from the founding and the name, never the place in the seed; a run writes only identities with neither a
-// record nor a withdrawal; what the old state held is judged once and written first.
+// record nor a withdrawal; what the old state held is judged once and written first. And Tom's ruling of
+// 2026-12-26, "Removal stops it": a node's own setting lets in nothing its copy shows as removed.
 
 #include <gtest/gtest.h>
 
@@ -140,6 +141,56 @@ TEST_F(NodeAdministratorsSeed, ACopyThatCannotBeReadWaitsAndASeedBegunGoesOn) {
 TEST_F(NodeAdministratorsSeed, ASeedThatCannotBeWrittenWholeWritesNothing) {
   seed.issuers.push_back({"http://plain.example", ""});
   EXPECT_THROW(next(), BadAdministrator);
+}
+
+TEST_F(NodeAdministratorsSeed, ASettingGrantsNoTokenThatWasRemoved) {
+  run();
+  const auto granted = [&] {
+    std::vector<std::string> out;
+    for (const auto& token : still_granted(seed, entries, founding, hash).tokens) out.push_back(token.subject);
+    return out;
+  };
+  EXPECT_EQ(granted(), (std::vector<std::string>{"deploy", "backup"})) << "nothing is removed yet";
+  entries[withdrawn_key(token_key(Bytes(32, 1)))] = encode_withdrawal();
+  EXPECT_EQ(granted(), std::vector<std::string>{"backup"});
+  // Its record may not have come here, and a withdrawal that cannot be read withdraws all the same.
+  entries.erase(token_key(Bytes(32, 1)));
+  entries[withdrawn_key(token_key(Bytes(32, 1)))] = Bytes{};
+  EXPECT_EQ(granted(), std::vector<std::string>{"backup"});
+  // A new token in the file is the way in, under the same name too.
+  seed.tokens.push_back(token("deploy", 3));
+  EXPECT_EQ(granted(), (std::vector<std::string>{"backup", "deploy"}));
+}
+
+TEST_F(NodeAdministratorsSeed, ASettingGrantsNoIssuerThatWasRemoved) {
+  const auto granted = [&](const std::string& of) {
+    std::vector<std::string> out;
+    for (const auto& issuer : still_granted(seed, entries, of, hash).issuers) out.push_back(issuer.url);
+    return out;
+  };
+  const std::vector<std::string> both{"https://a.example", "https://b.example"};
+  const std::vector<std::string> second{"https://b.example"};
+  EXPECT_EQ(granted(""), both) << "a node that waits has only its own setting";
+  run();
+  EXPECT_EQ(granted(founding), both);
+
+  // A seeded one is known by its identity, though its record is not here or cannot be read.
+  const auto seeded = key_of("https://a.example");
+  entries[withdrawn_key(seeded)] = encode_withdrawal();
+  EXPECT_EQ(granted(founding), second);
+  entries[seeded] = Bytes{9};
+  EXPECT_EQ(granted(founding), second);
+  entries.erase(seeded);
+  EXPECT_EQ(granted(founding), second);
+
+  // Added again it is a new identity, and stands; that one removed, by its record's URL alone, it is gone.
+  entries.erase(withdrawn_key(seeded));
+  const auto again = issuer_key(IssuerIdentity{7});
+  entries[again] = encode(TrustedIssuer{"https://a.example", ""});
+  entries[withdrawn_key(again)] = encode_withdrawal();
+  EXPECT_EQ(granted(founding), second);
+  entries[issuer_key(IssuerIdentity{8})] = encode(TrustedIssuer{"https://a.example", ""});
+  EXPECT_EQ(granted(founding), both);
 }
 
 }  // namespace
