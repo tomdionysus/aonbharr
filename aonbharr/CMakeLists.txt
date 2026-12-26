@@ -18,6 +18,7 @@ add_library(aonbharr STATIC
   names/route.cpp
   names/tenant.cpp
   names/tenant_change.cpp
+  names/claim_keeper.cpp
   names/tenant_claiming.cpp
   names/tenant_writes.cpp
   names/tenant_claims.cpp
