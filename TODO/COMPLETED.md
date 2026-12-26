@@ -39,9 +39,8 @@ Three members on three build machines served the Tir Admin console from
 stopped on Tom's word. All three were up, live and ready when they were stopped
 and stopped cleanly. The only warnings logged were four expected kinds: the two
 relaxations for plain HTTP on loopback, and the store's bridge key
-twice. One finding, below us: in a cluster nobody has founded, the unread
-roster and the unread served register are logged at INFO, one line each a second
-(Dannan finds the two lines are not its own, and has asked Dagda),
+twice. One finding, below us: in a cluster nobody has founded, Dannan logs the
+unread roster and the unread served register at INFO, one line each a second,
 for ever: 126,000 lines and 32 MB a member in 17.6 hours. The members' files, keys and
 claims are gone from the machines; the logs are in the ignored
 `build/live/trial-logs/`.

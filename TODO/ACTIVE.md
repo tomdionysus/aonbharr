@@ -38,7 +38,7 @@ In order:
    claim `model`, builds the snapshot `next/` in the ended trial's build tree
    (removed after the last run) and gives the claim back. It runs `ServeFiles` red
    by a swap of two answers, `NamesTenantClaiming` red by two builds with breaks
-   (between them each of its nine cases), then every new
+   (between them each of its ten cases), then every new
    case with admin-kit's three test files.
    When it is green, commit each of these apart, with its documents:
    - the one-node level, `persisted`: built. An upload's content is taken on one copy.
@@ -65,9 +65,10 @@ In order:
      `names/tenant_fields.*` (what the entries come to, and what a change writes)
      `names/tenant_claims.*` (where each claim stands) and
      `names/tenant_claiming.*`, which takes and gives up claims over the port
-     `ClaimKeys` (its adapter waits for G5), with a fake and nine cases. A renamed
+     `ClaimKeys` (its adapter waits for G5), with a fake and ten cases. A renamed
      tenant keeps its old name until the new one is confirmed, unless another tenant
-     asks for it (4g, 3.7): the caller works out who asks, which is to write. To write, red first: the admin API,
+     asks for it (4g, 3.7): `claims_others_want` works out who asks.
+     To write, red first: the admin API,
      the operator's files (`names/tenant_intake.cpp` loses the every-member check,
      the witness and the lease) and `names/route.h`, which serves a host by its
      claim;
@@ -92,8 +93,8 @@ count sought is bounded by the members that may hold the class.
 Dagda's second header revision adds `ClassedWrite::spread` and `SpreadEvidence::members`;
 the merged register's spread comes in its step 6.
 
-The two lines a second that an unfounded cluster logs: Dannan mends the empty reason
-at their end, and has asked Dagda whether the retry loop is its own. Nothing for us.
+The two lines a second that an unfounded cluster logs are Dannan's: it is mending both
+the repeat and the empty reason at their end on its `develop`, and will send the commit.
 
 Nothing of ours is a change over several keys (4.7), so nothing waits for its model.
 
