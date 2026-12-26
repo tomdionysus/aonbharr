@@ -98,7 +98,9 @@ class NamesTenantFiles : public ::testing::Test {
   }
 
   void leave(const std::string& name, const std::string& contents) {
-    if (waits(name)) ASSERT_TRUE(disk.remove(directory / name).ok());
+    if (waits(name)) {
+      ASSERT_TRUE(disk.remove(directory / name).ok());
+    }
     dannan::identity::durable_create_file(directory / name, contents, disk);
   }
   void leave(const std::string& name, const TenantOrder& order) {
