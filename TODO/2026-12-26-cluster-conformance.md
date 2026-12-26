@@ -1,7 +1,7 @@
 # Conforming to the cluster design
 
 2026-12-26. What Aonbharr keeps and calls, laid onto the agreed cluster design
-(draft 4f: `../dannan/build/cluster-design-draft4f-2026-12-26.md`; the record
+(draft 4g: `../dannan/build/cluster-design-draft4g-2026-12-26.md`; the record
 of rulings, `../dannan/build/wt-develop/TODO/2026-12-25-cluster-model.md`,
 wins where they differ). Section numbers are the design's. Joining two running
 clusters was ruled out in round 24.
@@ -74,6 +74,10 @@ Ruled by the coordinator on 2026-12-26, from the design's 3.7.
 - A claim lost to another tenant is shown as "taken by another", asked for again
   when it is free, and given up only by the change that drops it, or by any node once
   the tenant has ended (`names/tenant_claims.h`).
+- A renamed tenant keeps its old name until the new one is confirmed, so a rename
+  that loses leaves it the name it had. If another tenant asks for the old name it
+  is let go at once, or two that swap names would wait on each other for ever
+  (`names/tenant_claiming.h`).
 - A change of several fields may be seen part way by another node for a moment.
   Each field is valid by itself, and a change sent again finishes it.
 

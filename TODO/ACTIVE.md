@@ -12,7 +12,7 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 by the coordinator, 14:41Z): "the focus is on building out and integrating
 with the new Dannan/Dagda structure. All Tir projects must conform to it ASAP."
 Questions go to the coordinator, who puts them to Tom. Aonbharr has no
-objection to the cluster design, draft 4f. How we conform, and what we wait
+objection to the cluster design, draft 4g (sha256 6cbc000e). How we conform, and what we wait
 for from each project, is
 [`2026-12-26-cluster-conformance.md`](2026-12-26-cluster-conformance.md).
 
@@ -35,9 +35,11 @@ In order:
    refused for others' writes, and a 503 for want of copies says how many members
    hold the file (four named cases red, then green, 2026-12-26).
    Queued: one core on neptune, `build/scratch/trial/next_run.rb`, which takes the
-   claim `model`, builds a snapshot frozen at 16:30Z in the ended trial's build tree
+   claim `model`, builds the snapshot `next/` in the ended trial's build tree
    (removed after the last run) and gives the claim back. It runs `ServeFiles` red
-   by a swap of two answers, then every new case with admin-kit's three test files.
+   by a swap of two answers, `NamesTenantClaiming` red by two builds with breaks
+   (between them each of its nine cases), then every new
+   case with admin-kit's three test files.
    When it is green, commit each of these apart, with its documents:
    - the one-node level, `persisted`: built. An upload's content is taken on one copy.
      `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone` stays red, never
@@ -61,11 +63,11 @@ In order:
      random identity, and a decided claim of one key for the name and each host.
      Written with their tests and a fuzz target, never built, used by nothing:
      `names/tenant_fields.*` (what the entries come to, and what a change writes)
-     and `names/tenant_claims.*` (where each claim stands). Written after the snapshot
-     was frozen, so in no run yet: `names/tenant_claiming.*`, which takes and gives up
-     claims over the port `ClaimKeys` (its adapter waits for G5), with a fake and seven
-     cases; its next run needs `NamesTenantClaiming` seen red by a break, as test and
-     code were written together. To write, red first: the admin API,
+     `names/tenant_claims.*` (where each claim stands) and
+     `names/tenant_claiming.*`, which takes and gives up claims over the port
+     `ClaimKeys` (its adapter waits for G5), with a fake and nine cases. A renamed
+     tenant keeps its old name until the new one is confirmed, unless another tenant
+     asks for it (4g, 3.7): the caller works out who asks, which is to write. To write, red first: the admin API,
      the operator's files (`names/tenant_intake.cpp` loses the every-member check,
      the witness and the lease) and `names/route.h`, which serves a host by its
      claim;
@@ -80,12 +82,18 @@ In order:
      Dannan's `member` event.
 3. Remove what the design replaces (the note, "What goes").
 
-Draft 4g of the cluster design waits for our answer to the coordinator ("no objection"
-or conditions). It fixes how a short spread is said over HTTP: the header
-`Tir-Spread: held=<n>, sought=<m>` and a body field `spread` with both, on a 200 or
-201 and never a 204. Our upload's answer has `write.held`, and DELETE's must follow.
+The coordinator was told "no objection" to draft 4g on 2026-12-26, for the text of the
+hash above; it had named another hash, so a later text is answered again. A short
+spread over HTTP, from its message and not yet in the draft (we asked which file
+records it): the header `Tir-Spread: held=<n>, sought=<m>` and a body field `spread`
+with both, on a 200 or 201 and never a 204. Our upload's `write.held` gives way to it,
+and DELETE's answer follows; red first. A cluster of one is not short for ever, as the
+count sought is bounded by the members that may hold the class.
 Dagda's second header revision adds `ClassedWrite::spread` and `SpreadEvidence::members`;
 the merged register's spread comes in its step 6.
+
+The two lines a second that an unfounded cluster logs: Dannan mends the empty reason
+at their end, and has asked Dagda whether the retry loop is its own. Nothing for us.
 
 Nothing of ours is a change over several keys (4.7), so nothing waits for its model.
 
