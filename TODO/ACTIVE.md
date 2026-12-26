@@ -58,11 +58,8 @@ In order:
    shape on `TenantWrites` (the note); both go in with the adapters. Then who asks again for
    claims that wait, for old names kept and for those of a tenant that has ended
    (`claims_of_the_ended`): the loader, when the claims or the cluster's reach change.
-   An old name kept is forgotten in a crash, and no other node may give it up on its own
-   view. Our answer (a claim holds the identity and the merged version of the field that
-   asked for it, so that any node may give it up by a compare on that key) has gone to
-   Dannan as a general rule for 3.7, with the coordinator's support. Build neither it nor a
-   command until the rule is in the text and the coordinator says so.
+   Any node finishes a rename (Decisions, "Claims on names given up"): it needs the
+   version of each entry from `TenantSpace`, in the fake until Dagda's merged read gives it.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
@@ -77,7 +74,8 @@ kept and tried again, and nothing is said to be made. The mend is the
 `short_of_majority` item below; the code is replaced by item 2. It stays red until then.
 
 Draft 4g is answered "no objection": its text of 6cbc000e, and on 2026-12-26 its entries
-89 to 114 (`bfea9e73`), which ask no change of ours. An end of a wait after the change was sent
+89 to 114 (`bfea9e73`), which ask no change of ours, and 115 to 119 (`cbe832b1`), with one
+condition on 115 (below, "Claims on names given up"). An end of a wait after the change was sent
 is `timed_out`, not known made; `cancelled` means nothing was sent (112). `caught_up` counts
 the node itself, so a cluster of one is caught up (99). We do not use the kit's `UserStore`:
 people sign in through Lugh, and our administrators are token hashes in a space of our own. A write
@@ -264,6 +262,23 @@ tests written with their code were not each watched failing.
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+### Claims on names given up (draft 4g, 3.7, entry 115; ours, 2026-12-26)
+
+- A claim's value is the tenant's identity and the merged version of the field that asked
+  for it. Any node gives an old claim up, by a compare on that one key with the value it
+  read, when its own copy of the field is later than the claim's version, the tenant asks
+  for that name nowhere, and the name it asks for now is decided its own, or the tenant has
+  ended, or another asks for the old name. So a crash of the node that made the change
+  leaves no name held for ever, and a node with an old copy frees nothing still wanted.
+- A tenant that takes a name back writes its claim again with the later version.
+- Our condition, sent: a claim is also given up when the field asks for no name at all, as
+  when a host is dropped with none in its place.
+- A tenant not known here is no evidence. A claim whose version no copy has, its write lost
+  with its node, is freed by an operator's act on the loopback route, which we owe.
+- A host whose field is later than its claim is shown `waiting` and served all the same
+  while the decided claim is the tenant's: two sides of a split may both have added it, and
+  a host served must not go dark for want of a majority. Sent as our reading.
 
 ### The operator's files over merged tenants (2026-12-26)
 
