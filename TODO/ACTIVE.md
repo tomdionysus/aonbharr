@@ -57,8 +57,13 @@ In order:
    then the port's mapping onto Dagda's header revision 3 (`1f0584be5`, `stands_now`). With the
    adapters: `add-tenant` and `set-tenant` write the new files, the admin API goes onto
    `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
-   Beside it, small and first: a node's setting grants nothing the cluster's data shows as removed
-   (Decisions; the note, "Administrators"). `node/break_glass.*` does not do it yet.
+   Committed beside it and never compiled either: `still_granted()` (`node/administrators_seed.*`),
+   by which a node's setting grants nothing the cluster's data shows as removed; the composition
+   root makes the break-glass of what it leaves, again at each change of the space (step 7). Both
+   go into the next claimed run after the queued one, with a break each and the claiming cases again.
+   Found while reading for the API: `EntriesWritten` does not say which nodes were not seen to hold a
+   write, which the log must name, so the port and `TenantSaved` gain them; the short spread's header
+   and field move out of `serve/uploads.cpp` to be shared.
 3. Left for Dannan's step 7: a member still arriving, with part of a space, answers 503
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
