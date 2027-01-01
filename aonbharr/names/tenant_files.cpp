@@ -361,8 +361,7 @@ struct TenantFiles::Core : std::enable_shared_from_this<Core> {
     } else {
       out += " is added";
     }
-    if (saved.sought == 0) return out + "; it was so already";
-    return out + "; " + std::to_string(saved.held) + " of " + std::to_string(saved.sought) + " members hold it";
+    return out + (saved.already ? "; it was so already, and " : "; ") + std::to_string(saved.held) + " of " + std::to_string(saved.sought) + " members hold it";
   }
 
   // The claims not had, for the operator to act on; empty when all are.

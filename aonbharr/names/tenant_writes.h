@@ -44,14 +44,15 @@ struct TenantSaved {
     busy,         // another write of the tenant, or another add of the name, is in hand; nothing written
     refused,      // no record can carry it, or, but for an end, an entry of the tenant cannot be read; nothing written
     unavailable,  // the entries could not be read, or are still arriving; nothing written
-    unknown,      // asked of the store, and not known to be written
+    unknown,      // asked of the store, and not known to be written, or, where nothing differed, how many hold it
   };
   Outcome outcome = Outcome::unknown;
   TenantIdentity identity{};          // made, duplicate
   std::optional<NamedTenant> tenant;  // as it stands: made, duplicate; none once ended
-  std::size_t held = 0;               // made: as EntriesWritten; both 0 when nothing differed
+  std::size_t held = 0;               // made: as EntriesWritten, or as EntriesHeld when nothing differed
   std::size_t sought = 0;
   std::vector<std::string> unseen;  // the members not known to hold it, for a log
+  bool already = false;             // made: nothing differed, so nothing was written
   ClaimsSettled claims;             // made
   std::string why;                  // for a log; never a value
 };

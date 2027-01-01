@@ -8,7 +8,8 @@
 // The cluster design, 3.7, and TODO/2026-12-26-cluster-conformance.md, "Tenants": a node alone makes and
 // changes tenants at once, only the fields that differ are written, and a claim that waits or is lost
 // undoes nothing. The stack's web standard, "Changes": a change guarded by what was read (If-Held) is not
-// made where this node holds something else.
+// made where this node holds something else. The stack's admin API, "Spread": a write is never said to be
+// made without saying how many members hold it, one that wrote nothing included.
 
 #include <gtest/gtest.h>
 
@@ -262,6 +263,85 @@ TEST(NamesTenantWrites, WhatCannotBeReadOrWrittenIsSaidAndTheNextIsTaken) {
   EXPECT_EQ(here.change(identity, to(acme({}))).outcome, Outcome::refused);
   EXPECT_EQ(here.end(identity).outcome, Outcome::made) << "or it would stay for ever";
   EXPECT_EQ(here.end(identity).outcome, Outcome::absent);
+}
+
+TEST(NamesTenantWrites, AnAddWhoseEndIsNotLearntIsNeverMadeWithoutSayingHowManyHoldIt) {
+  Writing here;
+  here.space.held = 1;
+  here.space.unseen = {"node-b", "node-c"};
+  here.keys.cut_off = true;
+  const auto identity = here.draw();
+  // The split falls between the check and the write: it lands here, and its end is not learnt.
+  here.space.before_write = [&here] { here.space.lands_unknown = true; };
+  EXPECT_EQ(here.add(identity, acme({"a.org"})).outcome, Outcome::unknown);
+  EXPECT_TRUE(here.keys.asked.empty()) << "no claim for a write not known to be made";
+  ASSERT_EQ(tenants_of(here.space.entries).tenants.at(identity), acme({"a.org"})) << "it stands here";
+  const auto writes = here.space.writes.size();
+
+  here.space.unheld = true;
+  EXPECT_EQ(here.add(identity, acme({"a.org"})).outcome, Outcome::unknown) << "how many hold it is not known";
+  EXPECT_TRUE(here.keys.asked.empty());
+
+  here.space.unheld = false;
+  const auto short_of = here.add(identity, acme({"a.org"}));
+  EXPECT_EQ(short_of.outcome, Outcome::made);
+  EXPECT_TRUE(short_of.already);
+  EXPECT_EQ(short_of.held, 1U);
+  EXPECT_EQ(short_of.sought, 3U);
+  EXPECT_EQ(short_of.unseen, (std::vector<std::string>{"node-b", "node-c"}));
+  EXPECT_EQ(short_of.claims.states.at("host/a.org"), ClaimState::waiting);
+
+  // The heal.
+  here.space.held = 3;
+  here.space.unseen = {};
+  here.keys.cut_off = false;
+  const auto healed = here.add(identity, acme({"a.org"}));
+  EXPECT_EQ(healed.outcome, Outcome::made);
+  EXPECT_TRUE(healed.already);
+  EXPECT_EQ(healed.held, 3U);
+  EXPECT_EQ(healed.sought, 3U);
+  EXPECT_EQ(healed.claims.states.at("host/a.org"), ClaimState::confirmed);
+  EXPECT_EQ(here.space.writes.size(), writes) << "no repeat writes";
+  EXPECT_EQ(tenants_of(here.space.entries).tenants.size(), 1U);
+}
+
+TEST(NamesTenantWrites, AChangeThatAltersNothingSaysHowManyHoldIt) {
+  Writing here;
+  const auto identity = here.add(acme({"a.org"})).identity;
+  const auto writes = here.space.writes.size();
+  const auto asked = here.keys.asked.size();
+  here.space.held = 1;
+  here.space.unseen = {"node-c", "node-d"};
+  here.space.unheld = true;
+  EXPECT_EQ(here.change(identity, to(acme({"a.org"}))).outcome, Outcome::unknown);
+  EXPECT_EQ(here.keys.asked.size(), asked) << "no claim for a write not known to be held";
+
+  here.space.unheld = false;
+  const auto same = here.change(identity, to(acme({"a.org"})));
+  EXPECT_EQ(same.outcome, Outcome::made);
+  EXPECT_TRUE(same.already);
+  EXPECT_EQ(same.held, 1U);
+  EXPECT_EQ(same.sought, 3U);
+  EXPECT_EQ(same.unseen, (std::vector<std::string>{"node-c", "node-d"}));
+  EXPECT_EQ(here.space.writes.size(), writes);
+  ASSERT_FALSE(here.space.holders_asked.empty());
+  for (const auto& key : here.space.holders_asked.back()) EXPECT_EQ(key.rfind(identity_text(identity) + "/", 0), 0U) << key;
+}
+
+TEST(NamesTenantWrites, ARepeatLeavesAnotherNodesLaterChangeAlone) {
+  Writing here;
+  const auto identity = here.draw();
+  ASSERT_EQ(here.add(identity, acme({"a.org"})).outcome, Outcome::made);
+  // Another node's later change arrives by the merge.
+  for (const auto& [key, value] : change_tenant(identity, here.space.entries, acme({"b.org"}))) here.space.entries.insert_or_assign(key, value);
+  const auto arrived = here.space.entries;
+  const auto writes = here.space.writes.size();
+  const auto again = here.add(identity, acme({"a.org"}));
+  EXPECT_EQ(again.outcome, Outcome::made);
+  EXPECT_EQ(again.tenant, acme({"b.org"}));
+  EXPECT_EQ(again.held, 3U);
+  EXPECT_EQ(here.space.writes.size(), writes) << "nothing stamped again";
+  EXPECT_EQ(here.space.entries, arrived);
 }
 
 }  // namespace
