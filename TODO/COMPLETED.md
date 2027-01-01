@@ -2,6 +2,17 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2026-12-31 to 2027-01-01: an audit of the stood-down session, and code-query tool answers
+
+Still stood down; no build, branch or push. An audit of the last session's work (its transcript and
+every branch on both remotes) found nothing broken: no forced push or deleted ref, no attribution,
+no private name in a pushed file, the live nodes only read, nothing written in a sibling tree. No
+test was deleted: four were renamed (`86f082e`, `0c938cf`, `2fd8ce3`), two of them turned to a
+ruling, and no branch's count fell. Two subjects run past 72 characters (`a7fb6ab`, `0a07d75`).
+Answers on code-query tool's plugins went to the coordinator and to code-query tool, and rc.1 of 0.2.0 was tested on
+our trees: three faults sent (a rename not followed by a definition's history, a test's full name
+and a heading with a space not found).
+
 ## 2026-12-26: the claims, their keeper and the seed, seen red in part
 
 On `feature/cluster-model` (`a3abe69`), buildc, one core, each broken build run once over its

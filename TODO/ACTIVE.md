@@ -19,8 +19,8 @@ question is begun until the coordinator says that work starts again. Then, in th
 2. The dashboard's two owed reds (`build/scratch/run_dash_owed.sh`, minutes).
 3. `If-Held` on Lir's prefix, once Lir says it is ready (`build/scratch/run_if_held.sh`).
 4. The admin route that makes and withdraws administrators: only read for so far, nothing written.
-5. The forge takes no push until the coordinator says it is mended; then one, with
-   `FORGE=forge` before `scan_push.sh`. GitHub has every branch.
+5. Both remotes hold every branch alike (checked by ls-remote at the coordinator's CLEAR,
+   2026-12-26); `FORGE=forge` before `scan_push.sh` pushes to the forge too. No tags.
 
 What was in hand before the order, which still describes the work:
 
