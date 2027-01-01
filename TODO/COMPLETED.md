@@ -4,6 +4,8 @@ The record, newest first. `ACTIVE.md` is the plan.
 
 ## 2027-01-01: handoff, the administrators' route
 
+- The dashboard pinned to library 0.1.8 (`feature/if-held`, `0775d02`): gate once, tsc, 47 of 47,
+  both builds. Its two owed breaks each failed once alone, as the plan records.
 - Route written on feature/cluster-model (`7108d09`), warnings cleared (`7537712`). 410 and 501 are
   not in the contract's table, so the design was amended (`0f2e85e`), the expectations changed
   (`207858f`, red on the kit's refusal of the old statuses), the code followed (`68d7c18`): named 34 of

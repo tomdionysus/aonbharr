@@ -12,13 +12,14 @@ Resumed 2027-01-01 (Tom, directly: the stand-down is lifted). The coordinator ch
 order (2027-01-01); those rulings are under Decisions. The history rewrite and the run on it
 are done (`COMPLETED.md`). In this order:
 
-1. The dashboard's two owed reds, each break alone with its case once (`feature/if-held` at
-   `0a73f5d`, 2027-01-01). "Ends a tenant for good" failed under its break (an identity drawn
-   twice), as it should. "Says a change is saved, and how many nodes hold it" stayed green with no
-   `Tir-Spread` header: the library reads the body's `spread` first and the header only when the
-   body has none, so the break took away the fallback, not what the case names. The test is right
-   and the break was wrong; whether to run one break of the right thing (no spread in the answer at
-   all) is with the coordinator. Then the dashboard's gate once, and the pin to 0.1.8.
+1. The intake scene on `TenantWrites`, seen red first (the plan's item 4 below): a split between
+   the check and the write; the caller is told "not known", never "made"; nothing says it is made;
+   after the heal it is settled once and every member holds the same record. Found by reading
+   `names/tenant_writes.cpp`, before writing it: an add answered `unknown` and asked again with the
+   same identity finds the tenant here, writes nothing (nothing differs) and answers `made` with held 0
+   of 0, which the API gives as a change that reached its spread. `FakeTenantSpace` has no write that
+   lands here and is not known elsewhere (`lose_writes` lands nothing): the case needs that knob
+   first. Then the case, red, then the code, then the intake's disabled case goes.
 2. The administrators' admin route is done on `feature/cluster-model` and accepted by the
    coordinator (2027-01-01): the statuses as ruled (`68d7c18`), the routes described in
    `admin/openapi.json` (`9f8fc73`, the suite once 591 of 591, two disabled as before), and the key
@@ -26,6 +27,12 @@ are done (`COMPLETED.md`). In this order:
    the coordinator ruled). It stays off the real space until Dagda's G1. Two cases wait for Lugh's
    verifier release (an issuer withdrawn is refused at the next request; a call checked against
    either of two roots of one URL). Merged to `develop` as `af58dd8` (Tom, 2027-01-01).
+   The dashboard (`feature/if-held`, 2027-01-01) is pinned to Tir Admin UI Library 0.1.8 (`0775d02`),
+   its gate once on it: tsc, 47 of 47, both builds. Its two owed breaks each failed once alone: "ends a
+   tenant for good" (an identity drawn twice; run on the library's 26 December head, 0.1.7 by its
+   number) and "says a change is saved, and how many nodes hold it" (no spread in body or header, on
+   0.1.8: past "Saved", red at `/1 of (the )?3/`). A header-only break had left it green, rightly:
+   the library reads the body first. The branch is not merged: its C++ waits for `Call::if_held`.
 3. blackraven.co.nz: the one-page plan (`build/live/blackraven-plan.md`, private) is accepted by the
    coordinator as the draft, with its five changes made. Nothing live before the tags of Dannan 0.16.0
    and Dagda 0.9.0, our gate on them, and Tom's yes to each step; the site stays on CloudFront
