@@ -18,11 +18,10 @@ are done (`COMPLETED.md`). In this order:
 2. The administrators' admin route: the design, amended by the coordinator's answers, is
    `TODO/2027-01-01-administrators-route.md` on `feature/cluster-model`. Reds seen (16 of 16
    failed on the stub, `635d122`, `8766bca`); the code is `7108d09`, warnings cleared `7537712`. Named run
-   on it: 29 of 34 pass. The 5 that fail are one question, put to Tom through the coordinator: Dannan's
-   kit takes a service's own code only with a status of the contract's table, which has neither 410
-   (withdrawn) nor 501 (If-Held). Recommended: 404 `aonbharr.withdrawn` and 400 `aonbharr.if_held`,
-   inside the table; the other way is adding both to the contract and Dannan. On the answer: change the
-   design and the five cases to match, then named green and the suite once. The route stays off the
+   on it: 29 of 34 pass; the 5 that failed used 410 and 501, which the contract's table lacks. Ruled by
+   the coordinator: withdrawn is 404 `aonbharr.withdrawn` to GET and 409 to PUT, If-Held is 400
+   `aonbharr.if_held` on both APIs. Design amended (`0f2e85e`), expectations (`207858f`), code next,
+   then named green and the suite once; then tell the coordinator. The route stays off the
    real space until Dagda's G1. Two cases wait for Lugh's verifier release (an issuer withdrawn is
    refused at the next request; a call checked against either of two roots of one URL); the case for
    `openapi.json` is still to write.
@@ -330,6 +329,15 @@ tests written with their code were not each watched failing.
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+### The administrators' route's statuses (the coordinator, 2027-01-01)
+
+- A service's own code takes only a status of the contract's table (Tir Admin's `docs/admin-api.md`),
+  and Dannan's kit enforces it; the table has no 410 or 501, and the contract is not changed. A
+  withdrawn token or issuer is 404 `aonbharr.withdrawn` to GET and 409 to PUT (a PUT can make a
+  record, so its refusal comes from the record's state); If-Held is 400 `aonbharr.if_held`, here and on
+  the tenants' API, until `Call::if_held`; a second DELETE stays 200; an issuer never made is plain
+  404 `not_found`.
 
 ### Testing, pushing and naming (Tom, relayed 2027-01-01)
 
