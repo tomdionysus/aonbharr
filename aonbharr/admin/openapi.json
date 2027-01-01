@@ -880,7 +880,7 @@
         "name": "key",
         "in": "path",
         "required": true,
-        "description": "The token's SHA-256, 64 hex digits",
+        "description": "The token's SHA3-256, 64 lower-case hex digits",
         "schema": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
@@ -1433,7 +1433,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "The token's SHA-256; the token itself is never held"
+            "description": "The token's SHA3-256, in lower-case hex; the token itself is never held"
           },
           "subject": {
             "type": "string"
