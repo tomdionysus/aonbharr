@@ -55,14 +55,19 @@ In order:
    and not 404 for a path it does not find, by `SetState::caught_up`; the standing is
    fed by `Cluster::states`; the administrators' seed takes Dannan's `member` event. A
    member that is cut off serves what it holds already, with no change of ours.
-4. Remove what the design replaces (the note, "What goes").
+4. Remove what the design replaces (the note, "What goes"). Not before both of these:
+   - the same scene as a case on `TenantWrites`, seen red first: a split between the check
+     and the write; the caller is told "not known" (short of its majority), never "added"
+     and never "failed"; nothing says it is made; after the heal it is settled once and
+     every member holds the same record;
+   - only then does the intake's disabled case go, with the file it tests (its line 970,
+     the old way of finding out, goes with it).
 
-One case is red on the trial's prefix and green on the second pair:
-`NamesTenantIntakeOfThree.AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`. The commit
-is answered short of its majority, standing on this node, and the intake words every
-unfinished commit as a write that failed, where the case wants "not known". The file is
-kept and tried again, and nothing is said to be made. The mend is the
-`short_of_majority` item below; the code is replaced by item 2. It stays red until then.
+One case is disabled with its cause (the coordinator, 2027-01-01), beside G2's:
+`NamesTenantIntakeOfThree.DISABLED_AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite`. The
+commit is answered short of its majority, standing on this node, and the intake words every
+unfinished commit as a write that failed, where the case rightly wants "not known" (its
+line 969 is not to be changed). The intake is replaced by item 2, not mended.
 
 The coordinator was told "no objection" to draft 4g on 2026-12-26, for the text of the
 hash above; it had named another hash, so a later text is answered again. A write
