@@ -12,20 +12,16 @@ Resumed 2027-01-01 (Tom, directly: the stand-down is lifted). The coordinator ch
 order (2027-01-01); those rulings are under Decisions. The history rewrite and the run on it
 are done (`COMPLETED.md`). In this order:
 
-1. The intake scene on `TenantWrites`, seen red first (the plan's item 4 below): a split between
-   the check and the write; the caller is told "not known", never "made"; nothing says it is made;
-   after the heal it is settled once and every member holds the same record. Found by reading
-   `names/tenant_writes.cpp`, before writing it: an add answered `unknown` and asked again with the
-   same identity finds the tenant here, writes nothing (nothing differs) and answers `made` with held 0
-   of 0, which the API gives as a change that reached its spread. `FakeTenantSpace` has no write that
-   lands here and is not known elsewhere (`lose_writes` lands nothing): the case needs that knob
-   first. Then the case, red, then the code, then the intake's disabled case goes. Proved by reading:
-   `Spread::is_short()` is `held < sought`, so 0 of 0 is answered as whole. Writing the same values
-   again is not safe (the later write of a field stands, so it can undo a change made meanwhile on
-   another node) and contradicts `AnAddMadeAgainIsTheSameTenantAndOneEndedStaysEnded`. Put to the
-   coordinator (2027-01-01) with A recommended: ask the store how far the entries read have spread
-   (perhaps a Dagda ask), `unknown` meanwhile when nothing differs and no spread was learnt. Held
-   until it rules.
+1. The intake scene on `TenantWrites` (`feature/cluster-model`): never made without saying how many
+   hold it. Found by reading: a write that finds nothing to change (an add asked again after an
+   `unknown`, a change already so) answered `made` with held 0 of 0, which `Spread::is_short()` gives
+   as whole. The coordinator ruled (2027-01-01, option A, no stopgap): `TenantSpace::holders()` asks
+   how many members hold the tenant's entries as this node does, or later, without writing or
+   stamping; answered, `made` with those counts and `already`; not answered, `unknown` and no claim
+   asked. The operator's line says "so already" with the count. Red at `8498282` (the port, the
+   fake's `lands_unknown` and `unheld`, three `NamesTenantWrites` and two `NamesTenantFiles` cases),
+   the code next, then the intake's disabled case goes. Dagda has the real question (G2, without a
+   new stamp), which blocks the adapter only, and answers after its 0.9.0 suite.
 2. The administrators' admin route is done on `feature/cluster-model` and accepted by the
    coordinator (2027-01-01): the statuses as ruled (`68d7c18`), the routes described in
    `admin/openapi.json` (`9f8fc73`, the suite once 591 of 591, two disabled as before), and the key
@@ -114,11 +110,6 @@ In order:
      `ServeTenantApi.TheDocumentDescribesEveryAnswer` with its fixture
      (`test/fixtures/described.h`), not compiled, whose red is owed. `ServeAdminApi` checks the
      document against the present routes, so it is red there until the swap;
-   - two of the dashboard's new cases are owed a hand-written break each (item 2 above): "ends a tenant
-     for good" (an identity drawn twice) and "says a change is saved, and how many nodes hold it"
-     (no `Tir-Spread` header);
-   - `If-Held` and the spread's words are in Tir Admin UI Library 0.1.8, now tagged; the
-     dashboard's pin moves from 0.1.7 to it;
    - the port's mapping onto Dagda's header revision 3 (`1f0584be5`, `stands_now`).
    With the adapters: `add-tenant` and `set-tenant` write the new files, the admin API goes onto
    `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
@@ -345,6 +336,15 @@ tests written with their code were not each watched failing.
 | Aonbharr | A capability gap: a tenant's own page for a 404, as nginx's `error_page` gives; today a missing path is the plain 404 (the coordinator, 2027-01-01: listed, not in this release) | A release after this one; its design note first, with nginx's `error_page` as the reference. |
 
 ## Decisions
+
+### A write is never made without saying how many hold it (the coordinator, 2027-01-01)
+
+A tenant write that finds nothing to change writes nothing and asks the store how many members hold
+the tenant's entries, as this node holds them or later: `made` with that count, or `unknown` with no
+claim asked when it is not answered. Writing the same values again is refused: the later write of a
+field stands, so it could undo another member's change. A stopgap `unknown` whenever nothing differs
+is refused too: it would make every PUT that changes nothing a 503 for ever. "Already so" is a fact
+of its own, never a zero.
 
 ### Green feature work merges (Tom, directly, 2027-01-01)
 
