@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include <boost/json/serialize.hpp>
 #include <memory>
 #include <optional>
 #include <string>
@@ -47,7 +48,7 @@ std::string token_body(const std::string& subject, const std::string& scopes = R
 }
 std::string issuer_body(const std::string& url, const std::string& root = root_pem) {
   json::object body{{"url", url}, {"root", root}};
-  return json::serialize(body);
+  return boost::json::serialize(body);
 }
 std::string token_at(const std::string& key) { return administrators_route + "/" + key; }
 std::string issuer_at(const std::string& id) { return issuers_route + "/" + id; }
