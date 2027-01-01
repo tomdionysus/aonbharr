@@ -19,10 +19,12 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "aonbharr/node/administrators.h"
+#include "aonbharr/serve/admin_api.h"
 #include "aonbharr/serve/administrators_api.h"
 #include "aonbharr/test/fixtures/admin_kit.h"
 #include "aonbharr/test/fixtures/fake_administrators_space.h"
@@ -66,6 +68,7 @@ class OfAdministrators : public HttpServing {
     dannan::admin::ApiOptions common;
     common.service = "aonbharr";
     common.version = aonbharr::version;
+    common.schemas = admin_schemas();
     kit =
         std::make_unique<dannan::admin::Api>(common, verifier, cluster.time, wall, cluster.world.io.get_executor(), dannan::status::ScopedLogger(log, "admin"));
     api->add_routes(*kit);
@@ -403,6 +406,90 @@ TEST(ServeAdministratorsApi, TheListsArePagedInTheOrderOfTheirKeys) {
   EXPECT_EQ(here.listed(administrators_route + "?limit=1&cursor=" + text_at(page, "next")), std::vector<std::string>{second_key});
   EXPECT_EQ(here.listed(administrators_route + "?filter[subject]=ci"), (std::vector<std::string>{first_key, second_key}));
   expect_error(here.read(administrators_route + "?sort=scopes"), 400, "invalid");
+}
+
+// The design's "the document describes every answer": admin/openapi.json names each route at its scope
+// with the answers it succeeds with (every refusal is the contract's Error), the kit serves what it says,
+// and what is asked and answered is in the shapes it promises, a short spread and a copy not whole
+// included.
+TEST(ServeAdministratorsApi, TheDocumentDescribesEveryRouteAndWhatItAnswers) {
+  OfAdministrators here;
+  const auto document = admin_document();
+  const auto served = object_of(here.read("/api/v1/openapi.json"));
+  const std::vector<std::tuple<std::string, std::string, std::vector<std::string>>> routes{{"/administrators", "get", {"200"}},
+                                                                                           {"/administrators/{key}", "get", {"200"}},
+                                                                                           {"/administrators/{key}", "put", {"200", "201"}},
+                                                                                           {"/administrators/{key}", "delete", {"200"}},
+                                                                                           {"/issuers", "get", {"200"}},
+                                                                                           {"/issuers", "post", {"200", "201"}},
+                                                                                           {"/issuers/{id}", "get", {"200"}},
+                                                                                           {"/issuers/{id}", "put", {"200"}},
+                                                                                           {"/issuers/{id}", "delete", {"200"}}};
+  const auto& paths = document.at("paths").as_object();
+  for (const auto& [path, method, statuses] : routes) {
+    ASSERT_TRUE(paths.contains(path)) << path;
+    ASSERT_TRUE(paths.at(path).as_object().contains(method)) << path << " " << method;
+    const auto& operation = paths.at(path).at(method).as_object();
+    EXPECT_EQ(text_at(operation, "x-scope"), admin_scope) << path << " " << method;
+    std::vector<std::string> answers;
+    for (const auto& [status, unused] : operation.at("responses").as_object())
+      if (status != "default") answers.push_back(status);
+    EXPECT_EQ(answers, statuses) << path << " " << method;
+    const auto& there = served.at("paths").at("/api/v1" + path).at(method).as_object();
+    for (const auto& status : statuses) {
+      EXPECT_EQ(there.at("responses").at(status), operation.at("responses").at(status)) << path << " " << method << " " << status;
+      if (method != "get") {
+        EXPECT_TRUE(operation.at("responses").at(status).at("headers").as_object().contains("Tir-Spread")) << path << " " << method;
+      }
+    }
+    if (method == "put" || method == "post") {
+      EXPECT_TRUE(operation.contains("requestBody")) << path << " " << method;
+    }
+  }
+  EXPECT_TRUE(paths.at("/issuers").at("post").at("responses").at("201").at("headers").as_object().contains("Location"));
+
+  const auto& schemas = document.at("components").at("schemas").as_object();
+  const auto shape = [&](const json::value& schema) -> const json::object& {
+    const auto& given = schema.as_object();
+    if (const auto* reference = given.if_contains("$ref")) {
+      const std::string whole(reference->as_string());
+      return schemas.at(whole.substr(whole.rfind('/') + 1)).as_object();
+    }
+    return given;
+  };
+  const auto answer_of = [&](const std::string& path, const std::string& method, const std::string& status) -> const json::object& {
+    return shape(paths.at(path).at(method).at("responses").at(status).at("content").at("application/json").at("schema"));
+  };
+  const auto fits = [&](const json::object& value, const json::object& promised, const std::string& what) {
+    for (const auto& [name, unused] : value) EXPECT_TRUE(promised.at("properties").as_object().contains(name)) << what << " does not document " << name;
+    for (const auto& name : promised.at("required").as_array()) EXPECT_TRUE(value.contains(name.as_string())) << what << " promises " << name;
+  };
+  const auto asked = [&](const std::string& path, const std::string& method, const std::string& body, const std::string& what) {
+    fits(json::parse(body).value().as_object(), shape(paths.at(path).at(method).at("requestBody").at("content").at("application/json").at("schema")), what);
+  };
+
+  asked("/administrators/{key}", "put", token_body("ci"), "a token asked for");
+  asked("/issuers", "post", issuer_body("https://id.example"), "an issuer asked for");
+  asked("/issuers/{id}", "put", issuer_body("https://id.example"), "an issuer changed");
+  here.make(first_key);
+  fits(object_of(here.read(token_at(first_key))), answer_of("/administrators/{key}", "get", "200"), "a token");
+  const auto page = object_of(here.read(administrators_route));
+  fits(page, answer_of("/administrators", "get", "200"), "the tokens' page");
+  fits(page.at("items").at(0).as_object(), schemas.at("AdministratorToken").as_object(), "a token listed");
+  const auto id = here.trust("https://id.example");
+  fits(object_of(here.read(issuer_at(id))), answer_of("/issuers/{id}", "get", "200"), "an issuer");
+  const auto issuers = object_of(here.read(issuers_route));
+  fits(issuers, answer_of("/issuers", "get", "200"), "the issuers' page");
+  fits(issuers.at("items").at(0).as_object(), schemas.at("Issuer").as_object(), "an issuer listed");
+
+  // A write short of its spread, on a copy that is not whole, that may take the last administrator away.
+  here.space.held = 2;
+  here.lacking = "still catching up";
+  fits(object_of(here.send("PUT", token_at(second_key), token_body("ci"))), answer_of("/administrators/{key}", "put", "200"), "a token made short");
+  fits(object_of(here.send("PUT", issuer_at(id), issuer_body("https://other.example"))), answer_of("/issuers/{id}", "put", "200"), "an issuer changed short");
+  fits(object_of(here.send("POST", issuers_route, issuer_body("https://third.example"))), answer_of("/issuers", "post", "200"), "an issuer made short");
+  fits(object_of(here.send("DELETE", token_at(first_key))), answer_of("/administrators/{key}", "delete", "200"), "a token withdrawn");
+  fits(object_of(here.send("DELETE", issuer_at(id))), answer_of("/issuers/{id}", "delete", "200"), "an issuer withdrawn");
 }
 
 }  // namespace
