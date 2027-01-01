@@ -97,8 +97,10 @@ class OfTenants : public HttpServing {
     const auto got = read(tenants_route + query);
     EXPECT_EQ(got.result_int(), 200u) << got.body();
     std::vector<std::string> out;
-    if (got.result_int() == 200u)
-      for (const auto& item : object_of(got).at("items").as_array()) out.push_back(text_at(item.as_object(), "id"));
+    if (got.result_int() != 200u) return out;
+    // Held here: a range-for keeps only its range alive, not the object it was taken from (before C++23).
+    const auto listed = object_of(got);
+    for (const auto& item : listed.at("items").as_array()) out.push_back(text_at(item.as_object(), "id"));
     return out;
   }
   std::optional<NamedTenant> standing(const TenantIdentity& identity) {
