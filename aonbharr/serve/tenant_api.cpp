@@ -202,7 +202,7 @@ struct TenantApi::Core : std::enable_shared_from_this<Core> {
   // False when the call has been answered: If-Held is refused until Dannan can keep it. `*` asks only that there is such a tenant, as every change does.
   static bool unguarded_by_if_match(Call& call) {
     if (const auto& head = call.exchange()->head(); head.find("If-Held") != head.end()) {
-      call.refuse(Code::own("aonbharr.if_held", Status::not_implemented), "If-Held is not kept yet, and a write is not made without what it asks");
+      call.refuse(Code::own("aonbharr.if_held", Status::bad_request), "this version does not take If-Held yet; nothing was written");
       return false;
     }
     std::vector<std::string_view> lines;

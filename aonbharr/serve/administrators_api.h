@@ -23,7 +23,8 @@
 //
 // `{key}` is a token's SHA3-256 in lower-case hexadecimal: the route takes the hash, never the token. An
 // issuer's `{id}` is drawn here. A withdrawal is final: its marker is never removed, beats any change of the
-// record made anywhere before or after, and a record withdrawn answers 410 from then on. There is no guard
+// record made anywhere before or after; a record withdrawn answers 404 `aonbharr.withdrawn` to a GET and 409
+// to a PUT from then on (the contract's error table has no 410). There is no guard
 // on the last administrator; a withdrawal, and a change that takes `aonbharr:admin` away, say what this
 // node's view still holds (`remaining`). A record that cannot be read grants nothing, is listed by its key as
 // `unreadable`, and can be withdrawn.
@@ -31,7 +32,7 @@
 // A write is judged by what this node holds and never refused because other nodes are out of reach; one
 // short of its spread has succeeded and says so (serve/spread.h). While this node's copy is not whole, a
 // read is answered 503 with the reason, never a short list, and a write goes through and says
-// `"whole": false`. If-Match is refused on a merged record, and If-Held until it can be kept (Dannan 0.16.0).
+// `"whole": false`. If-Match is refused on a merged record (412), and If-Held until it can be kept (400, until Dannan 0.16.0).
 //
 // It is control work (law 1): each request is one read and at most one write of the space, each with a
 // deadline, and nothing is queued (law 4).

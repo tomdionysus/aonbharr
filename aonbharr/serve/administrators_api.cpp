@@ -217,7 +217,7 @@ struct AdministratorsApi::Core : std::enable_shared_from_this<Core> {
   static bool unguarded(Call& call) {
     const auto& head = call.exchange()->head();
     if (head.find("If-Held") != head.end()) {
-      call.refuse(Code::own("aonbharr.if_held", Status::not_implemented), "If-Held is not kept yet, and a write is not made without what it asks");
+      call.refuse(Code::own("aonbharr.if_held", Status::bad_request), "this version does not take If-Held yet; nothing was written");
       return false;
     }
     if (head.find(Field::if_match) != head.end()) {
@@ -228,7 +228,14 @@ struct AdministratorsApi::Core : std::enable_shared_from_this<Core> {
     return true;
   }
 
-  static void gone(Call& call) { call.refuse(Code::own("aonbharr.withdrawn", Status::gone), "withdrawn for good"); }
+  // The contract's table has no 410: the code tells a withdrawal from a record never made (404 not_found),
+  // and a PUT, which could make a record, is refused by the record's own state, 409.
+  static void withdrawn(Call& call) {
+    call.refuse(Code::own("aonbharr.withdrawn", Status::not_found), "withdrawn: that is final, and the key or id is never used again");
+  }
+  static void withdrawn_not_written(Call& call) {
+    call.refuse(Code::own("aonbharr.withdrawn", Status::conflict), "withdrawn: that is final, the key or id is never used again, and nothing was written");
+  }
 
   // The token's digest the path names, or none when the call has been answered.
   static std::optional<Bytes> token_named(Call& call) {
@@ -311,7 +318,7 @@ struct AdministratorsApi::Core : std::enable_shared_from_this<Core> {
         case Held::absent:
           return (void)call->refuse(Code::not_found(), "no such token");
         case Held::withdrawn:
-          return gone(*call);
+          return withdrawn(*call);
         case Held::unreadable:
           return (void)call->respond(Status::ok, json::object{{"key", id}, {"unreadable", true}});
         case Held::readable:
@@ -339,7 +346,7 @@ struct AdministratorsApi::Core : std::enable_shared_from_this<Core> {
         std::optional<dannan::admin::Token> was;
         switch (held_at(seen.entries, key, [&](const Bytes& bytes) { was = node::decode_token(wanted.digest, bytes); })) {
           case Held::withdrawn:
-            return gone(*call);
+            return withdrawn_not_written(*call);
           case Held::unreadable:
             return (void)call->refuse(Code::invalid(), "the token's record cannot be read here: it can only be withdrawn");
           case Held::absent:
@@ -409,7 +416,7 @@ struct AdministratorsApi::Core : std::enable_shared_from_this<Core> {
         case Held::absent:
           return (void)call->refuse(Code::not_found(), "no such issuer");
         case Held::withdrawn:
-          return gone(*call);
+          return withdrawn(*call);
         case Held::unreadable:
           return (void)call->respond(Status::ok, json::object{{"id", id}, {"unreadable", true}});
         case Held::readable: {
@@ -467,7 +474,7 @@ struct AdministratorsApi::Core : std::enable_shared_from_this<Core> {
           case Held::absent:
             return (void)call->refuse(Code::not_found(), "no such issuer");
           case Held::withdrawn:
-            return gone(*call);
+            return withdrawn_not_written(*call);
           case Held::unreadable:
             return (void)call->refuse(Code::invalid(), "the issuer's record cannot be read here: it can only be withdrawn");
           case Held::readable:
