@@ -16,14 +16,21 @@ order before we started (2027-01-01); those rulings are under Decisions. In this
    reds are mended at their cause. `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone`
    becomes `DISABLED_`, with its cause (Dagda G2) beside it, before anything merges. The suite's
    total, the commit and the log path go to the coordinator. next7's `release` and `seed` and
-   next8's `api` build are not run: they are scripted breaks.
+   next8's `api` build are not run: they are scripted breaks. In hand: `build/scratch/run8.sh
+   build|named|suite` and `run8.tar` (`e7f5200`) are on every build machine under
+   `/home/me/aonbharr/trial/`, and a `claim-board wait --any` for one core is queued. Each step is
+   its own claim, run by `claimed.sh`. The `DISABLED_` commit is `30b4ef3`, pushed.
 2. The dashboard's two owed reds: one hand-written break for each, run once by name, then the
    dashboard's gate once. A case that stays green under its break has its test mended; no more
    breaks.
-3. The administrators' admin route: design first, sent to the coordinator before any code.
-4. blackraven.co.nz: what it is today, and what hosting it on Aonbharr needs, went to the
-   coordinator. Nothing live changes (DNS, certificate, mail, install) until Tom answers the
-   steps, put to him in one round.
+3. The administrators' admin route: the design is `TODO/2027-01-01-administrators-route.md` on
+   `feature/cluster-model` (`a8ad360`), sent to the coordinator with three questions for Tom (who
+   may read the list, the last administrator, tokens made in the page). No code before the answer.
+4. blackraven.co.nz: its facts went to the coordinator. It is served as the console will be, behind
+   each node's HAProxy (Decisions). The one-page plan is drafted (`build/live/blackraven-plan.md`,
+   private) and goes to the coordinator after item 1's suite. Nothing live before the tags of
+   Dannan 0.16.0 and Dagda 0.9.0, our gate on them, and Tom's yes to each step; the site stays
+   on CloudFront meanwhile.
 5. If-Held, last and not waited on: on Dannan 0.16.0 once out, or on Lir's prefix if Lir opens
    first. Run once as written, with no break. Tir Admin UI Library 0.1.8 is tagged.
 
@@ -335,6 +342,17 @@ tests written with their code were not each watched failing.
 - The forge is decommissioned fully (2026-12-27): push to GitHub only.
 - No repository but the code-query tool's own names that tool; no machine names or private
   addresses in tracked files (build machines, where needed, are builda to buildf).
+- blackraven.co.nz (the coordinator, 2027-01-01): none of our three gaps is built for it (a
+  browser's ECDSA certificate, port 80, ACME). HAProxy ends TLS with ECDSA on each node, certbot
+  issues by DNS-01 with no key copied and RSA refused, port 80 redirects, and Aonbharr serves on
+  loopback, on Tir Admin's install plan, steps 4 to 6. Why: two sites, one way of installing.
+  Dannan's develop has the two-certificate listener (`CertificatePaths::classical_chain`); a
+  member that ever faces browsers directly needs only our wiring. A page of the site's own for a
+  404 (nginx's `error_page`) is a capability gap of ours, listed, not built.
+- Machine names in tracked files: the coordinator's set mapping (build machines to builda to buildf,
+  live nodes to forge1 to forge4, the home folder to `/Users/me`, private addresses to documentation
+  ranges) is kept in `build/live/names.md`, private. HELD: no scrub commits until Tom answers the coordinator on
+  rewriting history (his order of 2026-12-27, "Scrub and rewrite history"). Write no new names.
 - A request to host a site changes nothing live by itself: DNS, certificates, mail records and
   installs wait for Tom's answer to each step, put to him through the coordinator.
 

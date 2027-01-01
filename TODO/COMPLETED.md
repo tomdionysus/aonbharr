@@ -2,6 +2,19 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2027-01-01: resumed in the coordinator's order
+
+- The stand-down is lifted (Tom, directly). The coordinator's changes are in the plan: no
+  mutation runs, GitHub only, the whole suite after the named cases.
+- `e7f5200` is being built as written, on one claimed core, with `build/scratch/run8.sh`.
+- `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone` is `DISABLED_`, unchanged,
+  with its cause, Dagda G2 (`30b4ef3`).
+- The administrators' admin route is designed, with no code (`a8ad360`,
+  `TODO/2027-01-01-administrators-route.md`); three questions went to the coordinator.
+- blackraven.co.nz was read publicly: three static pages on S3 and CloudFront, DNS at Route 53,
+  Google Workspace mail with DMARC, and no SPF or DKIM. The facts went to the coordinator. It is
+  to be served behind HAProxy as the console is, and nothing live changes before Tom's yes.
+
 ## 2026-12-31 to 2027-01-01: an audit of the stood-down session, and the code-query answers
 
 Still stood down; no build, branch or push. An audit of the last session's work (its transcript and
