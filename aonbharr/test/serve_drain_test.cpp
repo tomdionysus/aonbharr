@@ -20,6 +20,7 @@
 #include "aonbharr/serve/drain.h"
 #include "aonbharr/test/fixtures/uploading.h"
 #include "dannan/status/readiness.h"
+#include "dannan/test/fixtures/stepped_time.h"
 
 namespace {
 
@@ -30,7 +31,7 @@ using std::chrono::milliseconds;
 // The files server of `Uploading`, and an operations server beside it as the root has one.
 class Draining : public Uploading {
  public:
-  Draining() : operations_listener(cluster.world.io, operations_config(), &cluster.time) {
+  Draining() : readiness(&wall), operations_listener(cluster.world.io, operations_config(), &cluster.time) {
     dannan::http::ServerOptions bounds;
     bounds.time = &cluster.time;
     operations = std::make_shared<dannan::http::Server>(cluster.world.io.get_executor(), bounds, dannan::http::Router{}, &readiness,
@@ -41,7 +42,7 @@ class Draining : public Uploading {
     shut();  // first, as the files server's end is what stops the operations server in a drain
     if (!operations) return;
     auto stopped = std::make_shared<bool>(false);
-    operations->stop([stopped] { *stopped = true; });
+    on_io([this, stopped] { operations->stop([stopped] { *stopped = true; }); });
     EXPECT_TRUE(cluster.until([&] { return *stopped; }));
   }
   static dannan::listen::ListenerConfig operations_config() {
@@ -51,7 +52,7 @@ class Draining : public Uploading {
   }
   void drain() {
     readiness.drain(true);
-    aonbharr::serve::drain(*server, *uploads, operations, [this] { ++drained; });
+    on_io([this] { aonbharr::serve::drain(*server, *uploads, operations, [this] { ++drained; }); });
   }
   Answer health() {
     auto made = operations_listener.inject(cluster.world.io.get_executor());
@@ -61,6 +62,7 @@ class Draining : public Uploading {
     return exchange(client, "GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").value_or(Answer{});
   }
 
+  dannan::test::SteppedWall wall;
   dannan::status::Readiness readiness;
   dannan::listen::StreamListener operations_listener;
   std::shared_ptr<dannan::http::Server> operations;
@@ -140,8 +142,10 @@ TEST(ServeDrain, ADrainLeftBehindDoesNotHoldTheOperationsServer) {
   ASSERT_FALSE(download.ended->has_value());
 
   const std::weak_ptr<dannan::http::Server> left = serving.operations;
-  serving.operations->stop();
-  serving.operations_listener.stop();
+  serving.on_io([&] {
+    serving.operations->stop();
+    serving.operations_listener.stop();
+  });
   serving.operations.reset();
   EXPECT_TRUE(left.expired()) << "the drain holds it";
 

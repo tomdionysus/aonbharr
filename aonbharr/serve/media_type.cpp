@@ -7,15 +7,12 @@
 
 #include "aonbharr/serve/media_type.h"
 
+#include "aonbharr/serve/field_text.h"
+
 namespace aonbharr::serve {
 
 namespace {
 
-// RFC 9110 5.6.2.
-bool token_character(char c) {
-  if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) return true;
-  return c != 0 && std::string_view("!#$%&'*+-.^_`|~").find(c) != std::string_view::npos;
-}
 bool visible(char c) { return c == '\t' || (c >= ' ' && c <= '~'); }
 
 // Each takes what it names off the front of `text`, and says whether it was there.

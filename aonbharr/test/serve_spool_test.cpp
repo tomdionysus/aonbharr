@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "aonbharr/serve/spool.h"
+#include "aonbharr/test/fixtures/on_world.h"
 #include "dannan/identity/crypto.h"
 #include "dannan/sched/class_gate.h"
 #include "dannan/sched/worker_pool.h"
@@ -64,10 +65,8 @@ class ServeSpool : public ::testing::Test {
     dannan::sched::WorkerPoolConfig config;
     config.threads = 3;
     config.queue_bound[static_cast<size_t>(dannan::sched::WorkClass::foreground)] = foreground_queue;
-    config.schedule = [this](std::chrono::milliseconds after, std::function<void()> task) {
-      world.after(static_cast<uint64_t>(after.count()), std::move(task));
-    };
-    return std::make_unique<dannan::sched::WorkerPool>(config, gates, nullptr, &time, [] { return 0.0; });
+    config.schedule = aonbharr::test::on_world(world);
+    return std::make_unique<dannan::sched::WorkerPool>(config, gates, &time, nullptr, [] { return 0.0; });
   }
   std::unique_ptr<Spool> make_spool(SpoolOptions options = bounds()) {
     return std::make_unique<Spool>(disk, *pool, time, dannan::status::ScopedLogger(log, "aonbharr.spool"), std::move(options));
@@ -130,7 +129,7 @@ class ServeSpool : public ::testing::Test {
   sim::Time time{world};
   sim::Disk disk{world.random};
   std::shared_ptr<dannan::test::RecordingSink> log = std::make_shared<dannan::test::RecordingSink>();
-  dannan::sched::ClassGates gates{{}, {}, &time, [] { return 0.0; }};
+  dannan::sched::ClassGates gates{&time, {}, {}, [] { return 0.0; }};
   std::unique_ptr<dannan::sched::WorkerPool> pool = make_pool();
 };
 
@@ -258,6 +257,35 @@ TEST_F(ServeSpool, TheWholeLengthIsTakenBeforeTheFirstByte) {
   EXPECT_NE(spool->admit("cat", 40 * kib).body, nullptr);
 }
 
+// A body sent in chunks (RFC 9112 7.1) says its length only at its end: it takes the most it may be,
+// and once finished holds only what came.
+TEST_F(ServeSpool, ABodyOfUnknownLengthTakesItsMostAndGivesBackWhatItDidNotUse) {
+  const auto spool = ready(bounds(64 * kib, 96 * kib));
+  auto admitted = spool->admit("ann", 40 * kib, Spool::Length::at_most);
+  ASSERT_NE(admitted.body, nullptr);
+  auto& body = *admitted.body;
+  EXPECT_EQ(spool->used(), 40 * kib);
+  const std::string sent = "a short one";
+  EXPECT_EQ(append(body, sent).end, SpoolEnd::done);
+  EXPECT_EQ(body.finish(), dannan::identity::sha256(bytes_of(sent)));
+  EXPECT_EQ(body.length(), sent.size());
+  EXPECT_EQ(spool->used(), spool_charge_min_bytes);
+  EXPECT_EQ(text_of(read(body, 0, sent.size()).bytes), sent);
+
+  // No more than its most, and a body of a known length is still all of it or not finished.
+  const auto small = spool->admit("ann", 8, Spool::Length::at_most);
+  ASSERT_NE(small.body, nullptr);
+  EXPECT_THROW(small.body->append(std::string(9, 'a'), world.io.get_executor(), [](Spool::Ended) {}), std::length_error);
+  const auto exact = spool->admit("bob", 8);
+  ASSERT_NE(exact.body, nullptr);
+  EXPECT_EQ(append(*exact.body, "half").end, SpoolEnd::done);
+  EXPECT_THROW((void)exact.body->finish(), std::logic_error);
+
+  admitted.body.reset();
+  settle();
+  EXPECT_EQ(spool->used(), 2 * spool_charge_min_bytes);
+}
+
 TEST_F(ServeSpool, ALengthNearTheTopOfItsTypeIsTooLarge) {
   const auto spool = ready();
   const auto held = spool->admit("ann", 10);
@@ -321,11 +349,29 @@ TEST_F(ServeSpool, AFailedDiskIsAFailureAndLogged) {
   EXPECT_GE(log->count(dannan::status::LogLevel::error, "spool"), 1u);
 }
 
+// The pool's schedule, as Dannan's contract::Schedule asks of one.
+TEST_F(ServeSpool, ItsScheduleGivesACancelThatDropsTheTask) {
+  const auto schedule = aonbharr::test::on_world(world);
+  auto held = std::make_shared<int>(0);
+  const auto cancel = schedule(std::chrono::milliseconds(5), [held] { ++*held; });
+  const auto kept = schedule(std::chrono::milliseconds(5), [held] { *held += 10; });
+  ASSERT_TRUE(cancel);
+  EXPECT_EQ(held.use_count(), 3);
+  cancel();
+  EXPECT_EQ(held.use_count(), 2) << "a cancelled task still holds what it was given";
+  cancel();
+  EXPECT_TRUE(world.run_until([&] { return held.use_count() == 1; }, 100));
+  EXPECT_EQ(*held, 10) << "the cancelled task ran, or the other did not";
+  kept();
+}
+
 TEST_F(ServeSpool, WorkNoWorkerTookInTimeIsUnavailable) {
   // Every turn of this pool comes after the operation's deadline.
   dannan::sched::WorkerPoolConfig config;
-  config.schedule = [this](std::chrono::milliseconds, std::function<void()> task) { world.after(1001, std::move(task)); };
-  dannan::sched::WorkerPool late(config, gates, nullptr, &time, [] { return 0.0; });
+  config.schedule = [on = aonbharr::test::on_world(world)](std::chrono::milliseconds, std::function<void()> task) {
+    return on(std::chrono::milliseconds(1001), std::move(task));
+  };
+  dannan::sched::WorkerPool late(config, gates, &time, nullptr, [] { return 0.0; });
   late.start();
   Spool spool(disk, late, time, dannan::status::ScopedLogger(log, "aonbharr.spool"), bounds());
   const auto emptied = empty(spool);

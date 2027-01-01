@@ -7,6 +7,7 @@
 
 #include "aonbharr/names/route.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <utility>
 
@@ -40,6 +41,12 @@ HostTable::HostTable(const std::map<std::string, Tenant>& tenants) {
   }
 }
 
+HostTable HostTable::of_claims(std::map<std::string, std::string> served) {
+  HostTable out;
+  out._owner = std::move(served);
+  return out;
+}
+
 std::optional<std::string> HostTable::select(std::string_view field) const {
   if (field.size() > host_field_max_bytes) return std::nullopt;
   const std::size_t colon = field.find(':');
@@ -57,14 +64,18 @@ std::optional<std::string> HostTable::select(std::string_view field) const {
   return std::nullopt;
 }
 
-ReadPlan plan_read(const std::string& path, const std::string& index) {
+ReadRules rules_of(const Tenant& tenant) { return ReadRules{tenant.index, tenant.fallback, tenant.fallback_except}; }
+
+ReadPlan plan_read(const std::string& path, const ReadRules& rules) {
   ReadPlan plan{path, std::nullopt, false};
-  if (index.empty()) return plan;
   const bool directory = !path.empty() && path.back() == '/';
-  std::string second = directory ? path + index : path + "/" + index;
-  if (second.size() > path_max_bytes) return plan;
-  plan.second = std::move(second);
-  plan.second_redirects = !directory;
+  std::string second = directory ? path + rules.index : path + "/" + rules.index;
+  if (!rules.index.empty() && second.size() <= path_max_bytes) {
+    plan.second = std::move(second);
+    plan.second_redirects = !directory;
+  }
+  const bool excepted = std::any_of(rules.fallback_except.begin(), rules.fallback_except.end(), [&](const auto& scope) { return scope_covers(scope, path); });
+  if (!rules.fallback.empty() && !excepted && rules.fallback != plan.first && rules.fallback != plan.second) plan.fallback = rules.fallback;
   return plan;
 }
 

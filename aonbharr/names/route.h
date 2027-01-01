@@ -11,7 +11,7 @@
 // design note TODO/2026-12-07-namespace-and-entries.md ("Tenants", "Reads, writes and bounds"), as
 // pure code with no port. The host table is built from the loaded tenant records and answers a
 // request's Host; the read plan names the keys a GET or HEAD looks up, in order, so the index rule
-// costs a second lookup only on a miss; scope_covers() is the upload key's prefix rule, the one
+// and the fallback each cost a lookup only on a miss; scope_covers() is the upload key's prefix rule, the one
 // Lugh's may() applies to L1's path scopes.
 //
 // The Host field is untrusted input: bounded, and any value that is not a host name this table
@@ -44,6 +44,10 @@ class HostTable {
   // Records keyed by tenant id; each record's hosts are already valid (decode_tenant checks them).
   explicit HostTable(const std::map<std::string, Tenant>& tenants);
 
+  // Each valid host with the one tenant whose decided claim it is (names/tenant_claims.h), so none is in
+  // conflict. It takes the place of the constructor above once Dagda decides claims.
+  static HostTable of_claims(std::map<std::string, std::string> served);
+
   // The tenant a Host field (RFC 9110 7.2: uri-host, then an optional port) names: the host
   // compared without case (RFC 9110 4.2.3), one trailing `.` ignored, an exact name before a
   // wildcard, and a wildcard covering exactly one more label (RFC 6125 6.4.3). Nothing for an IP
@@ -55,23 +59,38 @@ class HostTable {
   const std::vector<HostConflict>& conflicts() const noexcept { return _conflicts; }
 
  private:
+  HostTable() = default;
+
   std::map<std::string, std::string> _owner;  // host, exact or `*.`, to tenant id
   std::vector<HostConflict> _conflicts;
 };
 
+// What a tenant's record says of a path that holds no entry.
+struct ReadRules {
+  std::string index;                         // empty: no index rule
+  std::string fallback;                      // empty: none
+  std::vector<std::string> fallback_except;  // scopes the fallback leaves alone
+
+  bool operator==(const ReadRules&) const = default;
+};
+
+ReadRules rules_of(const Tenant& tenant);
+
 // The keys a GET or HEAD of a normal-form path looks up. The first always; on a miss there, the
 // second if there is one: a hit there is served when the path ends in `/`, and answered with a
 // 301 to `path + "/"` otherwise. No second when the index rule is off (an empty index name) or
-// the second key would pass path_max_bytes.
+// the second key would pass path_max_bytes. On a miss there too, the fallback, served as it is: none
+// for a path an exception covers, nor when it is a key the plan has already.
 struct ReadPlan {
   std::string first;
   std::optional<std::string> second;
   bool second_redirects = false;
+  std::optional<std::string> fallback = std::nullopt;
 
   bool operator==(const ReadPlan&) const = default;
 };
 
-ReadPlan plan_read(const std::string& path, const std::string& index);
+ReadPlan plan_read(const std::string& path, const ReadRules& rules);
 
 // Does an upload key's scope cover a path? Both in normal form. A scope ending in `/` covers every
 // path beneath it; any other covers itself and every path beneath it, never a sibling that only

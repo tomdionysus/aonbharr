@@ -25,11 +25,11 @@ option(AONBHARR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(AONBHARR_BUILD_FUZZING "Build each fuzz target as its own binary (libFuzzer, with clang)" OFF)
 # Every parser of untrusted bytes, aonbharr/fuzz/<format>_fuzz.cpp: smoked by aonbharr_tests, and
 # a libFuzzer binary each with AONBHARR_BUILD_FUZZING.
-set(AONBHARR_FUZZ_TARGETS authorization digest entry host listing media_type path tenant)
+set(AONBHARR_FUZZ_TARGETS administrator authorization cache_control claim_record digest entry host listing media_type path tenant
+  tenant_change tenant_fields tenant_holding tenant_order)
 
-# Boost comes only through dannan::dannan, at Dannan's exact pin: a Boost found here first would
-# define Boost::headers from another copy, and Dannan's own lookup would reuse it.
-find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto SSL)
+# Boost and OpenSSL come only through dannan::dannan, at Dannan's pins: one found here first would
+# define its targets from another copy, and Dannan's own lookup would reuse it.
 find_package(Threads REQUIRED)
 include(GNUInstallDirs)
 
@@ -53,10 +53,12 @@ endif()
 # until sanitized packages exist). Pins move only at a minor release of theirs, or for a fix
 # Aonbharr needs. Dannan is found by minor, at least the pinned patch (its SameMinorVersion);
 # Dagda's package matches its release exactly, as no release promises another's ABI yet.
-set(AONBHARR_DANNAN_VERSION "0.14.2")
-set(AONBHARR_DAGDA_VERSION "0.8.2")
+set(AONBHARR_DANNAN_VERSION "0.16.0")
+set(AONBHARR_DAGDA_VERSION "0.8.6")
 find_package(dannan ${AONBHARR_DANNAN_VERSION} CONFIG REQUIRED)
 find_package(dagda ${AONBHARR_DAGDA_VERSION} EXACT CONFIG REQUIRED)
+# Lugh's client, a static library: the check of an identity provider's tokens at the admin API.
+find_package(lugh CONFIG REQUIRED)
 
 # Every TSan run passes the stack's one list of suppressions, which Dannan's package names;
 # tools/ci.sh reads its path here.
@@ -82,8 +84,23 @@ endif()
 
 configure_file(aonbharr/include/aonbharr/version.h.in ${PROJECT_BINARY_DIR}/generated/aonbharr/version.h @ONLY)
 
+# The admin API's document, compiled in as it is in the tree: aonbharr/admin/openapi.json.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS aonbharr/admin/openapi.json)
+file(READ aonbharr/admin/openapi.json AONBHARR_ADMIN_DOCUMENT)
+configure_file(aonbharr/include/aonbharr/admin_document.h.in ${PROJECT_BINARY_DIR}/generated/aonbharr/admin_document.h @ONLY)
+
 add_subdirectory(aonbharr)
 add_subdirectory(tools)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  configure_file(packaging/aonbharr.service.in ${PROJECT_BINARY_DIR}/packaging/aonbharr.service @ONLY)
+  configure_file(packaging/config.yaml.in ${PROJECT_BINARY_DIR}/packaging/config.yaml @ONLY)
+  # systemd reads units and sysusers.d from <prefix>/lib, never a multiarch libdir.
+  install(FILES ${PROJECT_BINARY_DIR}/packaging/aonbharr.service DESTINATION lib/systemd/system)
+  install(FILES packaging/aonbharr.sysusers DESTINATION lib/sysusers.d RENAME aonbharr.conf)
+  # An example, never /etc: an operator's configuration is not overwritten.
+  install(FILES ${PROJECT_BINARY_DIR}/packaging/config.yaml DESTINATION ${CMAKE_INSTALL_DOCDIR}/examples)
+endif()
 
 if(AONBHARR_BUILD_TESTING)
   find_package(GTest 1.14 CONFIG REQUIRED)

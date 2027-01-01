@@ -13,10 +13,12 @@
 #include <gtest/gtest.h>
 
 #include <boost/asio/buffer.hpp>
+#include <boost/asio/post.hpp>
 #include <boost/asio/write.hpp>
 #include <boost/beast/core/flat_buffer.hpp>
 #include <boost/beast/http.hpp>
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -44,20 +46,32 @@ struct Client {
 // start() with its routes, and shut() before it stops the handlers.
 class HttpServing {
  public:
-  HttpServing(std::shared_ptr<const names::Tenants> given, size_t size, names::NamespaceOptions options = {})
-      : cluster(size, options), current(std::move(given)), listener(cluster.world.io, config(), &cluster.time) {
+  HttpServing(std::shared_ptr<const names::Tenants> given, size_t size, names::NamespaceOptions options = {}, size_t replicas = names::test::default_replicas,
+              std::chrono::milliseconds dead_after = names::test::soon_dropped)
+      : cluster(size, options, dead_after, replicas), current(std::move(given)), listener(cluster.world.io, config(), &cluster.time) {
     if (current) cluster.names->follow(current);
   }
-  void start(dannan::http::Router router) {
+  void start(dannan::http::Router router, std::function<dannan::http::Response(dannan::http::Status, const std::string&)> error_body = {}) {
     dannan::http::ServerOptions bounds;
     bounds.time = &cluster.time;
+    bounds.error_body = std::move(error_body);
     server =
         std::make_unique<dannan::http::Server>(cluster.world.io.get_executor(), bounds, std::move(router), nullptr, dannan::status::ScopedLogger(log, "http"));
     server->serve(listener);
   }
+  // Runs `act` on the io context, as a program's signal handler stops a server: from outside, the
+  // listener waits up to its stop_wait for the acceptor's close, which here nothing else runs.
+  void on_io(std::function<void()> act) {
+    auto ran = std::make_shared<bool>(false);
+    boost::asio::post(cluster.world.io, [act = std::move(act), ran] {
+      act();
+      *ran = true;
+    });
+    EXPECT_TRUE(cluster.until([&] { return *ran; }));
+  }
   void shut() {
     auto stopped = std::make_shared<bool>(false);
-    server->stop([stopped] { *stopped = true; });
+    on_io([this, stopped] { server->stop([stopped] { *stopped = true; }); });
     EXPECT_TRUE(cluster.until([&] { return *stopped; })) << "the server never stopped";
     // Past every route's idle bound, so that a test that has failed leaves no connection to outlive it.
     if (!*stopped) cluster.time.advance(std::chrono::minutes(5));

@@ -15,8 +15,13 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <boost/asio/post.hpp>
+#include <chrono>
 #include <filesystem>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -34,16 +39,35 @@ using namespace aonbharr::names::test;
 using namespace aonbharr::serve::test;
 using aonbharr::serve::Files;
 using aonbharr::serve::FilesOptions;
+using aonbharr::serve::ObjectRead;
+using aonbharr::serve::ReadAnswer;
 using dannan::status::LogLevel;
+
+// The store's reads until a test says what every read is to come to.
+class SaidReads : public aonbharr::serve::ObjectReads {
+ public:
+  explicit SaidReads(dagda::Context& store) : _store(store) {}
+  void read(const dagda::store::ObjectId& id, std::chrono::milliseconds deadline, boost::asio::any_io_executor executor,
+            std::function<void(ObjectRead)> done) override {
+    if (!said) return _store.read(id, deadline, std::move(executor), std::move(done));
+    boost::asio::post(executor, [done = std::move(done), said = *said] { done(said); });
+  }
+
+  std::optional<ObjectRead> said;
+
+ private:
+  aonbharr::serve::StoreReads _store;
+};
 
 // The files of a cluster's namespace behind a real HTTP server.
 class Serving : public HttpServing {
  public:
-  explicit Serving(std::shared_ptr<const Tenants> given = tenants({{"acme", 10}}), FilesOptions options = {}, size_t size = 1)
-      : HttpServing(std::move(given), size) {
+  explicit Serving(std::shared_ptr<const Tenants> given = tenants({{"acme", 10}}), FilesOptions options = {}, size_t size = 1,
+                   size_t replicas = default_replicas)
+      : HttpServing(std::move(given), size, {}, replicas) {
+    reads = std::make_unique<SaidReads>(cluster.stores.api(0));
     files = std::make_unique<Files>(
-        cluster.stores.api(0), *cluster.names, [this] { return current; }, cluster.world.io.get_executor(), dannan::status::ScopedLogger(log, "aonbharr.serve"),
-        options);
+        *reads, *cluster.names, [this] { return current; }, cluster.world.io.get_executor(), dannan::status::ScopedLogger(log, "aonbharr.serve"), options);
     dannan::http::Router router;
     files->add_routes(router);
     start(std::move(router));
@@ -53,6 +77,7 @@ class Serving : public HttpServing {
     files->stop();
   }
 
+  std::unique_ptr<SaidReads> reads;
   std::unique_ptr<Files> files;
 };
 
@@ -170,6 +195,23 @@ TEST(ServeFiles, WhatIsNotThereIs404AndAPathWithNoNormalForm400) {
   for (const std::string target : {"/../a", "/a//b", "/a%00b", "/a%0Ab"}) EXPECT_EQ(serving.get(target).result_int(), 400u) << target;
 }
 
+// RFC 9110 15.5.15: as nginx answers a request line past one of large_client_header_buffers, 8 KiB by
+// default and the operator's to set, a target past the line is 414, its query counted.
+TEST(ServeFiles, ATargetPastTheHeaderLineIs414) {
+  Serving serving;
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  EXPECT_EQ(serving.get("/" + std::string(8191, 'a')).result_int(), 404u);
+  EXPECT_EQ(serving.get("/" + std::string(8192, 'a')).result_int(), 414u);
+  EXPECT_EQ(serving.get("/a?" + std::string(8190, 'q')).result_int(), 414u);
+
+  FilesOptions options;
+  options.line_bytes = 100;
+  Serving narrow(tenants({{"acme", 10}}), options);
+  ASSERT_TRUE(narrow.cluster.serves("acme")) << narrow.cluster.describe("acme");
+  EXPECT_EQ(narrow.get("/" + std::string(99, 'a')).result_int(), 404u);
+  EXPECT_EQ(narrow.get("/" + std::string(100, 'a')).result_int(), 414u);
+}
+
 TEST(ServeFiles, TheHostNamesTheTenant) {
   Serving serving(tenants({{"acme", 10}, {"other", 10}}));
   ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
@@ -235,6 +277,65 @@ TEST(ServeFiles, CacheControlIsTheEntrysOrTheTenantsItInherits) {
   entry.cache = CachePolicy{};
   serving.put("/a", entry);
   EXPECT_EQ(serving.get("/a").count(Field::cache_control), 0u);
+}
+
+// "A single-page app", "The fallback": a 200 with the file's own fields, whatever the path was.
+TEST(ServeFiles, APathWithNoFileIsTheFallbackWithItsOwnFields) {
+  auto given = std::make_shared<Tenants>(*tenants({{"acme", 10}}));
+  given->records.at("acme").fallback = "/index.html";
+  given->records.at("acme").fallback_except = {"/assets/"};
+  Serving serving(given);
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  auto app = serving.cluster.entry("the app");
+  app.media_type = "text/html";
+  app.cache.no_cache = true;
+  serving.put("/index.html", app);
+  for (const std::string method : {"GET", "HEAD"}) {
+    const auto got = serving.ask(method, "/users/j.smith?tab=2");
+    EXPECT_EQ(got.result_int(), 200u) << method;
+    EXPECT_EQ(got.body(), method == "GET" ? "the app" : "") << method;
+    EXPECT_EQ(field(got, Field::content_type), "text/html") << method;
+    EXPECT_EQ(field(got, Field::cache_control), "no-cache") << method;
+    EXPECT_EQ(field(got, Field::etag), etag_of(app)) << method;
+  }
+  EXPECT_EQ(serving.get("/assets/gone.js").result_int(), 404u);
+}
+
+// "A single-page app", "The headers": on every answer once the Host has named the tenant, and on
+// none before.
+TEST(ServeFiles, TheTenantsHeadersAreOnEveryAnswerOfItsOwn) {
+  auto given = std::make_shared<Tenants>(*tenants({{"acme", 10}, {"other", 10}}));
+  given->records.at("acme").headers = {{"content-security-policy", "default-src 'self'"}, {"x-content-type-options", "nosniff"}, {"x-robots-tag", "noindex"}};
+  Serving serving(given, {}, 2);
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  ASSERT_TRUE(serving.cluster.serves("other")) << serving.cluster.describe("other");
+  const auto space = serving.cluster.open(1, "acme");
+  serving.cluster.commit(1, space, {RegisterOp::put("/garbage", bytes("garbage"))});
+  ASSERT_TRUE(serving.cluster.counts("acme", 1)) << serving.cluster.describe("acme");
+  serving.put("/a", serving.cluster.entry("here"));
+  serving.put("/docs/index.html", serving.cluster.entry("the docs"));
+  auto secret = serving.cluster.entry("the secret");
+  secret.access = Access::authorised;
+  serving.put("/private", secret);
+
+  const auto carries = [&](const Answer& got, unsigned status, const std::string& what) {
+    EXPECT_EQ(got.result_int(), status) << what;
+    EXPECT_EQ(std::string(got["Content-Security-Policy"]), "default-src 'self'") << what;
+    EXPECT_EQ(std::string(got["X-Content-Type-Options"]), "nosniff") << what;
+    EXPECT_EQ(std::string(got["X-Robots-Tag"]), "noindex") << what << ": a header by a name of the tenant's own";
+  };
+  carries(serving.get("/a"), 200, "a file");
+  carries(serving.ask("HEAD", "/a"), 200, "its head");
+  carries(serving.get("/docs"), 301, "a directory");
+  carries(serving.get("/private"), 401, "a file not for everyone");
+  carries(serving.get("/nothing"), 404, "nothing");
+  carries(serving.get("/garbage"), 500, "no entry");
+
+  EXPECT_EQ(serving.ask("GET", "/a", "other.org").count("Content-Security-Policy"), 0u);
+  EXPECT_EQ(serving.ask("GET", "/a", "nobody.org").count("Content-Security-Policy"), 0u);
+
+  serving.cluster.names->stop();
+  carries(serving.get("/a"), 503, "a lookup not answered");
 }
 
 TEST(ServeFiles, WhatCannotBeAnsweredYetIs503AndSaysWhenToAskAgain) {
@@ -303,12 +404,143 @@ TEST(ServeFiles, AnObjectNothingPresentCanGiveIsA503AndLogged) {
   EXPECT_EQ(serving.ask("HEAD", "/lost").result_int(), 200u);
 }
 
+// "Reads, writes and bounds": a read asks no majority. A member that has lost its peers answers as it did
+// before, with the tenant's headers and the fallback, from what it holds.
+TEST(ServeFiles, AMemberCutOffFromItsPeersAnswersAsBefore) {
+  auto given = std::make_shared<Tenants>(*tenants({{"acme", 10}}));
+  given->records.at("acme").headers = {{"content-security-policy", "default-src 'self'"}};
+  given->records.at("acme").fallback = "/index.html";
+  Serving serving(given, {}, 3);
+  auto& cluster = serving.cluster;
+  ASSERT_TRUE(cluster.serves("acme")) << cluster.describe("acme");
+  auto app = cluster.entry("the app");
+  app.cache.no_cache = true;
+  serving.put("/index.html", app);
+  // Written by another member: three copies of three members put one here.
+  const auto script = cluster.entry("the script", 1);
+  serving.put("/assets/a.js", script);
+  ASSERT_TRUE(cluster.until([&] { return cluster.stores.api(0).objects().has(id_of(script.content)); }));
+
+  const std::vector<std::pair<std::string, std::string>> asked = {
+      {"GET", "/"}, {"HEAD", "/"}, {"GET", "/assets/a.js"}, {"HEAD", "/assets/a.js"}, {"GET", "/users/7"}};
+  std::vector<Answer> before;
+  for (const auto& [method, path] : asked) {
+    before.push_back(serving.ask(method, path));
+    ASSERT_EQ(before.back().result_int(), 200u) << method << " " << path;
+  }
+
+  cluster.nodes.network().partition({{0}, {1, 2}});
+  ASSERT_TRUE(cluster.comes_to_see_no_peer(0));
+  for (size_t i = 0; i < asked.size(); ++i) {
+    const auto what = asked[i].first + " " + asked[i].second;
+    const auto got = serving.ask(asked[i].first, asked[i].second);
+    EXPECT_EQ(got.result_int(), 200u) << what;
+    EXPECT_EQ(got.body(), before[i].body()) << what;
+    EXPECT_EQ(std::string(got["Content-Security-Policy"]), "default-src 'self'") << what;
+    for (const auto name : {Field::content_type, Field::content_length, Field::etag, Field::cache_control})
+      EXPECT_EQ(field(got, name), field(before[i], name)) << what << ": " << http::to_string(name);
+  }
+}
+
+// A file's bytes are on three members of four. The fourth, alone, says to ask again, never that there is no
+// such file, and gives it once one peer is back.
+TEST(ServeFiles, AFileWhoseBytesNoMemberInReachHoldsIs503UntilOneIsBack) {
+  Serving serving(tenants({{"acme", 100}}), {}, 4);
+  auto& cluster = serving.cluster;
+  ASSERT_TRUE(cluster.serves("acme")) << cluster.describe("acme");
+  const auto holders = [&](const Entry& entry) {
+    size_t count = 0;
+    for (size_t node = 0; node < 4; ++node) count += cluster.stores.api(node).objects().has(id_of(entry.content));
+    return count;
+  };
+  std::string text;
+  for (size_t i = 0; i < 64 && text.empty(); ++i) {
+    const auto tried = "file " + std::to_string(i);
+    const auto entry = cluster.entry(tried, 1);
+    ASSERT_TRUE(cluster.until([&] { return holders(entry) >= 3; })) << tried;
+    if (cluster.stores.api(0).objects().has(id_of(entry.content))) continue;
+    serving.put("/elsewhere", entry);
+    text = tried;
+  }
+  ASSERT_FALSE(text.empty()) << "every file was placed here, so this proves nothing";
+
+  cluster.nodes.network().partition({{0}, {1, 2, 3}});
+  ASSERT_TRUE(cluster.comes_to_see_no_peer(0));
+  const auto got = serving.get("/elsewhere");
+  EXPECT_EQ(got.result_int(), 503u);
+  EXPECT_EQ(field(got, Field::retry_after), "1");
+
+  // One peer holding it is enough: of the three others, every one does.
+  cluster.nodes.network().heal();
+  cluster.nodes.network().partition({{0, 1}, {2, 3}});
+  ASSERT_TRUE(cluster.until([&] { return !cluster.sees_no_peer(0); }));
+  EXPECT_TRUE(cluster.until([&] { return serving.get("/elsewhere").body() == text; }));
+}
+
+// The cluster design, answers to a read: `named_and_gone` is final, and its path still names a file. So it is
+// neither 404 nor a 503 that asks the client to come back, and the operator is told which.
+TEST(ServeFiles, AFileNobodyHoldsAnyMoreIsA500AndIsLoggedAsAnError) {
+  Serving serving;
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  serving.put("/lost", serving.cluster.entry("lost"));
+  serving.reads->said = ObjectRead{ReadAnswer::named_and_gone, nullptr, "every holder has answered"};
+
+  const auto got = serving.get("/lost");
+  EXPECT_EQ(got.result_int(), 500u);
+  EXPECT_EQ(got.count(Field::retry_after), 0u);
+  EXPECT_EQ(got.body().find("holder"), std::string::npos) << "the client is not told of the members";
+  EXPECT_EQ(serving.log->count(LogLevel::error, "/lost"), 1u) << serving.log->text();
+}
+
+TEST(ServeFiles, AFileWhoseCopiesAreOutOfReachIsA503AndMayComeBack) {
+  Serving serving;
+  ASSERT_TRUE(serving.cluster.serves("acme")) << serving.cluster.describe("acme");
+  serving.put("/away", serving.cluster.entry("away"));
+  for (const auto answer : {ReadAnswer::copies_unreachable, ReadAnswer::unavailable}) {
+    serving.reads->said = ObjectRead{answer, nullptr, "not now"};
+    const auto got = serving.get("/away");
+    EXPECT_EQ(got.result_int(), 503u);
+    EXPECT_EQ(field(got, Field::retry_after), "1");
+  }
+  serving.reads->said.reset();
+  EXPECT_EQ(serving.get("/away").body(), "away");
+}
+
+// storage.data.replicas at the number of members: every member holds every file, so one left alone lacks none.
+TEST(ServeFiles, WithACopyOnEveryMemberOneCutOffServesEveryFile) {
+  Serving serving(tenants({{"acme", 100}}), {}, 4, 4);
+  auto& cluster = serving.cluster;
+  ASSERT_TRUE(cluster.serves("acme")) << cluster.describe("acme");
+  // At three copies of four members each file would be missing from one.
+  std::vector<Entry> written;
+  for (size_t i = 0; i < 8; ++i) {
+    written.push_back(cluster.entry("file " + std::to_string(i), 1 + i % 3));
+    serving.put("/" + std::to_string(i), written.back());
+  }
+  const auto everywhere = [&] {
+    for (const auto& entry : written)
+      for (size_t node = 0; node < 4; ++node)
+        if (!cluster.stores.api(node).objects().has(id_of(entry.content))) return false;
+    return true;
+  };
+  ASSERT_TRUE(cluster.until(everywhere));
+
+  cluster.nodes.network().partition({{0}, {1, 2, 3}});
+  ASSERT_TRUE(cluster.comes_to_see_no_peer(0));
+  for (size_t i = 0; i < written.size(); ++i) {
+    const auto got = serving.get("/" + std::to_string(i));
+    EXPECT_EQ(got.result_int(), 200u) << i;
+    EXPECT_EQ(got.body(), "file " + std::to_string(i));
+  }
+}
+
 TEST(ServeFiles, RefusesOptionsOutOfBounds) {
   PathsCluster cluster;
+  aonbharr::serve::StoreReads reads(cluster.stores.api(0));
   const auto make = [&](FilesOptions options) {
     Files files(
-        cluster.stores.api(0), *cluster.names, [] { return std::shared_ptr<const Tenants>(); }, cluster.world.io.get_executor(),
-        dannan::status::ScopedLogger(dannan::status::null_sink(), "aonbharr.serve"), options);
+        reads, *cluster.names, [] { return std::shared_ptr<const Tenants>(); }, cluster.world.io.get_executor(),
+        dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "aonbharr.serve"), options);
   };
   FilesOptions options;
   EXPECT_NO_THROW(make(options));
@@ -316,5 +548,8 @@ TEST(ServeFiles, RefusesOptionsOutOfBounds) {
   EXPECT_THROW(make(options), std::invalid_argument);
   options = {};
   options.read_deadline = std::chrono::milliseconds(0);
+  EXPECT_THROW(make(options), std::invalid_argument);
+  options = {};
+  options.line_bytes = 0;
   EXPECT_THROW(make(options), std::invalid_argument);
 }

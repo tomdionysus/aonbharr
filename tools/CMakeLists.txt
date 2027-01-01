@@ -7,5 +7,5 @@
 
 # The daemon: the composition root.
 add_executable(aonbharrd aonbharrd.cpp)
-target_link_libraries(aonbharrd PRIVATE aonbharr aonbharr_warnings)
+target_link_libraries(aonbharrd PRIVATE aonbharr lugh::client aonbharr_warnings)
 install(TARGETS aonbharrd RUNTIME DESTINATION ${CMAKE_INSTALL_SBINDIR})

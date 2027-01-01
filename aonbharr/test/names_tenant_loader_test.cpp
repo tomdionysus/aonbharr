@@ -8,7 +8,8 @@
 // TODO/2026-12-07-namespace-and-entries.md, "The tenant loader": a load at one head, published
 // whole; following the space by watch and changed(), a burst costing one catch-up; a record that
 // will not decode, or a key that is not a tenant id, refused and not served; a host two tenants
-// claim served by neither; the tenants_max bound (law 4, discipline 5); a failure retried by the
+// claim served by neither; the tenants_bytes bound, of the records' bytes and never a count of them
+// (law 4, discipline 5; the capability principle); a failure retried by the
 // one work-item policy on the injected time, never a sleep (discipline 2); stop() telling nothing
 // more. On Dagda's SimStore, every store call asynchronous, the world stepped with run_paced.
 
@@ -91,14 +92,17 @@ class Fixture {
     EXPECT_TRUE(dagda::test::run_paced(world, [&] { return everyone_knows_everyone(nodes); }));
     if (open)
       for (size_t i = 1; i < size; ++i) space = opened(i, Context::Registers::defaults());
-    loader = std::make_unique<TenantLoader>(stores.api(0), world.io.get_executor(), time,
-                                            dannan::status::ScopedLogger(dannan::status::null_sink(), "aonbharr.tenants"), options,
-                                            [this](const LoaderState& state, std::shared_ptr<const Tenants> snapshot) {
-                                              told.states.push_back(state);
-                                              if (told.snapshots.empty() || told.snapshots.back() != snapshot) told.snapshots.push_back(std::move(snapshot));
-                                            });
+    make_loader(options);
   }
   ~Fixture() { loader->stop(); }
+
+  // Node 0 stopped and started again with its state kept, and a new loader on it, not started.
+  void restart_first() {
+    loader->stop();
+    loader.reset();
+    nodes.restart(0);
+    make_loader({});
+  }
 
   static NetworkFaults faults() {
     NetworkFaults out;
@@ -148,7 +152,32 @@ class Fixture {
   dagda::heads::SpaceId space{};
   Told told;
   std::unique_ptr<TenantLoader> loader;
+
+ private:
+  void make_loader(TenantLoaderOptions options) {
+    loader = std::make_unique<TenantLoader>(stores.api(0), world.io.get_executor(), time,
+                                            dannan::status::ScopedLogger(std::make_shared<dannan::status::NullSink>(), "aonbharr.tenants"), options,
+                                            [this](const LoaderState& state, std::shared_ptr<const Tenants> snapshot) {
+                                              told.states.push_back(state);
+                                              if (told.snapshots.empty() || told.snapshots.back() != snapshot) told.snapshots.push_back(std::move(snapshot));
+                                            });
+  }
 };
+
+// Any member may restart with the others away: it serves the tenants it held.
+TEST(NamesTenantLoader, LoadsWhatItHoldsWhenRestartedAlone) {
+  Fixture fixture(3);
+  fixture.commit(1, {dagda::heads::RegisterOp::put("acme", record(serving({"example.org"})))});
+  fixture.loader->start();
+  ASSERT_TRUE(fixture.until([&] { return fixture.holds("acme"); })) << fixture.describe();
+
+  fixture.nodes.network().partition({{0}, {1, 2}});
+  fixture.restart_first();
+  ASSERT_EQ(fixture.loader->current(), nullptr);
+  fixture.loader->start();
+  ASSERT_TRUE(fixture.until([&] { return fixture.loader->state().phase == LoaderPhase::loaded; })) << fixture.describe();
+  EXPECT_TRUE(fixture.holds("acme"));
+}
 
 TEST(NamesTenantLoader, LoadsTheRecordsAtStart) {
   Fixture fixture;
@@ -260,8 +289,9 @@ TEST(NamesTenantLoader, ServesAHostTwoTenantsClaimFromNeither) {
 }
 
 TEST(NamesTenantLoader, KeepsTheEarlierSnapshotWhileOverItsBound) {
+  // Room for the two records, keys and values, and not a byte more.
   TenantLoaderOptions options;
-  options.tenants_max = 2;
+  options.tenants_bytes = 2 * (1 + record(serving({"a.org"})).size());
   Fixture fixture(2, options);
   fixture.commit(1, {dagda::heads::RegisterOp::put("a", record(serving({"a.org"}))), dagda::heads::RegisterOp::put("b", record(serving({"b.org"})))});
   fixture.loader->start();
@@ -282,6 +312,25 @@ TEST(NamesTenantLoader, KeepsTheEarlierSnapshotWhileOverItsBound) {
   EXPECT_TRUE(now->records.contains("b"));
   ASSERT_EQ(now->refused.size(), 1u);
   EXPECT_EQ(now->refused[0].key, "c");
+}
+
+// nginx serves as many server blocks as it is given: no count of tenants bounds the set.
+TEST(NamesTenantLoader, LoadsMoreTenantsThanAnyCount) {
+  Fixture fixture(2, {});
+  constexpr int count = 1500;
+  for (int start = 0; start < count; start += 500) {
+    std::vector<dagda::heads::RegisterOp> ops;
+    for (int i = start; i < start + 500; ++i) {
+      const std::string id = "t" + std::to_string(i);
+      ops.push_back(dagda::heads::RegisterOp::put(id, record(serving({id + ".org"}))));
+    }
+    fixture.commit(1, std::move(ops));
+  }
+  fixture.loader->start();
+  ASSERT_TRUE(fixture.until([&] { return fixture.loader->state().phase == LoaderPhase::loaded; })) << fixture.describe();
+  const auto now = fixture.loader->current();
+  EXPECT_EQ(now->records.size(), static_cast<std::size_t>(count));
+  EXPECT_EQ(now->hosts.select("t1499.org"), std::optional<std::string>("t1499"));
 }
 
 TEST(NamesTenantLoader, RetriesAFailureOnTheInjectedTime) {
@@ -308,6 +357,14 @@ TEST(NamesTenantLoader, RetriesAFailureOnTheInjectedTime) {
   // The first wait is one second; the second two.
   fixture.time.advance(std::chrono::seconds(1));
   ASSERT_TRUE(fixture.until([&] { return fixture.loader->state().failures == 2; }));
+  // The last failure is still said while the next attempt is made, which may last its whole deadline.
+  std::size_t attempts = 0;
+  for (const auto& state : fixture.told.states) {
+    if (state.failures != 1 || state.phase == LoaderPhase::retrying) continue;
+    ++attempts;
+    EXPECT_FALSE(state.why.empty()) << fixture.describe();
+  }
+  EXPECT_GT(attempts, 0u) << fixture.describe();
   fixture.time.advance(std::chrono::seconds(1));
   fixture.until([] { return false; }, std::chrono::milliseconds(300));
   EXPECT_EQ(fixture.loader->state().failures, 2u);

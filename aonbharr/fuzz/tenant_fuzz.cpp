@@ -41,6 +41,9 @@ std::vector<dannan::net::Bytes> seeds() {
   full.entries_max = 1000000;
   full.upload_max = 1ull << 26;
   full.cache.max_age = 3600;
+  full.fallback = "/index.html";
+  full.fallback_except = {"/.well-known/", "/assets/"};
+  full.headers = {{"content-security-policy", "default-src 'self'"}, {"x-content-type-options", "nosniff"}, {"x-robots-tag", "noindex"}};
   full.upload_keys = {UploadKey{"deploy", {}, "/site/"}, UploadKey{"z", {}, "/caf%C3%A9/"}};
   return {encode(least), encode(full)};
 }
