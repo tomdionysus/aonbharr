@@ -16,13 +16,13 @@ On Dannan's admin kit, beside the tenants (`serve/tenant_api.h`), by the stack's
 | Route | Scope | Answer |
 |---|---|---|
 | `GET /api/v1/administrators` | `aonbharr:admin` | a page of tokens: `key`, `subject`, `name`, `scopes`; one that cannot be read is `key` and `unreadable` |
-| `GET /api/v1/administrators/{key}` | `aonbharr:admin` | the token, or `key` and `unreadable`; 410 once withdrawn; 404 if never seen |
-| `PUT /api/v1/administrators/{key}` | `aonbharr:admin` | makes (201) or changes (200) it; 410 if withdrawn |
+| `GET /api/v1/administrators/{key}` | `aonbharr:admin` | the token, or `key` and `unreadable`; 404 `aonbharr.withdrawn` once withdrawn; 404 `not_found` if never seen |
+| `PUT /api/v1/administrators/{key}` | `aonbharr:admin` | makes (201) or changes (200) it; 409 `aonbharr.withdrawn` if withdrawn |
 | `DELETE /api/v1/administrators/{key}` | `aonbharr:admin` | withdraws it for good: 200, and 200 again if already withdrawn |
 | `GET /api/v1/issuers` | `aonbharr:admin` | a page of issuers: `id`, `url`, `root` (PEM) |
-| `GET /api/v1/issuers/{id}` | `aonbharr:admin` | the issuer; 410 once withdrawn |
+| `GET /api/v1/issuers/{id}` | `aonbharr:admin` | the issuer; 404 `aonbharr.withdrawn` once withdrawn |
 | `POST /api/v1/issuers` | `aonbharr:admin` | a new issuer, its 16-byte id drawn here: 201 with `Location`; 409 naming the id if this node holds its URL |
-| `PUT /api/v1/issuers/{id}` | `aonbharr:admin` | changes it: 200; 404 if never made; 410 if withdrawn |
+| `PUT /api/v1/issuers/{id}` | `aonbharr:admin` | changes it: 200; 404 `not_found` if never made; 409 `aonbharr.withdrawn` if withdrawn |
 | `DELETE /api/v1/issuers/{id}` | `aonbharr:admin` | withdraws it for good, as for a token |
 
 - `{key}` is the token's SHA3-256 in lower-case hexadecimal (64 characters). The route
@@ -48,12 +48,18 @@ On Dannan's admin kit, beside the tenants (`serve/tenant_api.h`), by the stack's
   `Tir-Spread: held=<n>, sought=<m>` and `"spread": {"held", "sought"}`, 200 or 201,
   never 204.
 - A withdrawal is the key `withdrawn/<key>`, written once and never removed; a record with
-  one answers 410 on this node from then on, and a PUT of it is 410 and writes nothing. A
+  one answers 404 `aonbharr.withdrawn` to a GET on this node from then on, saying it is final
+  and the key or id is never used again, and a PUT of it is 409 `aonbharr.withdrawn` and writes
+  nothing: a PUT can make a record, so a 404 would deny a name the caller may make, and the
+  refusal comes from the record's own state. The contract's error table (Tir Admin's
+  `docs/admin-api.md`) has no 410 or 501, and a service's own code takes one of its statuses,
+  which Dannan's kit enforces; so the code carries the difference. A
   change made cut off elsewhere does not bring it back: the reading ranks the withdrawal
   first (`administrators_of`).
 - `If-Match` is refused (412 with the reason), as no node can promise that nobody else
   changed a merged object. `If-Held` is taken once Dannan 0.16.0 brings `Call::if_held`.
-  Until then a request that carries it is refused, 501 with the reason, and never run
+  Until then a request that carries it is refused, 400 `aonbharr.if_held` saying this version
+  does not take it yet and nothing was written (the table has no 501), and never run
   unguarded: a guard dropped in silence is a write its caller believed was guarded. The
   tenants' API does the same, in the same change.
 - No guard on the last administrator. A withdrawal always goes through. A guard that
@@ -67,7 +73,7 @@ On Dannan's admin kit, beside the tenants (`serve/tenant_api.h`), by the stack's
 - A copy that is not whole. While this node's copy of the space is not whole (no entry
   yet, or still catching up: what `HeldAdministrators`' `lacking` reports), a GET and a
   list answer 503 with that reason, as the verifier does, never a short list that looks
-  complete, nor a 404 or 410 stated as fact. A DELETE still goes through: the marker is
+  complete, nor a 404 or a withdrawal stated as fact. A DELETE still goes through: the marker is
   written and the answer says `"whole": false`. A PUT goes through too and answers 200,
   never 201, with `"whole": false`, since whether the record is new cannot be told; a
   withdrawal this node has not heard of yet wins over it when it arrives.
@@ -101,12 +107,12 @@ that hash. There is no `aonbharrd token`, and no SHA3-256 in the page.
 - The routes and their scopes; 401 and 403; each bound at its edge and one past it.
 - A PUT makes, a second changes, the spread says how many hold it.
 - A withdrawal wins over a change made later on another node, and over one made before
-  and brought after; a withdrawn key is 410 on GET and PUT and is never listed.
+  and brought after; a withdrawn key is 404 `aonbharr.withdrawn` on GET, 409 on PUT, and is never listed.
 - A withdrawal sent twice is 200 twice and writes one marker.
 - The last `aonbharr:admin` token and the last issuer are withdrawn like any other, and
   the answer's `remaining` says so; a PUT that drops the scope says so too.
 - An unreadable record is listed by key as `unreadable`, and a DELETE withdraws it.
-- A request with `If-Held` is 501 with the reason and writes nothing, here and on the
+- A request with `If-Held` is 400 `aonbharr.if_held` with the reason and writes nothing, here and on the
   tenants' API.
 - While the copy is not whole: GET and the list are 503 with the reason; a DELETE writes
   its marker and says `"whole": false`; a PUT is 200 with `"whole": false`, never 201.
