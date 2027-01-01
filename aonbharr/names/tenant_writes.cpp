@@ -87,7 +87,7 @@ struct TenantWrites::Core : std::enable_shared_from_this<Core> {
   }
 
   void write(std::string hand, Caller caller, const TenantIdentity& identity, TenantEntries entries, TenantEntries differing) {
-    if (differing.empty()) return settle(hand, std::move(caller), identity, entries, EntriesWritten{true});
+    if (differing.empty()) return already(std::move(hand), std::move(caller), identity, std::move(entries));
     for (const auto& [key, value] : differing) entries.insert_or_assign(key, value);
     space.write(std::move(differing), options.deadline, strand,
                 [self = shared_from_this(), hand = std::move(hand), caller = std::move(caller), identity,
@@ -97,8 +97,23 @@ struct TenantWrites::Core : std::enable_shared_from_this<Core> {
                 });
   }
 
+  // Nothing differs, so nothing is written, and it is made only once it is known how many members hold it.
+  void already(std::string hand, Caller caller, const TenantIdentity& identity, TenantEntries entries) {
+    const auto prefix = identity_text(identity) + "/";
+    std::vector<std::string> keys;
+    for (const auto& [key, value] : entries)
+      if (key.starts_with(prefix)) keys.push_back(key);
+    space.holders(
+        std::move(keys), options.deadline, strand,
+        [self = shared_from_this(), hand = std::move(hand), caller = std::move(caller), identity, entries = std::move(entries)](EntriesHeld held) mutable {
+          if (!held.answered) return self->refuse(hand, caller, Outcome::unknown, "how many members hold the tenant is not known: " + held.why);
+          self->settle(hand, std::move(caller), identity, entries, EntriesWritten{true, held.held, held.sought, std::move(held.unseen)}, true);
+        });
+  }
+
   // The write is made, so the tenant is free for the next; the caller waits for its claims.
-  void settle(const std::string& hand, Caller caller, const TenantIdentity& identity, const TenantEntries& entries, const EntriesWritten& written) {
+  void settle(const std::string& hand, Caller caller, const TenantIdentity& identity, const TenantEntries& entries, const EntriesWritten& written,
+              bool already = false) {
     in_hand.erase(hand);
     auto here = tenants_of(entries);
     TenantSaved saved;
@@ -107,6 +122,7 @@ struct TenantWrites::Core : std::enable_shared_from_this<Core> {
     saved.held = written.held;
     saved.sought = written.sought;
     saved.unseen = written.unseen;
+    saved.already = already;
     if (const auto now = here.tenants.find(identity); now != here.tenants.end()) saved.tenant = std::move(now->second);
     claiming.settle(identity, strand, [caller = std::move(caller), saved = std::move(saved)](ClaimsSettled claims) mutable {
       saved.claims = std::move(claims);

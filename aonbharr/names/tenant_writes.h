@@ -44,7 +44,7 @@ struct TenantSaved {
     busy,         // another write of the tenant, or another add of the name, is in hand; nothing written
     refused,      // no record can carry it, or, but for an end, an entry of the tenant cannot be read; nothing written
     unavailable,  // the entries could not be read, or are still arriving; nothing written
-    unknown,      // asked of the store, and not known to be written
+    unknown,      // asked of the store, and not known to be written, or, where nothing differed, how many hold it
   };
   Outcome outcome = Outcome::unknown;
   TenantIdentity identity{};          // made, duplicate
