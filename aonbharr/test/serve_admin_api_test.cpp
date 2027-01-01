@@ -23,6 +23,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -32,9 +33,11 @@
 #include "aonbharr/names/tenant.h"
 #include "aonbharr/names/tenant_intake.h"
 #include "aonbharr/serve/admin_api.h"
+#include "aonbharr/serve/administrators_api.h"
 #include "aonbharr/serve/cache_control.h"
 #include "aonbharr/serve/listing_query.h"
 #include "aonbharr/test/fixtures/admin_kit.h"
+#include "aonbharr/test/fixtures/fake_administrators_space.h"
 #include "aonbharr/test/fixtures/keys.h"
 #include "aonbharr/test/fixtures/serving.h"
 #include "aonbharr/version.h"
@@ -98,6 +101,11 @@ class Administering : public HttpServing {
     kit = std::make_unique<dannan::admin::Api>(common, asked ? *asked : verifier, cluster.time, wall, cluster.world.io.get_executor(),
                                                dannan::status::ScopedLogger(log, "admin"));
     api->add_routes(*kit);
+    // The administrators' routes, over a space held in memory, so that all the document describes is served.
+    administrators = std::make_unique<AdministratorsApi>(
+        administrators_space, [] { return std::optional<std::string>{}; }, [] { return aonbharr::node::IssuerIdentity{1}; }, AdministratorsApiOptions{},
+        dannan::status::ScopedLogger(log, "aonbharr.administrators"));
+    administrators->add_routes(*kit);
     // The fixed routes, as the root has them.
     dannan::admin::CommonOptions fixed;
     fixed.cluster_id = "the-cluster";
@@ -111,6 +119,7 @@ class Administering : public HttpServing {
   }
   ~Administering() {
     shut();
+    administrators->stop();
     api->stop();
   }
 
@@ -140,9 +149,11 @@ class Administering : public HttpServing {
   const dannan::admin::ListSpec<dannan::admin::ClusterMember> members_spec = dannan::admin::cluster_spec();
   dannan::admin::VectorSource<dannan::admin::ClusterMember> members{
       members_spec, [] { return std::vector<dannan::admin::ClusterMember>{{"a-node", "node.example:7452", "up", aonbharr::version}}; }};
+  aonbharr::fixtures::FakeAdministratorsSpace administrators_space;
   std::unique_ptr<dannan::admin::Api> kit;
   std::unique_ptr<dannan::admin::Common> routes;
   std::unique_ptr<AdminApi> api;
+  std::unique_ptr<AdministratorsApi> administrators;
 };
 
 // Lugh's tokens beside the configured ones, as the root puts them together: the audience and the scopes'

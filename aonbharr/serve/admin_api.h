@@ -69,6 +69,11 @@ inline constexpr std::string_view admin_scope = "aonbharr:admin";
 dannan::json::object admin_document();
 // Its component schemas, by name, for the kit's ApiOptions::schemas: the document it serves refers to them.
 dannan::json::object admin_schemas();
+// What the document says of one of its routes (`path` as the document has it, under `/api/v1/`), for the
+// kit to serve: the kit's `components` holds schemas alone, so a parameter referred to is written out, and
+// the path's captures and the `default` answer are the kit's own, so neither is given. `limit` is stated as
+// `bounds` has it.
+dannan::admin::RouteOptions route_options(const dannan::json::object& document, std::string_view path, std::string_view method, const ListingBounds& bounds);
 
 struct AdminOptions {
   ListingBounds bounds;                 // a page's items: 100 unless asked, at most 1000

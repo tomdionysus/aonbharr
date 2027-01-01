@@ -502,30 +502,30 @@ AdministratorsApi::~AdministratorsApi() { stop(); }
 
 void AdministratorsApi::add_routes(dannan::admin::Api& api) {
   const std::string admin(admin_scope), tokens = administrators_route, token = tokens + "/{key}", issuers = issuers_route, issuer = issuers + "/{id}";
-  // HEAD wherever GET is (RFC 9110 9.1).
-  const auto reading = [](std::string summary) {
-    dannan::admin::RouteOptions out;
-    out.summary = std::move(summary);
+  const auto document = admin_document();
+  const auto& bounds = _core->options.bounds;
+  // What admin/openapi.json says of each, as the tenants' routes have it. HEAD wherever GET is (RFC 9110 9.1).
+  const auto reading = [&](std::string_view path) {
+    auto out = route_options(document, path, "get", bounds);
     out.head = true;
     return out;
   };
-  const auto writing = [&](std::string summary) {
-    dannan::admin::RouteOptions out;
-    out.summary = std::move(summary);
+  const auto writing = [&](std::string_view path, std::string_view method) {
+    auto out = route_options(document, path, method, bounds);
     out.deadline = _core->options.deadline * 2;
     out.body_bytes = _core->options.body_bytes;
     return out;
   };
   const auto to = [core = _core](void (Core::*handle)(const CallPtr&)) { return [core, handle](CallPtr call) { (*core.*handle)(call); }; };
-  api.add(Verb::get, tokens, admin, to(&Core::list_tokens), reading("The administrators' tokens, by their hashes"));
-  api.add(Verb::get, token, admin, to(&Core::one_token), reading("One administrator's token"));
-  api.add(Verb::put, token, admin, to(&Core::put_token), writing("Make or change a token by its hash"));
-  api.add(Verb::delete_, token, admin, to(&Core::end_token), writing("Withdraw a token for good"));
-  api.add(Verb::get, issuers, admin, to(&Core::list_issuers), reading("The trusted issuers"));
-  api.add(Verb::get, issuer, admin, to(&Core::one_issuer), reading("One trusted issuer"));
-  api.add(Verb::post, issuers, admin, to(&Core::add_issuer), writing("Trust an issuer"));
-  api.add(Verb::put, issuer, admin, to(&Core::put_issuer), writing("Change a trusted issuer"));
-  api.add(Verb::delete_, issuer, admin, to(&Core::end_issuer), writing("Withdraw a trusted issuer for good"));
+  api.add(Verb::get, tokens, admin, to(&Core::list_tokens), reading("/administrators"));
+  api.add(Verb::get, token, admin, to(&Core::one_token), reading("/administrators/{key}"));
+  api.add(Verb::put, token, admin, to(&Core::put_token), writing("/administrators/{key}", "put"));
+  api.add(Verb::delete_, token, admin, to(&Core::end_token), writing("/administrators/{key}", "delete"));
+  api.add(Verb::get, issuers, admin, to(&Core::list_issuers), reading("/issuers"));
+  api.add(Verb::get, issuer, admin, to(&Core::one_issuer), reading("/issuers/{id}"));
+  api.add(Verb::post, issuers, admin, to(&Core::add_issuer), writing("/issuers", "post"));
+  api.add(Verb::put, issuer, admin, to(&Core::put_issuer), writing("/issuers/{id}", "put"));
+  api.add(Verb::delete_, issuer, admin, to(&Core::end_issuer), writing("/issuers/{id}", "delete"));
 }
 
 void AdministratorsApi::stop() {

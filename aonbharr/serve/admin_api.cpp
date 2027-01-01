@@ -56,9 +56,8 @@ json::object described(const names::ListedPath& listed) {
 // past a file.
 std::string resumed_from(const std::string& place) { return place.ends_with('/') ? place + past_every_key : place; }
 
-// What openapi.json says of a route, for the document the kit serves. That one's `components` holds
-// schemas alone, so a parameter referred to is written out; the kit adds the path's captures and the
-// `default` answer itself, so neither is given.
+}  // namespace
+
 dannan::admin::RouteOptions route_options(const json::object& document, std::string_view path, std::string_view method, const ListingBounds& bounds) {
   const auto& route = document.at("paths").at(path).at(method).as_object();
   dannan::admin::RouteOptions out;
@@ -85,8 +84,6 @@ dannan::admin::RouteOptions route_options(const json::object& document, std::str
     if (status != "default") out.responses[status] = response;
   return out;
 }
-
-}  // namespace
 
 json::object admin_document() {
   auto out = json::parse(admin_document_text).value().as_object();

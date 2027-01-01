@@ -360,6 +360,387 @@
         }
       }
     },
+    "/administrators": {
+      "get": {
+        "summary": "The administrators' tokens, by their hashes",
+        "x-scope": "aonbharr:admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          },
+          {
+            "$ref": "#/components/parameters/sort"
+          },
+          {
+            "$ref": "#/components/parameters/filter"
+          },
+          {
+            "$ref": "#/components/parameters/q"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "next"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdministratorToken"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The cursor of the next page; null on the last"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/administrators/{key}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/key"
+        }
+      ],
+      "get": {
+        "summary": "One administrator's token",
+        "x-scope": "aonbharr:admin",
+        "responses": {
+          "200": {
+            "description": "The token, or its key and `unreadable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdministratorToken"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Make or change a token by its hash",
+        "x-scope": "aonbharr:admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewToken"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The token as changed, or as made on a copy that was not whole",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdministratorToken"
+                }
+              }
+            },
+            "headers": {
+              "Tir-Spread": {
+                "description": "Set when fewer nodes hold the write than were sought: held=<n>, sought=<m>",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The token as made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdministratorToken"
+                }
+              }
+            },
+            "headers": {
+              "Tir-Spread": {
+                "description": "Set when fewer nodes hold the write than were sought: held=<n>, sought=<m>",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Withdraw a token for good",
+        "x-scope": "aonbharr:admin",
+        "responses": {
+          "200": {
+            "description": "Withdrawn, now or before",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Withdrawal"
+                }
+              }
+            },
+            "headers": {
+              "Tir-Spread": {
+                "description": "Set when fewer nodes hold the write than were sought: held=<n>, sought=<m>",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/issuers": {
+      "get": {
+        "summary": "The trusted issuers",
+        "x-scope": "aonbharr:admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/cursor"
+          },
+          {
+            "$ref": "#/components/parameters/sort"
+          },
+          {
+            "$ref": "#/components/parameters/filter"
+          },
+          {
+            "$ref": "#/components/parameters/q"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of issuers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "next"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Issuer"
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The cursor of the next page; null on the last"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "summary": "Trust an issuer, under an id drawn here",
+        "x-scope": "aonbharr:admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewIssuer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issuer as made on a copy that was not whole",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issuer"
+                }
+              }
+            },
+            "headers": {
+              "Tir-Spread": {
+                "description": "Set when fewer nodes hold the write than were sought: held=<n>, sought=<m>",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The issuer's path",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The issuer as made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issuer"
+                }
+              }
+            },
+            "headers": {
+              "Tir-Spread": {
+                "description": "Set when fewer nodes hold the write than were sought: held=<n>, sought=<m>",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Location": {
+                "description": "The issuer's path",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/issuers/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "summary": "One trusted issuer",
+        "x-scope": "aonbharr:admin",
+        "responses": {
+          "200": {
+            "description": "The issuer, or its id and `unreadable`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issuer"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "summary": "Change a trusted issuer",
+        "x-scope": "aonbharr:admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewIssuer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issuer as changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issuer"
+                }
+              }
+            },
+            "headers": {
+              "Tir-Spread": {
+                "description": "Set when fewer nodes hold the write than were sought: held=<n>, sought=<m>",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Withdraw a trusted issuer for good",
+        "x-scope": "aonbharr:admin",
+        "responses": {
+          "200": {
+            "description": "Withdrawn, now or before",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Withdrawal"
+                }
+              }
+            },
+            "headers": {
+              "Tir-Spread": {
+                "description": "Set when fewer nodes hold the write than were sought: held=<n>, sought=<m>",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/health": {
       "servers": [
         {
@@ -493,6 +874,26 @@
         "required": true,
         "schema": {
           "type": "string"
+        }
+      },
+      "key": {
+        "name": "key",
+        "in": "path",
+        "required": true,
+        "description": "The token's SHA-256, 64 hex digits",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "The issuer's id, 32 hex digits",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
         }
       }
     },
@@ -998,6 +1399,188 @@
               "string",
               "null"
             ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewToken": {
+        "type": "object",
+        "required": [
+          "subject",
+          "scopes"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "AdministratorToken": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The token's SHA-256; the token itself is never held"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unreadable": {
+            "type": "boolean",
+            "description": "The record cannot be read: it grants nothing, and a DELETE withdraws it"
+          },
+          "remaining": {
+            "$ref": "#/components/schemas/Remaining"
+          },
+          "whole": {
+            "type": "boolean",
+            "description": "false when this node's copy was not whole at the write: what it says of others is not known"
+          },
+          "spread": {
+            "$ref": "#/components/schemas/Spread"
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewIssuer": {
+        "type": "object",
+        "required": [
+          "url",
+          "root"
+        ],
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string",
+            "description": "The issuer's root certificate, PEM"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Issuer": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "root": {
+            "type": "string",
+            "description": "The issuer's root certificate, PEM"
+          },
+          "same_url": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of the other issuers of this URL, made apart on nodes cut off from one another"
+          },
+          "unreadable": {
+            "type": "boolean",
+            "description": "The record cannot be read: it is trusted for nothing, and a DELETE withdraws it"
+          },
+          "remaining": {
+            "$ref": "#/components/schemas/Remaining"
+          },
+          "whole": {
+            "type": "boolean",
+            "description": "false when this node's copy was not whole at the write: what it says of others is not known"
+          },
+          "spread": {
+            "$ref": "#/components/schemas/Spread"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Withdrawal": {
+        "type": "object",
+        "required": [
+          "withdrawn"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "withdrawn": {
+            "const": true,
+            "description": "For good: the key or id is never used again"
+          },
+          "remaining": {
+            "$ref": "#/components/schemas/Remaining"
+          },
+          "whole": {
+            "type": "boolean",
+            "description": "false when this node's copy was not whole at the write: what it says of others is not known"
+          },
+          "spread": {
+            "$ref": "#/components/schemas/Spread"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Remaining": {
+        "type": "object",
+        "required": [
+          "admin_tokens",
+          "issuers"
+        ],
+        "description": "What this node's view holds after a write that may have taken the last administrator away",
+        "properties": {
+          "admin_tokens": {
+            "type": "boolean"
+          },
+          "issuers": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Spread": {
+        "type": "object",
+        "required": [
+          "held",
+          "sought"
+        ],
+        "properties": {
+          "held": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sought": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "additionalProperties": false
