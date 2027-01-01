@@ -236,6 +236,19 @@ TEST(ServeTenantApi, ATagInIfMatchIsRefusedNamingWhatGuardsAMergedObject) {
   EXPECT_EQ(here.space.writes.size(), 1u);
 }
 
+// If-Held is refused until Dannan 0.16.0 brings it, never run unguarded (the administrators' route design).
+TEST(ServeTenantApi, IfHeldIsRefusedUntilItCanBeKeptAndNothingIsWritten) {
+  OfTenants here;
+  here.make("acme");
+  const auto guarded = admin + "If-Held: \"x\"\r\n";
+  for (const auto& got : {here.send("POST", tenants_route, body_of("bolt", R"("b.org")"), guarded), here.send("PUT", at(first_id), body_of("bolt"), guarded),
+                          here.send("DELETE", at(first_id), {}, guarded)}) {
+    expect_error(got, 501, "aonbharr.if_held");
+    EXPECT_NE(got.body().find("If-Held"), std::string::npos) << got.body();
+  }
+  EXPECT_EQ(here.space.writes.size(), 1u);
+}
+
 TEST(ServeTenantApi, OneThatCannotBeReadWholeIsSaidToBeAndCanBeEnded) {
   OfTenants here;
   here.make("acme");
