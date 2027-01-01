@@ -1,6 +1,6 @@
 # The administrators' admin route
 
-A design, for the coordinator before any code. It carries out the conformance note's
+A design, for the coordinator before any code, amended by its answers (below). It carries out the conformance note's
 "Administrators" (`2026-12-26-cluster-conformance.md`): tokens and issuers are records of
 the merged space `aonbharr.administrators`, where the later write wins and a withdrawal is
 final (Tom: "removing an administrator is FINAL. A removal marker beats any later edit, and
@@ -15,13 +15,13 @@ On Dannan's admin kit, beside the tenants (`serve/tenant_api.h`), by the stack's
 
 | Route | Scope | Answer |
 |---|---|---|
-| `GET /api/v1/administrators` | `aonbharr:admin` | a page of tokens: `key`, `subject`, `name`, `scopes` |
-| `GET /api/v1/administrators/{key}` | `aonbharr:admin` | the token; 410 once withdrawn; 404 if never seen |
+| `GET /api/v1/administrators` | `aonbharr:admin` | a page of tokens: `key`, `subject`, `name`, `scopes`; one that cannot be read is `key` and `unreadable` |
+| `GET /api/v1/administrators/{key}` | `aonbharr:admin` | the token, or `key` and `unreadable`; 410 once withdrawn; 404 if never seen |
 | `PUT /api/v1/administrators/{key}` | `aonbharr:admin` | makes (201) or changes (200) it; 410 if withdrawn |
 | `DELETE /api/v1/administrators/{key}` | `aonbharr:admin` | withdraws it for good: 200, and 200 again if already withdrawn |
 | `GET /api/v1/issuers` | `aonbharr:admin` | a page of issuers: `id`, `url`, `root` (PEM) |
 | `GET /api/v1/issuers/{id}` | `aonbharr:admin` | the issuer; 410 once withdrawn |
-| `POST /api/v1/issuers` | `aonbharr:admin` | a new issuer, its 16-byte id drawn here: 201 with `Location` |
+| `POST /api/v1/issuers` | `aonbharr:admin` | a new issuer, its 16-byte id drawn here: 201 with `Location`; 409 naming the id if this node holds its URL |
 | `PUT /api/v1/issuers/{id}` | `aonbharr:admin` | changes it: 200; 404 if never made; 410 if withdrawn |
 | `DELETE /api/v1/issuers/{id}` | `aonbharr:admin` | withdraws it for good, as for a token |
 
@@ -34,7 +34,10 @@ On Dannan's admin kit, beside the tenants (`serve/tenant_api.h`), by the stack's
   would be taken for one that did. Text bounds are those of the record (256 bytes, 64
   scopes, 64 KiB for an issuer's root), past them 400; a body past 1 MiB is 413.
 - Reading them takes `aonbharr:admin`, not `aonbharr:read`. A hash gives no way in, but the
-  list of who may change the cluster is the admin's business (question 1).
+  list of who may change the cluster is the admin's business.
+- A record that cannot be read (`administrators_of`'s `refused`) grants nothing. It is
+  listed by its key with `"unreadable": true`, as a tenant is, so it is never hidden, and a
+  DELETE withdraws it like any other.
 - The tokens and issuers of a node's own settings (the break-glass) are not records and are
   not listed here; a node's status says it holds some and names none.
 
@@ -49,13 +52,34 @@ On Dannan's admin kit, beside the tenants (`serve/tenant_api.h`), by the stack's
   change made cut off elsewhere does not bring it back: the reading ranks the withdrawal
   first (`administrators_of`).
 - `If-Match` is refused (412 with the reason), as no node can promise that nobody else
-  changed a merged object. `If-Held` is taken once Dannan 0.16.0 brings `Call::if_held`;
-  until then the field is ignored, as for tenants.
-- The last administrator. A withdrawal that would leave this node's view with no token
-  holding `aonbharr:admin` is refused, 409, naming the reason. It is judged on this node's
-  view only, so two nodes cut off from each other could each withdraw one of the last two;
-  the way back is the break-glass, a new token put in a node's settings (Tom's ruling on
-  break-glass). Question 2 asks whether to keep this guard at all.
+  changed a merged object. `If-Held` is taken once Dannan 0.16.0 brings `Call::if_held`.
+  Until then a request that carries it is refused, 501 with the reason, and never run
+  unguarded: a guard dropped in silence is a write its caller believed was guarded. The
+  tenants' API does the same, in the same change.
+- No guard on the last administrator. A withdrawal always goes through. A guard that
+  counts tokens would miss an administrator who comes through an issuer, would let a real
+  lock-out pass (the last issuer withdrawn, or a PUT that drops the scope), and would
+  refuse to withdraw a stolen token because it is the last one. Instead the answer to a
+  DELETE, and to a PUT that takes `aonbharr:admin` away, says what this node's view still
+  holds: `"remaining": {"admin_tokens": <bool>, "issuers": <bool>}`. The page asks for
+  confirmation beforehand, in plain words, when neither would be left, and names the
+  break-glass (a token in a node's own settings) as the way back.
+- A copy that is not whole. While this node's copy of the space is not whole (no entry
+  yet, or still catching up: what `HeldAdministrators`' `lacking` reports), a GET and a
+  list answer 503 with that reason, as the verifier does, never a short list that looks
+  complete, nor a 404 or 410 stated as fact. A DELETE still goes through: the marker is
+  written and the answer says `"whole": false`. A PUT goes through too and answers 200,
+  never 201, with `"whole": false`, since whether the record is new cannot be told; a
+  withdrawal this node has not heard of yet wins over it when it arrives.
+- Two issuers with one URL. A POST whose URL this node already holds, in a record not
+  withdrawn, is 409 naming that record's id, and writes nothing. Two nodes apart can
+  still each make one. Both then stand, as two administrators each chose to trust that
+  root, and a call to the issuer is checked against either root; the list marks each with
+  `"same_url": [<the other ids>]`, so that one can be withdrawn.
+- Withdrawing an issuer. Every request is verified anew against this node's copy as it is
+  then, and nothing is kept per sign-in. So from the moment the withdrawal is in this
+  node's copy, the next request carrying a token from that issuer is refused (401),
+  however long the token has left to run, and the keys read from that issuer are dropped.
 - Each write is logged at INFO with the key or id, the scopes and the caller's subject,
   never a token.
 
@@ -66,12 +90,11 @@ base (`../tir-admin/docs/admin-base.md`): real paths (`/administrators`,
 `/administrators/{key}`, `/issuers`, `/issuers/{id}`) under the injected base, refresh and
 hard links working, dark and light.
 
-Making a token has one question (question 3). Recommended: the page draws 32 random bytes
-with `crypto.getRandomValues`, shows the token once to copy, and sends only its SHA3-256.
-The browser's WebCrypto has no SHA3, so the page carries SHA3-256 written by hand
-(Keccak-f[1600], about 150 lines, checked against the FIPS 202 vectors), not a library.
-The other way is a command, `aonbharrd token`, that prints a token and its hash on the
-operator's own machine, with the page taking only a hash.
+Tokens are for programs; people sign in through an issuer, never by pasting a token. The
+page makes no token and computes no hash. It names the command that does,
+`dannan-admin token` (Dannan's tools, from 0.16.0), which draws a token, prints it once
+and prints the line with its hash, and it takes the subject, the name, the scopes and
+that hash. There is no `aonbharrd token`, and no SHA3-256 in the page.
 
 ## Tests, red first
 
@@ -80,9 +103,18 @@ operator's own machine, with the page taking only a hash.
 - A withdrawal wins over a change made later on another node, and over one made before
   and brought after; a withdrawn key is 410 on GET and PUT and is never listed.
 - A withdrawal sent twice is 200 twice and writes one marker.
-- The last `aonbharr:admin` token in the node's view is not withdrawn (if question 2 keeps
-  the guard).
-- `If-Match` is refused; the page's SHA3-256 against the FIPS 202 vectors; the document
+- The last `aonbharr:admin` token and the last issuer are withdrawn like any other, and
+  the answer's `remaining` says so; a PUT that drops the scope says so too.
+- An unreadable record is listed by key as `unreadable`, and a DELETE withdraws it.
+- A request with `If-Held` is 501 with the reason and writes nothing, here and on the
+  tenants' API.
+- While the copy is not whole: GET and the list are 503 with the reason; a DELETE writes
+  its marker and says `"whole": false`; a PUT is 200 with `"whole": false`, never 201.
+- A POST of a URL this node holds is 409 naming the id; two issuers with one URL made
+  apart both stand, marked `same_url`, and a call is checked against either root.
+- A token from an issuer is refused on the first request after the withdrawal is in this
+  node's copy.
+- `If-Match` is refused; the document
   (`admin/openapi.json`) describes every answer.
 
 ## Limits beside the reference's
@@ -98,10 +130,12 @@ Dagda's G1 (a space opened with its kind and rule) and Dannan's `member` event (
 for the seed; the route itself is written against our port with its fake now, and runs on
 the real space with the adapters.
 
-## Questions
+## The coordinator's answers (2027-01-01)
 
-1. Reading the list takes `aonbharr:admin` (recommended) or `aonbharr:read`?
-2. Refuse withdrawing the last `aonbharr:admin` token in the node's view (recommended), or
-   allow it, leaving the break-glass as the way back?
-3. Tokens made in the page, with SHA3-256 by hand (recommended), or by a command, with the
-   page taking only a hash?
+1. Reading takes `aonbharr:admin`.
+2. No guard on the last token: the answer's `remaining` field and the page's
+   confirmation instead.
+3. The page takes a hash, made by `dannan-admin token`.
+
+The mends above follow from them: unreadable records shown, `If-Held` refused until
+0.16.0, the copy that is not whole, two issuers with one URL, and withdrawing an issuer.
