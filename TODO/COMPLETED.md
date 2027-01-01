@@ -15,6 +15,8 @@ The record, newest first. `ACTIVE.md` is the plan.
   (`8f06795`): named 68 of 68; the suite's result on `9f8fc73` stands (the coordinator).
 - The blackraven.co.nz page went to the coordinator and was accepted as the draft, with five changes
   made; a tenant's own 404 page is listed as a capability gap.
+- Merged `feature/cluster-model` (`8f06795`) to `develop` as `af58dd8` on Tom's word; the merged tree
+  equals the tested tip (develop's one commit, the workflows' checkout, was already on the branch).
 
 ## 2027-01-01: history rewritten, and the run on it
 

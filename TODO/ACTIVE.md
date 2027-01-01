@@ -21,7 +21,7 @@ are done (`COMPLETED.md`). In this order:
    named SHA3-256 there (`f398f01` red, `8f06795`, 68 of 68 by name; the suite's result stands, as
    the coordinator ruled). It stays off the real space until Dagda's G1. Two cases wait for Lugh's
    verifier release (an issuer withdrawn is refused at the next request; a call checked against
-   either of two roots of one URL). The merge to `develop`: see "Waiting on Tom" below.
+   either of two roots of one URL). Merged to `develop` as `af58dd8` (Tom, 2027-01-01).
 3. blackraven.co.nz: the one-page plan (`build/live/blackraven-plan.md`, private) is accepted by the
    coordinator as the draft, with its five changes made. Nothing live before the tags of Dannan 0.16.0
    and Dagda 0.9.0, our gate on them, and Tom's yes to each step; the site stays on CloudFront
@@ -160,7 +160,7 @@ and fakes are written against them now. Hosts move onto the real thing when
 Dannan's contract 2 works (its step 7).
 
 Answered on 2026-12-26: feature branches, designs included, may be committed and
-pushed, and a merge to `develop`, a tag or a release still needs Tom's yes (Tom);
+pushed (Tom). Merges to `develop` since 2027-01-01: see Decisions, "Green feature work merges";
 the trial stops (Tom; done); tenants are merged fields and single-key claims, which
 replaces "the tenant commit waits for the model" (the coordinator). The cluster
 design's first releases are Dannan 0.16.0 and Dagda 0.9.0 (Tom, 16:00Z; Dannan's
@@ -328,6 +328,15 @@ tests written with their code were not each watched failing.
 | Aonbharr | A capability gap: a tenant's own page for a 404, as nginx's `error_page` gives; today a missing path is the plain 404 (the coordinator, 2027-01-01: listed, not in this release) | A release after this one; its design note first, with nginx's `error_page` as the reference. |
 
 ## Decisions
+
+### Green feature work merges (Tom, directly, 2027-01-01)
+
+Green feature work is merged to `develop` and pushed without asking: the branch's gate (the
+release build and the whole suite once on the cluster) passed at the tip merged. Tags, releases,
+version numbers, live installs, force pushes and remote deletions still need his fresh yes. This
+replaces "a merge to `develop` still needs Tom's yes" (2026-12-26) and the merge's wait for Dannan
+0.16.0 and Dagda 0.9.0 (2026-12-25 and 26); the first install still waits for them. The first such
+merge: `feature/cluster-model` at `8f06795`, as `af58dd8`.
 
 ### The administrators' route's statuses (the coordinator, 2027-01-01)
 
@@ -716,7 +725,7 @@ The coordinator drafts the web standard's amendment for Tom; nobody else edits i
 `feature/admin-kit` goes on being built and tested against Dannan's develop,
 unmerged.
 
-**The first install and the merge wait for Dannan 0.16.0 and Dagda 0.9.0** (Tom,
+**The first install waits for Dannan 0.16.0 and Dagda 0.9.0; the merge no longer does** (Tom,
 2026-12-25, "Hold the releases", and 2026-12-26, relayed): the two carry the cluster
 design, and the kit items that were to be 0.17.0. This replaces waiting for 0.17.0. The
 install is to have the dashboard, whose checks need those items and the library. Its
