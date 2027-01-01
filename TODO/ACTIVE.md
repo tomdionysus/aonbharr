@@ -19,7 +19,13 @@ are done (`COMPLETED.md`). In this order:
    same identity finds the tenant here, writes nothing (nothing differs) and answers `made` with held 0
    of 0, which the API gives as a change that reached its spread. `FakeTenantSpace` has no write that
    lands here and is not known elsewhere (`lose_writes` lands nothing): the case needs that knob
-   first. Then the case, red, then the code, then the intake's disabled case goes.
+   first. Then the case, red, then the code, then the intake's disabled case goes. Proved by reading:
+   `Spread::is_short()` is `held < sought`, so 0 of 0 is answered as whole. Writing the same values
+   again is not safe (the later write of a field stands, so it can undo a change made meanwhile on
+   another node) and contradicts `AnAddMadeAgainIsTheSameTenantAndOneEndedStaysEnded`. Put to the
+   coordinator (2027-01-01) with A recommended: ask the store how far the entries read have spread
+   (perhaps a Dagda ask), `unknown` meanwhile when nothing differs and no spread was learnt. Held
+   until it rules.
 2. The administrators' admin route is done on `feature/cluster-model` and accepted by the
    coordinator (2027-01-01): the statuses as ruled (`68d7c18`), the routes described in
    `admin/openapi.json` (`9f8fc73`, the suite once 591 of 591, two disabled as before), and the key
