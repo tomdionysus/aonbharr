@@ -243,7 +243,7 @@ TEST(ServeTenantApi, IfHeldIsRefusedUntilItCanBeKeptAndNothingIsWritten) {
   const auto guarded = admin + "If-Held: \"x\"\r\n";
   for (const auto& got : {here.send("POST", tenants_route, body_of("bolt", R"("b.org")"), guarded), here.send("PUT", at(first_id), body_of("bolt"), guarded),
                           here.send("DELETE", at(first_id), {}, guarded)}) {
-    expect_error(got, 501, "aonbharr.if_held");
+    expect_error(got, 400, "aonbharr.if_held");
     EXPECT_NE(got.body().find("If-Held"), std::string::npos) << got.body();
   }
   EXPECT_EQ(here.space.writes.size(), 1u);

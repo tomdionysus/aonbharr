@@ -10,7 +10,8 @@
 // "removing an administrator is FINAL. A removal marker beats any later edit, and is kept for good", and Tir
 // Admin's contract (../tir-admin/docs/admin-api.md, "Changes"): a write short of its spread is a success that
 // says so, never 204; If-Match is refused on a merged object; a read of a copy that is not whole is 503.
-// RFC 9110 15.5.11 (410), 15.6.2 (501), 13.1.1 (If-Match), 9.1 (HEAD wherever GET is), 10.2.2 (Location).
+// The contract's error table, which has no 410 or 501: a withdrawn record is 404 to GET and 409 to PUT. RFC 9110 13.1.1 (If-Match), 9.1 (HEAD wherever GET
+// is), 10.2.2 (Location).
 
 #include <gtest/gtest.h>
 
@@ -187,8 +188,8 @@ TEST(ServeAdministratorsApi, AWithdrawalIsFinalAndSentTwiceWritesOneMarker) {
   EXPECT_EQ(again.result_int(), 200u) << again.body();
   EXPECT_EQ(here.space.writes.size(), 2u) << "the second withdrawal writes nothing";
 
-  expect_error(here.read(token_at(first_key)), 410, "aonbharr.withdrawn");
-  expect_error(here.send("PUT", token_at(first_key), token_body("ci")), 410, "aonbharr.withdrawn");
+  expect_error(here.read(token_at(first_key)), 404, "aonbharr.withdrawn");
+  expect_error(here.send("PUT", token_at(first_key), token_body("ci")), 409, "aonbharr.withdrawn");
   EXPECT_EQ(here.space.writes.size(), 2u);
   EXPECT_EQ(here.listed(administrators_route), std::vector<std::string>{});
   expect_error(here.read(token_at(second_key)), 404, "not_found");
@@ -201,14 +202,14 @@ TEST(ServeAdministratorsApi, AWithdrawalWinsOverAChangeMadeLaterElsewhereAndOver
   // Another node, cut off, changed the record after the withdrawal; the change arrives here.
   dannan::admin::Token later{"ci", std::string("CI"), digest_of('a'), {std::string(admin_scope)}};
   here.space.entries[stored_token('a')] = node::encode(later);
-  expect_error(here.read(token_at(first_key)), 410, "aonbharr.withdrawn");
+  expect_error(here.read(token_at(first_key)), 404, "aonbharr.withdrawn");
   EXPECT_EQ(here.listed(administrators_route), std::vector<std::string>{});
 
   // Withdrawn here before its record came: the record, brought after, grants nothing.
   ASSERT_EQ(here.send("DELETE", token_at(second_key)).result_int(), 200u);
   later.digest = digest_of('b');
   here.space.entries[stored_token('b')] = node::encode(later);
-  expect_error(here.read(token_at(second_key)), 410, "aonbharr.withdrawn");
+  expect_error(here.read(token_at(second_key)), 404, "aonbharr.withdrawn");
   EXPECT_EQ(here.listed(administrators_route), std::vector<std::string>{});
 }
 
@@ -257,7 +258,7 @@ TEST(ServeAdministratorsApi, IfHeldIsRefusedUntilItCanBeKeptAndNothingIsWritten)
   const auto guarded = admin + "If-Held: \"x\"\r\n";
   for (const auto& got : {here.send("PUT", token_at(first_key), token_body("ci"), guarded), here.send("DELETE", token_at(first_key), {}, guarded),
                           here.send("POST", issuers_route, issuer_body("https://id.example"), guarded)}) {
-    expect_error(got, 501, "aonbharr.if_held");
+    expect_error(got, 400, "aonbharr.if_held");
     EXPECT_NE(got.body().find("If-Held"), std::string::npos) << got.body();
   }
   EXPECT_EQ(here.space.writes.size(), 1u);
@@ -314,8 +315,8 @@ TEST(ServeAdministratorsApi, AnIssuerIsMadeUnderTheIdentityDrawnAndItsUrlIsNotTr
   expect_error(here.send("PUT", issuer_at(second_issuer), issuer_body("https://other.example")), 404, "not_found");
 
   ASSERT_EQ(here.send("DELETE", issuer_at(first_issuer)).result_int(), 200u);
-  expect_error(here.read(issuer_at(first_issuer)), 410, "aonbharr.withdrawn");
-  expect_error(here.send("PUT", issuer_at(first_issuer), issuer_body("https://id.example")), 410, "aonbharr.withdrawn");
+  expect_error(here.read(issuer_at(first_issuer)), 404, "aonbharr.withdrawn");
+  expect_error(here.send("PUT", issuer_at(first_issuer), issuer_body("https://id.example")), 409, "aonbharr.withdrawn");
   EXPECT_EQ(here.trust("https://id.example"), second_issuer) << "trusted again under a new identity";
   EXPECT_EQ(here.listed(issuers_route, "id"), std::vector<std::string>{second_issuer});
 }
