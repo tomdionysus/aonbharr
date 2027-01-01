@@ -8,7 +8,7 @@ The record, newest first. `ACTIVE.md` is the plan.
   not in the contract's table, so the design was amended (`0f2e85e`), the expectations changed
   (`207858f`, red on the kit's refusal of the old statuses), the code followed (`68d7c18`): named 34 of
   34, the suite once 590 of 590 on buildc, release, GCC, -j1.
-- The document's case (`29383ed`, red: routes missing), the document and routes from it (`5e8f913`):
+- The document's case (`29383ed`, red: routes missing), the document and routes from it (`9f8fc73`):
   named 68 of 68; the suite on it pending at the handoff.
 
 ## 2027-01-01: history rewritten, and the run on it

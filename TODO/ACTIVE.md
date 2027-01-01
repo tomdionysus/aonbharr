@@ -19,7 +19,7 @@ are done (`COMPLETED.md`). In this order:
    `TODO/2027-01-01-administrators-route.md` on `feature/cluster-model`. Reds seen (16 of 16 on the stub);
    the code answers the statuses the coordinator ruled (Decisions): `68d7c18`, 34 of 34 by name, the
    suite once 590 of 590 (two disabled, as before). The document's case `29383ed` was seen red (the
-   routes missing from `admin/openapi.json`); `5e8f913` describes them there, the routes read it as the
+   routes missing from `admin/openapi.json`); `9f8fc73` describes them there, the routes read it as the
    tenants' do, and the admin API's fixture serves them: 68 of 68 by name (ServeAdministratorsApi,
    ServeTenantApi, ServeAdminApi, AdminApi, IocCheck); the suite once on it is running. Then: push
    feature/cluster-model after the name scan, tell the coordinator. The route stays off the real space
