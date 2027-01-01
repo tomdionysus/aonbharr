@@ -49,9 +49,10 @@ struct TenantSaved {
   Outcome outcome = Outcome::unknown;
   TenantIdentity identity{};          // made, duplicate
   std::optional<NamedTenant> tenant;  // as it stands: made, duplicate; none once ended
-  std::size_t held = 0;               // made: as EntriesWritten; both 0 when nothing differed
+  std::size_t held = 0;               // made: as EntriesWritten, or as EntriesHeld when nothing differed
   std::size_t sought = 0;
   std::vector<std::string> unseen;  // the members not known to hold it, for a log
+  bool already = false;             // made: nothing differed, so nothing was written
   ClaimsSettled claims;             // made
   std::string why;                  // for a log; never a value
 };

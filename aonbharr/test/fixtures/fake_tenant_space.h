@@ -9,7 +9,8 @@
 
 // The tenants' merged space in memory, answered by posts. `before_write` runs before a write lands, so that
 // a test puts another node's write exactly there, and `before_version` before a version is told;
-// `lose_writes` answers that the end is not known. An entry's versions are counted from 1, each value it is
+// `lose_writes` answers that the end is not known, and `lands_unknown` so answers a write that lands here.
+// `holders` answers `held` of `sought`, or not at all while `unheld`. An entry's versions are counted from 1, each value it is
 // found to hold when the space is asked anything being the next. Used from one thread.
 
 #include <boost/asio/post.hpp>
@@ -44,11 +45,12 @@ class FakeTenantSpace final : public names::TenantSpace {
     if (before_write) before_write();
     count();
     names::EntriesWritten out;
-    out.written = !lose_writes;
-    if (lose_writes) {
+    out.written = !lose_writes && !lands_unknown;
+    if (!lose_writes)
+      for (const auto& [key, value] : wanted) entries.insert_or_assign(key, value);
+    if (!out.written) {
       out.why = "past its deadline";
     } else {
-      for (const auto& [key, value] : wanted) entries.insert_or_assign(key, value);
       out.held = held;
       out.sought = sought;
       out.unseen = unseen;
@@ -62,6 +64,22 @@ class FakeTenantSpace final : public names::TenantSpace {
   void release() {
     hold_writes = false;
     for (const auto& tell : std::exchange(_held, {})) tell();
+  }
+
+  void holders(std::vector<std::string> keys, std::chrono::milliseconds, boost::asio::any_io_executor executor,
+               std::function<void(names::EntriesHeld)> done) override {
+    count();
+    names::EntriesHeld out;
+    out.answered = !unheld;
+    if (unheld) {
+      out.why = "no member answered in time";
+    } else {
+      out.held = held;
+      out.sought = sought;
+      out.unseen = unseen;
+    }
+    holders_asked.push_back(std::move(keys));
+    boost::asio::post(executor, [done = std::move(done), out = std::move(out)]() mutable { done(std::move(out)); });
   }
 
   void version(std::string key, std::chrono::milliseconds, boost::asio::any_io_executor executor, std::function<void(names::EntryVersioned)> done) override {
@@ -99,11 +117,14 @@ class FakeTenantSpace final : public names::TenantSpace {
   bool unreadable = false;
   bool unlooked = false;  // `seen` cannot be answered
   bool lose_writes = false;
-  bool hold_writes = false;  // a write lands and is answered at release()
+  bool lands_unknown = false;  // a write lands here, and its end is not learnt
+  bool unheld = false;         // `holders` is not answered
+  bool hold_writes = false;    // a write lands and is answered at release()
   std::function<void()> before_write;
   std::function<void(const std::string& key)> before_version;
   std::function<void()> after_seen;
   std::vector<names::TenantEntries> writes;                         // as asked, in order
+  std::vector<std::vector<std::string>> holders_asked;              // as asked, in order
   std::map<std::string, std::vector<dannan::net::Bytes>> versions;  // the values each entry has had
 
  private:

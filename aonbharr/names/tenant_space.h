@@ -11,8 +11,8 @@
 // node holds. A claim names the entry that asked for it (names/claim_record.h), so the space also says which
 // version of an entry stands here and whether one named elsewhere has been seen.
 //
-// Dagda's merged spaces do not say yet how many members hold a write, so it has a fake and no adapter, and
-// nothing in the daemon uses it until they do.
+// Dagda's merged spaces do not say yet how many members hold a write, or entries already held, so it has a
+// fake and no adapter, and nothing in the daemon uses it until they do.
 
 #include <boost/asio/any_io_executor.hpp>
 #include <chrono>
@@ -38,6 +38,14 @@ struct EntriesWritten {
   std::size_t held = 0;                  // the members known to hold it
   std::size_t sought = 0;                // the members it was meant for
   std::vector<std::string> unseen = {};  // those of them not known to hold it, for a log
+  std::string why = {};                  // for a log
+};
+
+struct EntriesHeld {
+  bool answered = false;                 // else `why`
+  std::size_t held = 0;                  // the members known to hold them as this node does, or later
+  std::size_t sought = 0;                // the members they are meant for
+  std::vector<std::string> unseen = {};  // those of them not known to hold them, for a log
   std::string why = {};                  // for a log
 };
 
@@ -69,6 +77,10 @@ class TenantSpace {
   // All of `entries` or none, each over what its key held.
   virtual void write(TenantEntries entries, std::chrono::milliseconds deadline, boost::asio::any_io_executor executor,
                      std::function<void(EntriesWritten)> done) = 0;
+  // How many members hold `keys` as this node holds them, or later, of how many should: for several, the one
+  // the fewest hold. Nothing is written or stamped again.
+  virtual void holders(std::vector<std::string> keys, std::chrono::milliseconds deadline, boost::asio::any_io_executor executor,
+                       std::function<void(EntriesHeld)> done) = 0;
   virtual void version(std::string key, std::chrono::milliseconds deadline, boost::asio::any_io_executor executor,
                        std::function<void(EntryVersioned)> done) = 0;
   // What this node's copy says of each; no other member is asked.

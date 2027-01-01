@@ -9,7 +9,7 @@
 // takes up what an operator left; a file made again after a crash, or a write whose end was not learnt, adds
 // no second tenant, brings none back and undoes nobody's later change; what cannot be made is left and named,
 // never shown; a file goes only while it holds what was read; and a failure is tried again on injected time
-// (discipline 2).
+// (discipline 2). An order found made already is said to be, with how many members hold it.
 
 #include <gtest/gtest.h>
 
@@ -262,6 +262,26 @@ TEST_F(NamesTenantFiles, AChangeFoundMadeIsOnlyRemoved) {
   take_up();
   EXPECT_FALSE(waits("acme.change"));
   EXPECT_EQ(space.writes.size(), writes_before);
+}
+
+TEST_F(NamesTenantFiles, AChangeFoundMadeSaysHowManyHoldIt) {
+  ASSERT_NO_FATAL_FAILURE(add_acme());
+  change_elsewhere(acme, referrer("no-referrer"));
+  leave("acme.change", referrer("no-referrer"));
+  space.held = 2;
+  take_up();
+  EXPECT_FALSE(waits("acme.change"));
+  EXPECT_EQ(log->count(LogLevel::info, "so already, and 2 of 3 members hold it"), 1U) << told();
+}
+
+TEST_F(NamesTenantFiles, AChangeFoundMadeWhoseHoldersAreNotKnownIsLeft) {
+  ASSERT_NO_FATAL_FAILURE(add_acme());
+  change_elsewhere(acme, referrer("no-referrer"));
+  leave("acme.change", referrer("no-referrer"));
+  space.unheld = true;
+  take_up();
+  EXPECT_TRUE(waits("acme.change"));
+  EXPECT_EQ(warnings(), 1U) << told();
 }
 
 TEST_F(NamesTenantFiles, AChangeByANameNobodyOrTwoHaveIsLeft) {
