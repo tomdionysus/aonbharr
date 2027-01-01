@@ -131,8 +131,8 @@ json::object issuer_among(const std::string& id, const node::TrustedIssuer& issu
 ListShape shape_of(std::string key, std::vector<std::string> texts) {
   ListShape out;
   out.key = key;
-  out.fields.push_back({key});
-  for (const auto& text : texts) out.fields.push_back({text});
+  out.fields.push_back(ListField{key, ListField::Kind::text, {}});
+  for (const auto& text : texts) out.fields.push_back(ListField{text, ListField::Kind::text, {}});
   out.text_fields = std::move(texts);
   return out;
 }
@@ -350,8 +350,7 @@ struct AdministratorsApi::Core : std::enable_shared_from_this<Core> {
         std::string scopes;
         for (const auto& scope : wanted.scopes) scopes += (scopes.empty() ? "" : ", ") + scope;
         const auto what = "token " + id + (was ? " changed" : " made") + ": subject " + wanted.subject + ", scopes " + (scopes.empty() ? "none" : scopes);
-        auto body = token_json(id, wanted);
-        self->write(call, what, std::move(seen), {{key, node::encode(wanted)}}, was ? Status::ok : Status::created, std::move(body), taking);
+        self->write(call, what, std::move(seen), {{key, node::encode(wanted)}}, was ? Status::ok : Status::created, token_json(id, wanted), taking);
       });
     });
   }
