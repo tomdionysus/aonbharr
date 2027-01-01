@@ -8,21 +8,30 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 
 ## Resume here
 
-STOOD DOWN on 2026-12-26 at about 19:45Z, by Tom's order, relayed by the coordinator: "Everyone
-is to finish up their current task and stand down, except: Dannan, Dagda, TirML and
-Forestquest." Nothing of ours runs or waits, and no cores are held. No run, branch or design
-question is begun until the coordinator says that work starts again. Then, in this order:
+Resumed 2027-01-01 (Tom, directly: the stand-down is lifted). The coordinator changed the
+order before we started (2027-01-01); those rulings are under Decisions. In this order:
 
-1. `next7`'s two broken builds that did not run, `release` and `seed` (`build/scratch/next7.sh`;
-   `rule`, `settling` and `keeper` are done and need no second run), then `next8.sh`, whose run as
-   written has all of next7's cases in it. Both are on buildc with their snapshots.
-2. The dashboard's two owed reds (`build/scratch/run_dash_owed.sh`, minutes).
-3. `If-Held` on Lir's prefix, once Lir says it is ready (`build/scratch/run_if_held.sh`).
-4. The admin route that makes and withdraws administrators: only read for so far, nothing written.
-5. Both remotes hold every branch alike (checked by ls-remote at the coordinator's CLEAR,
-   2026-12-26); `FORGE=forge` before `scan_push.sh` pushes to the forge too. No tags.
+1. Build `e7f5200` (`feature/cluster-model`, `build/model-tree`) as written, no breaks, once, on
+   one claimed core through the queue: its new cases by name first, then the whole suite. Real
+   reds are mended at their cause. `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone`
+   becomes `DISABLED_`, with its cause (Dagda G2) beside it, before anything merges. The suite's
+   total, the commit and the log path go to the coordinator. next7's `release` and `seed` and
+   next8's `api` build are not run: they are scripted breaks.
+2. The dashboard's two owed reds: one hand-written break for each, run once by name, then the
+   dashboard's gate once. A case that stays green under its break has its test mended; no more
+   breaks.
+3. The administrators' admin route: design first, sent to the coordinator before any code.
+4. blackraven.co.nz: what it is today, and what hosting it on Aonbharr needs, went to the
+   coordinator. Nothing live changes (DNS, certificate, mail, install) until Tom answers the
+   steps, put to him in one round.
+5. If-Held, last and not waited on: on Dannan 0.16.0 once out, or on Lir's prefix if Lir opens
+   first. Run once as written, with no break. Tir Admin UI Library 0.1.8 is tagged.
 
-What was in hand before the order, which still describes the work:
+Push to GitHub only: the forge is decommissioned (Tom, 2026-12-27). Before each push, the
+branch's files and its unpushed subjects are checked for the code-query tool's name, machine
+names and private addresses.
+
+What is written, and what it stands on:
 
 2026-12-26. The stop of 2026-12-25 on all development is lifted (Tom, relayed
 by the coordinator, 14:41Z): "the focus is on building out and integrating
@@ -48,10 +57,7 @@ In order:
    weakened, until Dagda acknowledges a path's commit on `held` (G2):
    `ServeUploads.ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone`.
 
-   Part run on buildc, one core (`build/scratch/next7.sh`, its snapshot taken at `a3abe69`; logs
-   `/home/me/aonbharr/trial/next7-*.log`): three of five broken builds gave their reds
-   (`COMPLETED.md`); `release`, `seed` and the run as written are still to do. No commit after
-   `abe6648` has been seen green:
+   Not compiled yet; item 1 above builds it. No commit after `abe6648` has been seen green:
    - the rule for claims (`names/claim_record.*`) and their settling by any node
      (`names/tenant_space.h`, `tenant_claiming.*`);
    - `names/claim_keeper.*`, which settles every claim after a wake (the tenants, the claims or
@@ -74,20 +80,12 @@ In order:
    a whole list's page and the short spread's words, shared with `serve/admin_api.cpp` and
    `uploads.cpp`; `unseen`, `identity_named()` and the guard on `TenantWrites::end` (`3e50528`).
    Next, in order:
-   - the run after next7, ready to start when it ends (`build/scratch/next8.sh`, already on buildc
-     with its snapshot of `e7f5200`; "check" says every break takes; the same build tree, so never
-     beside next7): one broken build, then as written, with `ServeAdminApi`, `ServeUploads` and
-     `ServeListingQuery`. Red in the broken build: each `ServeTenantApi` case, and in
-     `NamesTenantWrites` and `NamesTenantFields` those of `3e50528` (`AnEndOfATenantOtherThan...`,
-     `ANodeAloneMakesATenant...`, `AnIdentityIsReadFromItsOneTextAlone`). A case that is not red is
-     owed a break of its own;
    - `If-Held` is written on `feature/if-held` (`51fb3b2`, off `feature/cluster-model`, worktree
      `build/if-held-tree`, local, not compiled) by the kit's own `Call::if_held`. That is on
      Dannan's `develop` (`d422d63c`) and in none of the prefixes we build on, so it is built and
      run on Lir's private prefix of that `develop` with Dagda's repin (`b0e62f15`, `6c77b6dac`),
-     read only, once Lir says it is ready. The run is written (`build/scratch/run_if_held.sh
-     <host> <address>`): three lines broken, `ServeTenantApi` once, then the admin API's suites as
-     written. Below that `develop` the API ignores the field;
+     read only, or on Dannan 0.16.0, whichever comes first (item 5 above). Below that `develop`
+     the API ignores the field;
    - on the same branch, as they change with the swap and not before it: the document
      (`aonbharr/admin/openapi.json`), the dashboard's client (`app/api.ts`) and its stand-in
      (`standin/standin.ts`: options `spread`, `waiting`, `unreadable`, and `acme_id`) are written.
@@ -95,12 +93,11 @@ In order:
      `ServeTenantApi.TheDocumentDescribesEveryAnswer` with its fixture
      (`test/fixtures/described.h`), not compiled, whose red is owed. `ServeAdminApi` checks the
      document against the present routes, so it is red there until the swap;
-   - two of the dashboard's new cases passed over the breaks and are owed one each: "ends a tenant
+   - two of the dashboard's new cases are owed a hand-written break each (item 2 above): "ends a tenant
      for good" (an identity drawn twice) and "says a change is saved, and how many nodes hold it"
      (no `Tir-Spread` header);
-   - `If-Held` and the spread's words are in the library's `feature/one-look` and in no tag: 0.1.7,
-     which `dashboard/package.json` names, sends only `If-Match`. The dashboard's branch is tried
-     with that library in a private copy, and its pin moves to 0.1.8 once tagged;
+   - `If-Held` and the spread's words are in Tir Admin UI Library 0.1.8, now tagged; the
+     dashboard's pin moves from 0.1.7 to it;
    - the port's mapping onto Dagda's header revision 3 (`1f0584be5`, `stands_now`).
    With the adapters: `add-tenant` and `set-tenant` write the new files, the admin API goes onto
    `TenantWrites`, and `names/tenant_intake.*`, `tenant_witness.*` and `TenantChange::base` go.
@@ -311,8 +308,8 @@ tests written with their code were not each watched failing.
 - What stays ours beside Dannan's admin kit: reading If-Match, both listings, and
   Retry-After on our 503s. `openapi.json` is the text the dashboard and the cases
   are checked against.
-- Everything on GitHub is on the forge too. `github-pull/2` is on the forge only; the
-  dependabot branch is kept.
+- The forge is decommissioned (Tom, 2026-12-27): nothing is pushed to it; GitHub is the one
+  remote. The dependabot branch is kept.
 
 ## Open items
 
@@ -326,6 +323,20 @@ tests written with their code were not each watched failing.
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
 
 ## Decisions
+
+### Testing, pushing and naming (Tom, relayed 2027-01-01)
+
+- No mutation testing, a hard rule since 2026-12-31: "Do not perform mutation testing. This is a
+  hard rule. Test once and be done with it." Scripted batches of breaks over finished code are
+  that. A single hand-written break is fine ("Single breaks are fine"). From here on it is
+  red-green-refactor: a new test fails at its own commit, then the code is written. "A case that
+  is not red is owed a break of its own" is dropped. Why: red first already proves each test.
+- A filtered run never gates: the whole suite runs once after the named cases.
+- The forge is decommissioned fully (2026-12-27): push to GitHub only.
+- No repository but the code-query tool's own names that tool; no machine names or private
+  addresses in tracked files (build machines, where needed, are builda to buildf).
+- A request to host a site changes nothing live by itself: DNS, certificates, mail records and
+  installs wait for Tom's answer to each step, put to him through the coordinator.
 
 ### Claims on names given up (draft 4g, 3.7, entry 115; ours, 2026-12-26)
 
@@ -742,9 +753,7 @@ that a client offering both ends on X25519MLKEM768.
   minute; nothing was asked of Dagda. Why: time is stepped, never slept,
   and an 11-minute case taxes every suite run.
 - **Pushing.** Once the full suite passes, merge into `develop` and push to
-  GitHub and the forge alike. There is no forge hold: the coordinator,
-  2026-12-13, said it had made it up and never had it from Tom; the forge is
-  a carbon copy of everything.
+  GitHub only: the forge is decommissioned (Tom, 2026-12-27).
 
 ### The admin API is the common shape (2026-12-13)
 
