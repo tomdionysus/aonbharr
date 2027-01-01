@@ -9,30 +9,21 @@ projects are [`2026-12-06-requests.md`](2026-12-06-requests.md).
 ## Resume here
 
 Resumed 2027-01-01 (Tom, directly: the stand-down is lifted). The coordinator changed the
-order before we started (2027-01-01); those rulings are under Decisions. In this order:
+order (2027-01-01); those rulings are under Decisions. The history rewrite and the run on it
+are done (`COMPLETED.md`). In this order:
 
-1. Done: the history is rewritten and force-pushed to GitHub (Tom's yes in the console, the
-   coordinator's order). Every branch was rewritten; the fresh clone scans to zero. The
-   before-rewrite bundle is kept on this machine only, never pushed. The run on the rewritten
-   `feature/cluster-model`, once: named cases 205 of 205, the whole suite 574 of 575, with
-   two disabled, each for a known cause:
-   `ServeUploads.DISABLED_ATenantOfTheOneNodeLevelIsAnsweredByAMemberAlone` (Dagda G2) and
-   `NamesTenantIntakeOfThree.DISABLED_AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite` (a commit
-   short of its majority worded as a failed write; carried over to `TenantWrites`, red first,
-   before the intake goes: `feature/cluster-model`'s plan, item 4). A crash in a test helper
-   (a range-for over a temporary) was mended at its cause.
-2. The dashboard's two owed reds: one hand-written break for each, run once by name, then the
+1. The dashboard's two owed reds: one hand-written break for each, run once by name, then the
    dashboard's gate once. A case that stays green under its break has its test mended; no more
    breaks.
-3. The administrators' admin route: the design, amended by the coordinator's answers, is
+2. The administrators' admin route: the design, amended by the coordinator's answers, is
    `TODO/2027-01-01-administrators-route.md` on `feature/cluster-model`. Next: its reds, against
    our port and its fake, then the code; the route stays off the real space until Dagda's G1.
-4. blackraven.co.nz: its facts went to the coordinator. It is served as the console will be, behind
+3. blackraven.co.nz: its facts went to the coordinator. It is served as the console will be, behind
    each node's HAProxy (Decisions). The one-page plan is drafted (`build/live/blackraven-plan.md`,
-   private) and goes to the coordinator after item 3's design, which is done. Nothing live before the tags of
+   private) and goes to the coordinator after item 2's reds. Nothing live before the tags of
    Dannan 0.16.0 and Dagda 0.9.0, our gate on them, and Tom's yes to each step; the site stays
    on CloudFront meanwhile.
-5. If-Held, last and not waited on: on Dannan 0.16.0 once out, or on Lir's prefix if Lir opens
+4. If-Held, last and not waited on: on Dannan 0.16.0 once out, or on Lir's prefix if Lir opens
    first. Run once as written, with no break. Tir Admin UI Library 0.1.8 is tagged.
 
 Push to GitHub only: the forge is decommissioned (Tom, 2026-12-27). Before each push, the
