@@ -447,6 +447,12 @@ TEST(ServeAdministratorsApi, TheDocumentDescribesEveryRouteAndWhatItAnswers) {
     }
   }
   EXPECT_TRUE(paths.at("/issuers").at("post").at("responses").at("201").at("headers").as_object().contains("Location"));
+  // The key is the token's SHA3-256, as the route reads it: a document that named another hash would have an
+  // operator register a token that never signs in, as both are 64 hex digits.
+  const auto& parameters = document.at("components").at("parameters").as_object();
+  EXPECT_NE(text_at(parameters.at("key").as_object(), "description").find("SHA3-256"), std::string::npos);
+  EXPECT_NE(text_at(document.at("components").at("schemas").at("AdministratorToken").at("properties").at("key").as_object(), "description").find("SHA3-256"),
+            std::string::npos);
 
   const auto& schemas = document.at("components").at("schemas").as_object();
   const auto shape = [&](const json::value& schema) -> const json::object& {
