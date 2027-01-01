@@ -2,6 +2,19 @@
 
 The record, newest first. `ACTIVE.md` is the plan.
 
+## 2027-01-01: history rewritten, and the run on it
+
+- Every branch's history was rewritten with git filter-repo, contents and messages alike:
+  machine names, private addresses, home folder paths and the code-query tool's name.
+  Force-pushed to GitHub with a lease on each old tip (Tom's yes; the coordinator's order).
+  A fresh clone scans to zero. The before-rewrite bundle stays on this machine.
+- The run on the rewritten `feature/cluster-model`, once: the named cases 205 of 205, the
+  whole suite 574 of 575. The red, the intake's split case, is disabled with its cause
+  (`a720d28`), and is carried over to `TenantWrites` before the intake goes (`9f669ae`).
+- A use-after-free in a test helper, a range-for over a temporary's member, crashed the named
+  run. Mended at its cause (`cd86e5e`).
+- The administrators' route design, amended by the coordinator's answers (`8d8d152`).
+
 ## 2027-01-01: resumed in the coordinator's order
 
 - The stand-down is lifted (Tom, directly). The coordinator's changes are in the plan: no
