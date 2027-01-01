@@ -9,7 +9,12 @@ The record, newest first. `ACTIVE.md` is the plan.
   (`207858f`, red on the kit's refusal of the old statuses), the code followed (`68d7c18`): named 34 of
   34, the suite once 590 of 590 on buildc, release, GCC, -j1.
 - The document's case (`29383ed`, red: routes missing), the document and routes from it (`9f8fc73`):
-  named 68 of 68; the suite on it pending at the handoff.
+  named 68 of 68; the suite once 591 of 591 (two disabled, as before).
+- The coordinator accepted the route with one fault: the document called the key the token's SHA-256.
+  The document's case requires SHA3-256 (`f398f01`, seen red at both places), the document mended
+  (`8f06795`): named 68 of 68; the suite's result on `9f8fc73` stands (the coordinator).
+- The blackraven.co.nz page went to the coordinator and was accepted as the draft, with five changes
+  made; a tenant's own 404 page is listed as a capability gap.
 
 ## 2027-01-01: history rewritten, and the run on it
 

@@ -15,21 +15,19 @@ are done (`COMPLETED.md`). In this order:
 1. The dashboard's two owed reds: one hand-written break for each, run once by name, then the
    dashboard's gate once. A case that stays green under its break has its test mended; no more
    breaks.
-2. The administrators' admin route: the design, amended by the coordinator's answers, is
-   `TODO/2027-01-01-administrators-route.md` on `feature/cluster-model`. Reds seen (16 of 16 on the stub);
-   the code answers the statuses the coordinator ruled (Decisions): `68d7c18`, 34 of 34 by name, the
-   suite once 590 of 590 (two disabled, as before). The document's case `29383ed` was seen red (the
-   routes missing from `admin/openapi.json`); `9f8fc73` describes them there, the routes read it as the
-   tenants' do, and the admin API's fixture serves them: 68 of 68 by name (ServeAdministratorsApi,
-   ServeTenantApi, ServeAdminApi, AdminApi, IocCheck); the suite once on it is running. Then: push
-   feature/cluster-model after the name scan, tell the coordinator. The route stays off the real space
-   until Dagda's G1. Two cases wait for Lugh's verifier release (an issuer withdrawn is refused at the
-   next request; a call checked against either of two roots of one URL).
-3. blackraven.co.nz: its facts went to the coordinator. It is served as the console will be, behind
-   each node's HAProxy (Decisions). The one-page plan is drafted (`build/live/blackraven-plan.md`,
-   private) and goes to the coordinator after item 2's reds. Nothing live before the tags of
-   Dannan 0.16.0 and Dagda 0.9.0, our gate on them, and Tom's yes to each step; the site stays
-   on CloudFront meanwhile.
+2. The administrators' admin route is done on `feature/cluster-model` and accepted by the
+   coordinator (2027-01-01): the statuses as ruled (`68d7c18`), the routes described in
+   `admin/openapi.json` (`9f8fc73`, the suite once 591 of 591, two disabled as before), and the key
+   named SHA3-256 there (`f398f01` red, `8f06795`, 68 of 68 by name; the suite's result stands, as
+   the coordinator ruled). It stays off the real space until Dagda's G1. Two cases wait for Lugh's
+   verifier release (an issuer withdrawn is refused at the next request; a call checked against
+   either of two roots of one URL). The merge to `develop`: see "Waiting on Tom" below.
+3. blackraven.co.nz: the one-page plan (`build/live/blackraven-plan.md`, private) is accepted by the
+   coordinator as the draft, with its five changes made. Nothing live before the tags of Dannan 0.16.0
+   and Dagda 0.9.0, our gate on them, and Tom's yes to each step; the site stays on CloudFront
+   meanwhile. The coordinator holds Tom's four choices (X25519 beside the hybrid on this name, www as
+   a redirect, the DNS changes, the replicas) until the tags are near. The read-only IPv6 look goes
+   with the first install's look at each node, not before.
 4. If-Held, last and not waited on: on Dannan 0.16.0 once out, or on Lir's prefix if Lir opens
    first. Run once as written, with no break. Tir Admin UI Library 0.1.8 is tagged.
 
