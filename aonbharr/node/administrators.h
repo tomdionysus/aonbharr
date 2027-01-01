@@ -48,6 +48,11 @@ struct TrustedIssuer {
   bool operator==(const TrustedIssuer&) const = default;
 };
 
+// The keys of the space begin with one of these.
+inline constexpr std::string_view token_prefix = "token/";
+inline constexpr std::string_view issuer_prefix = "issuer/";
+inline constexpr std::string_view withdrawn_prefix = "withdrawn/";
+
 // "token/<hex>" and "issuer/<hex>". A digest that is not 32 bytes throws BadAdministrator.
 std::string token_key(std::span<const uint8_t> digest);
 std::string issuer_key(const IssuerIdentity& identity);

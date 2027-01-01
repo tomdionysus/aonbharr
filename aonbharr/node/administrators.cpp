@@ -16,9 +16,6 @@ namespace {
 
 using dannan::net::Bytes;
 
-constexpr std::string_view token_prefix = "token/";
-constexpr std::string_view issuer_prefix = "issuer/";
-constexpr std::string_view withdrawn_prefix = "withdrawn/";
 constexpr std::size_t digest_bytes = 32;
 
 std::string hex(std::span<const uint8_t> bytes) {
