@@ -327,6 +327,7 @@ tests written with their code were not each watched failing.
 | Lugh | L1 (path scopes beside `TopicGrants` in `client/scopes.h`), L2 (DPoP verifier in `lugh_client`, injected jti store and clock) | L1 is out, in `lugh-dev` 0.8.0 (Dannan 0.14.1 only); `may()` is the same rule as `scope_covers`, and Lugh's tools write normal-form prefixes. L2 after Lugh's P0. Lugh reports each landing. |
 | Macha | Range parser and extent cutting move down | Its first minor after D1, D7 or G1 is tagged. |
 | Ilmarinen | LFS onto G1, G2, D1, D3 | Those landing. Its G1 additions (refuse after the last byte, never buffer the object) passed to Dagda. |
+| Aonbharr | A capability gap: a tenant's own page for a 404, as nginx's `error_page` gives; today a missing path is the plain 404 (the coordinator, 2027-01-01: listed, not in this release) | A release after this one; its design note first, with nginx's `error_page` as the reference. |
 
 ## Decisions
 
