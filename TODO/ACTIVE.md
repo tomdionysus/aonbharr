@@ -16,13 +16,16 @@ are done (`COMPLETED.md`). In this order:
    dashboard's gate once. A case that stays green under its break has its test mended; no more
    breaks.
 2. The administrators' admin route: the design, amended by the coordinator's answers, is
-   `TODO/2027-01-01-administrators-route.md` on `feature/cluster-model`. Its reds are written
-   (`635d122`: `serve/administrators_api.*` a stub, the port `node/administrators_space.h`, its fake,
-   15 cases in `serve_administrators_api_test.cpp`, and the tenants' If-Held case). Next: build and
-   run them once by name, red, on one claimed core; then the code; then green by name and the suite
-   once. The route stays off the real space until Dagda's G1. Two cases of the design wait for Lugh's
-   verifier release (an issuer withdrawn is refused at the next request; a call checked against
-   either of two roots of one URL), and the document's case for `openapi.json` is still to write.
+   `TODO/2027-01-01-administrators-route.md` on `feature/cluster-model`. Reds seen (16 of 16
+   failed on the stub, `635d122`, `8766bca`); the code is `7108d09`, warnings cleared `7537712`. Named run
+   on it: 29 of 34 pass. The 5 that fail are one question, put to Tom through the coordinator: Dannan's
+   kit takes a service's own code only with a status of the contract's table, which has neither 410
+   (withdrawn) nor 501 (If-Held). Recommended: 404 `aonbharr.withdrawn` and 400 `aonbharr.if_held`,
+   inside the table; the other way is adding both to the contract and Dannan. On the answer: change the
+   design and the five cases to match, then named green and the suite once. The route stays off the
+   real space until Dagda's G1. Two cases wait for Lugh's verifier release (an issuer withdrawn is
+   refused at the next request; a call checked against either of two roots of one URL); the case for
+   `openapi.json` is still to write.
 3. blackraven.co.nz: its facts went to the coordinator. It is served as the console will be, behind
    each node's HAProxy (Decisions). The one-page plan is drafted (`build/live/blackraven-plan.md`,
    private) and goes to the coordinator after item 2's reds. Nothing live before the tags of
