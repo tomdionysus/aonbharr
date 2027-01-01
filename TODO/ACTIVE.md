@@ -20,8 +20,7 @@ order before we started (2027-01-01); those rulings are under Decisions. In this
    `NamesTenantIntakeOfThree.DISABLED_AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite` (a commit
    short of its majority worded as a failed write; carried over to `TenantWrites`, red first,
    before the intake goes: `feature/cluster-model`'s plan, item 4). A crash in a test helper
-   (a range-for over a temporary) was mended at its cause. Left: the build machines' old git
-   directories, which carry the old history and wait for Tom's yes to delete.
+   (a range-for over a temporary) was mended at its cause.
 2. The dashboard's two owed reds: one hand-written break for each, run once by name, then the
    dashboard's gate once. A case that stays green under its break has its test mended; no more
    breaks.
@@ -353,8 +352,12 @@ tests written with their code were not each watched failing.
   404 (nginx's `error_page`) is a capability gap of ours, listed, not built.
 - Machine names in tracked files: the coordinator's set mapping (build machines to builda to buildf,
   live nodes to forge1 to forge4, the home folder to `/Users/me`, private addresses to documentation
-  ranges) is kept in `build/live/names.md`, private. HELD: no scrub commits until Tom answers the coordinator on
-  rewriting history (his order of 2026-12-27, "Scrub and rewrite history"). Write no new names.
+  ranges) is kept in `build/live/names.md`, private. Write no new names. History was rewritten to it
+  and force-pushed (Tom: "Rewrite and force-push", 2027-01-01); the old-to-new commit map is kept in
+  `build/live/`, private, until Tir Admin has mended its notes. The old history on the build nodes is
+  deleted (Tom, 2027-01-01).
+- GitHub's `refs/pull/1/head` and `refs/pull/2/head` keep old commits: Tom, "Leave them"
+  (2027-01-01). Not raised again.
 - A request to host a site changes nothing live by itself: DNS, certificates, mail records and
   installs wait for Tom's answer to each step, put to him through the coordinator.
 
