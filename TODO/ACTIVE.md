@@ -12,9 +12,13 @@ Resumed 2027-01-01 (Tom, directly: the stand-down is lifted). The coordinator ch
 order (2027-01-01); those rulings are under Decisions. The history rewrite and the run on it
 are done (`COMPLETED.md`). In this order:
 
-1. The dashboard's two owed reds: one hand-written break for each, run once by name, then the
-   dashboard's gate once. A case that stays green under its break has its test mended; no more
-   breaks.
+1. The dashboard's two owed reds, each break alone with its case once (`feature/if-held` at
+   `0a73f5d`, 2027-01-01). "Ends a tenant for good" failed under its break (an identity drawn
+   twice), as it should. "Says a change is saved, and how many nodes hold it" stayed green with no
+   `Tir-Spread` header: the library reads the body's `spread` first and the header only when the
+   body has none, so the break took away the fallback, not what the case names. The test is right
+   and the break was wrong; whether to run one break of the right thing (no spread in the answer at
+   all) is with the coordinator. Then the dashboard's gate once, and the pin to 0.1.8.
 2. The administrators' admin route is done on `feature/cluster-model` and accepted by the
    coordinator (2027-01-01): the statuses as ruled (`68d7c18`), the routes described in
    `admin/openapi.json` (`9f8fc73`, the suite once 591 of 591, two disabled as before), and the key
