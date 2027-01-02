@@ -19,8 +19,10 @@ are done (`COMPLETED.md`). In this order:
    how many members hold the tenant's entries as this node does, or later, without writing or
    stamping; answered, `made` with those counts and `already`; not answered, `unknown` and no claim
    asked. The operator's line says "so already" with the count. Red at `8498282` (the port, the
-   fake's `lands_unknown` and `unheld`, three `NamesTenantWrites` and two `NamesTenantFiles` cases),
-   the code next, then the intake's disabled case goes. Dagda has the real question (G2, without a
+   fake's `lands_unknown` and `unheld`, three `NamesTenantWrites` and two `NamesTenantFiles` cases;
+   5 red, 24 green), green at `4faf3dd` (29 of 29 by name, the suite once 596 of 596, two disabled),
+   merged as `c4776b8`. Asked of the coordinator: whether the intake's disabled case waits for the
+   intake to go with the adapters (recommended) or goes now. Dagda has the real question (G2, without a
    new stamp), which blocks the adapter only, and answers after its 0.9.0 suite.
 2. The administrators' admin route is done on `feature/cluster-model` and accepted by the
    coordinator (2027-01-01): the statuses as ruled (`68d7c18`), the routes described in

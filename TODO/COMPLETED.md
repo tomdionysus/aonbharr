@@ -4,6 +4,8 @@ The record, newest first. `ACTIVE.md` is the plan.
 
 ## 2027-01-01: handoff, the administrators' route
 
+- A tenant write that changes nothing says how many hold it (`8498282` red, `4faf3dd`, merged as
+  `c4776b8`): 29 of 29 by name, the suite once 596 of 596, two disabled as before.
 - The dashboard pinned to library 0.1.8 (`feature/if-held`, `0775d02`): gate once, tsc, 47 of 47,
   both builds. Its two owed breaks each failed once alone, as the plan records.
 - Route written on feature/cluster-model (`7108d09`), warnings cleared (`7537712`). 410 and 501 are
