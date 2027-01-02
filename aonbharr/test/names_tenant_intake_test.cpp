@@ -963,6 +963,8 @@ TEST_F(NamesTenantIntakeOfThree, ATenantIsNotAddedWhileOneMemberIsSilent) {
 // The lease does not stand in for the members' answers: they count after the write as before it.
 // Disabled: a commit short of its majority, which stands on node 0 and may yet complete, is worded as a write
 // that failed and retries, where "not known" is the answer; the intake is replaced by TenantWrites, not mended.
+// Replaced by NamesTenantWrites.AnAddWhoseEndIsNotLearntIsNeverMadeWithoutSayingHowManyHoldIt; this goes with
+// the intake, when the adapters come.
 TEST_F(NamesTenantIntakeOfThree, DISABLED_AnAddIsNotSaidToBeMadeAfterASplitBeforeItsWrite) {
   ASSERT_NO_FATAL_FAILURE(hold_before_the_add());
   nodes.network().partition({{0}, {1, 2}});
